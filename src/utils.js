@@ -1,35 +1,94 @@
 import axios from 'axios';
 import { COINGECKO_API, RAPIRA_API, CURRENCIES } from './config.js';
 
+// --- Кэш и блокировки для CoinGecko ---
+const coingeckoCache = {};
+const coingeckoLocks = {};
+const COINGECKO_TTL = 30 * 1000; // 30 секунд
+
 /**
  * @param {string} currency
  * @returns {Promise<number>}
  */
 export async function getCryptoToUsdt(currency) {
   if (currency === 'USDT') return 1.0;
-  try {
-    const resp = await axios.get(COINGECKO_API, {
-      params: { ids: CURRENCIES[currency], vs_currencies: 'usd' },
-      timeout: 10000,
-    });
-    return Number(resp.data[CURRENCIES[currency]].usd);
-  } catch (err) {
-    console.error(`[getCryptoToUsdt] Ошибка получения курса для ${currency}:`, err);
-    throw err;
+  const cacheKey = currency;
+  const now = Date.now();
+  // Проверка кэша
+  if (
+    coingeckoCache[cacheKey] &&
+    now - coingeckoCache[cacheKey].ts < COINGECKO_TTL
+  ) {
+    return coingeckoCache[cacheKey].value;
   }
+  // Если уже есть активный запрос — ждем его
+  if (coingeckoLocks[cacheKey]) {
+    return coingeckoLocks[cacheKey];
+  }
+  // Новый запрос
+  const url = COINGECKO_API;
+  const params = { ids: CURRENCIES[currency], vs_currencies: 'usd' };
+  const headers = {};
+  const promise = (async () => {
+    try {
+      console.log('[getCryptoToUsdt] Запрос:', { url, headers, params });
+      const resp = await axios.get(url, { params, headers, timeout: 10000 });
+      console.log('[getCryptoToUsdt] Ответ:', { status: resp.status, data: resp.data });
+      const value = Number(resp.data[CURRENCIES[currency]].usd);
+      coingeckoCache[cacheKey] = { value, ts: Date.now() };
+      return value;
+    } catch (err) {
+      if (err.response) {
+        console.log('[getCryptoToUsdt] Ответ с ошибкой:', { status: err.response.status, data: err.response.data });
+      }
+      throw err;
+    } finally {
+      delete coingeckoLocks[cacheKey];
+    }
+  })();
+  coingeckoLocks[cacheKey] = promise;
+  return promise;
 }
+
+// --- Кэш и блокировка для Rapira ---
+let rapiraCache = null;
+let rapiraCacheTs = 0;
+let rapiraLock = null;
+const RAPIRA_TTL = 30 * 1000; // 30 секунд
 
 /**
  * @returns {Promise<number>}
  */
 export async function getUsdtToRub() {
-  try {
-    const resp = await axios.get(RAPIRA_API, { timeout: 10000 });
-    return Number(resp.data.USDT.RUB.rate);
-  } catch (err) {
-    console.error('[getUsdtToRub] Ошибка получения курса USDT/RUB:', err);
-    throw err;
+  const now = Date.now();
+  if (rapiraCache && now - rapiraCacheTs < RAPIRA_TTL) {
+    return rapiraCache;
   }
+  if (rapiraLock) {
+    return rapiraLock;
+  }
+  const url = RAPIRA_API;
+  const headers = {};
+  const promise = (async () => {
+    try {
+      console.log('[getUsdtToRub] Запрос:', { url, headers });
+      const resp = await axios.get(url, { headers, timeout: 10000 });
+      console.log('[getUsdtToRub] Ответ:', { status: resp.status, data: resp.data });
+      const value = Number(resp.data.USDT.RUB.rate);
+      rapiraCache = value;
+      rapiraCacheTs = Date.now();
+      return value;
+    } catch (err) {
+      if (err.response) {
+        console.log('[getUsdtToRub] Ответ с ошибкой:', { status: err.response.status, data: err.response.data });
+      }
+      throw err;
+    } finally {
+      rapiraLock = null;
+    }
+  })();
+  rapiraLock = promise;
+  return promise;
 }
 
 /**
