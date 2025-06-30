@@ -3,38 +3,40 @@ import { COINGECKO_API, RAPIRA_API, CURRENCIES } from './config.js';
 
 // --- Кэш и блокировки для CoinGecko ---
 const coingeckoCache = {};
-const coingeckoLocks = {};
+let coingeckoAllCache = null;
+let coingeckoAllCacheTs = 0;
+let coingeckoAllLock = null;
 const COINGECKO_TTL = 30 * 1000; // 30 секунд
 
 /**
- * @param {string} currency
- * @returns {Promise<number>}
+ * Получить курсы всех валют к USDT одним запросом
+ * @returns {Promise<Object>} { BTC: 12345, ETH: 2345, ... }
  */
-export async function getCryptoToUsdt(currency) {
-  if (currency === 'USDT') return 1.0;
-  const cacheKey = currency;
+export async function getAllCryptoToUsdt() {
   const now = Date.now();
-  // Проверка кэша
-  if (
-    coingeckoCache[cacheKey] &&
-    now - coingeckoCache[cacheKey].ts < COINGECKO_TTL
-  ) {
-    return coingeckoCache[cacheKey].value;
+  if (coingeckoAllCache && now - coingeckoAllCacheTs < COINGECKO_TTL) {
+    return coingeckoAllCache;
   }
-  // Если уже есть активный запрос — ждем его
-  if (coingeckoLocks[cacheKey]) {
-    return coingeckoLocks[cacheKey];
+  if (coingeckoAllLock) {
+    return coingeckoAllLock;
   }
-  // Новый запрос
   const url = COINGECKO_API;
-  const params = { ids: CURRENCIES[currency], vs_currencies: 'usd' };
+  const ids = Object.values(CURRENCIES).join(',');
+  const params = { ids, vs_currencies: 'usd' };
   const headers = {};
   const promise = (async () => {
     try {
       const resp = await axios.get(url, { params, headers, timeout: 10000 });
-      const value = Number(resp.data[CURRENCIES[currency]].usd);
-      coingeckoCache[cacheKey] = { value, ts: Date.now() };
-      return value;
+      // resp.data = { bitcoin: { usd: ... }, ... }
+      const result = {};
+      for (const [key, coingeckoId] of Object.entries(CURRENCIES)) {
+        if (resp.data[coingeckoId] && typeof resp.data[coingeckoId].usd === 'number') {
+          result[key] = Number(resp.data[coingeckoId].usd);
+        }
+      }
+      coingeckoAllCache = result;
+      coingeckoAllCacheTs = Date.now();
+      return result;
     } catch (err) {
       if (err.response) {
         console.log(JSON.stringify({
@@ -56,11 +58,23 @@ export async function getCryptoToUsdt(currency) {
       }
       throw err;
     } finally {
-      delete coingeckoLocks[cacheKey];
+      coingeckoAllLock = null;
     }
   })();
-  coingeckoLocks[cacheKey] = promise;
+  coingeckoAllLock = promise;
   return promise;
+}
+
+/**
+ * Получить курс одной валюты к USDT (использует общий кеш)
+ * @param {string} currency
+ * @returns {Promise<number>}
+ */
+export async function getCryptoToUsdt(currency) {
+  if (currency === 'USDT') return 1.0;
+  const all = await getAllCryptoToUsdt();
+  if (!all[currency]) throw new Error('Нет курса для ' + currency);
+  return all[currency];
 }
 
 // --- Кэш и блокировка для Rapira ---
