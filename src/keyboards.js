@@ -3,14 +3,28 @@ import { NEWS_CHANNEL, OPERATOR_USERNAME } from './config.js';
 
 export function mainMenu() {
   return Markup.keyboard([
-    ['Купить BTC'],
-    ['Купить XMR'],
-    ['Купить LTC'],
-    ['Купить USDT'],
+    ['Купить BTC', 'Купить XMR'],
+    ['Купить LTC', 'Купить USDT'],
     ['Купить ETH'],
-    ['Поддержка оператора', 'Правила'],
-    ['Продать биткойн', 'Новостной канал'],
+    ['Поддержка оператора'],
+    ['Правила'],
+    ['Продать биткойн'],
+    ['Новостной канал'],
   ]).resize();
+}
+
+export function mainInlineMenu() {
+  return Markup.inlineKeyboard([
+    [Markup.button.callback('Купить BTC', 'buy_BTC')],
+    [Markup.button.callback('Купить XMR', 'buy_XMR')],
+    [Markup.button.callback('Купить LTC', 'buy_LTC')],
+    [Markup.button.callback('Купить USDT', 'buy_USDT')],
+    [Markup.button.callback('Купить ETH', 'buy_ETH')],
+    [Markup.button.callback('Поддержка оператора', 'support')],
+    [Markup.button.callback('Правила', 'rules')],
+    [Markup.button.callback('Продать биткойн', 'sell_btc')],
+    [Markup.button.url('Новостной канал', NEWS_CHANNEL)],
+  ]);
 }
 
 export function cancelKb() {
