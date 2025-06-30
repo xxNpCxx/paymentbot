@@ -1,5 +1,6 @@
 import { Scenes, Markup } from 'telegraf';
 import { getCryptoToUsdt, getUsdtToRub, validateAmount, calcTotalRub } from '../utils.js';
+import { mainInlineMenu } from '../keyboards.js';
 
 export const buyScene = new Scenes.BaseScene('buy');
 
@@ -56,7 +57,7 @@ buyScene.on('text', async (ctx) => {
       totalRub = calcTotalRub(amount, priceUsdt, usdtRub, 0.2);
     } catch {
       await ctx.reply('Ошибка получения курса. Попробуйте позже.');
-      await ctx.reply('Вы возвращены в главное меню.', require('../keyboards.js').mainInlineMenu());
+      await ctx.reply('Вы возвращены в главное меню.', mainInlineMenu());
       return ctx.scene.leave();
     }
     ctx.session.buy = { ...ctx.session.buy, amount, priceUsdt, usdtRub, totalRub };
@@ -103,16 +104,17 @@ buyScene.action('buy_confirm', async (ctx) => {
     operator,
     `Новая заявка!\nВалюта: ${currency}\nСумма: ${amount}\nКошелек: ${wallet}\nКурс: ${totalRub} RUB\nПользователь: ${username}`
   );
-  // Получаем ник оператора из переменной окружения или из ctx, если он есть
-  let operatorUsername = process.env.OPERATOR_USERNAME;
-  if (!operatorUsername && ctx.session && ctx.session.operatorUsername) {
-    operatorUsername = ctx.session.operatorUsername;
-  }
-  if (!operatorUsername) operatorUsername = 'оператора';
+  // Теперь OPERATOR_USERNAME — это chat_id, а username оператора нужно указывать явно в сообщении
+  // Для ответа пользователю используем username из ctx, если есть, иначе просто "оператора"
+  let operatorUsername = ctx.session && ctx.session.operatorUsername
+    ? ctx.session.operatorUsername
+    : (ctx.from?.username ? ctx.from.username : 'оператора');
 
-  operatorUsername = operatorUsername.replace('@', '');
+  if (operatorUsername.startsWith('@')) {
+    operatorUsername = operatorUsername.slice(1);
+  }
 
   await ctx.editMessageText(`Ваша заявка отправлена оператору. Ожидайте ответа от @${operatorUsername}.`);
-  await ctx.reply('Вы возвращены в главное меню.', require('../keyboards.js').mainInlineMenu());
+  await ctx.reply('Вы возвращены в главное меню.', mainInlineMenu());
   ctx.scene.leave();
 }); 
