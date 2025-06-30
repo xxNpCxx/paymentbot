@@ -97,9 +97,10 @@ buyScene.action('buy_confirm', async (ctx) => {
   await ctx.answerCbQuery();
   const { currency, amount, wallet, totalRub } = ctx.session.buy;
   const operator = process.env.OPERATOR_USERNAME || '@xxNpCxx';
+  const username = ctx.from?.username ? `@${ctx.from.username}` : (ctx.from?.id ? `tg://user?id=${ctx.from.id}` : 'неизвестно');
   await ctx.telegram.sendMessage(
     operator,
-    `Новая заявка!\nВалюта: ${currency}\nСумма: ${amount}\nКошелек: ${wallet}\nКурс: ${totalRub} RUB`
+    `Новая заявка!\nВалюта: ${currency}\nСумма: ${amount}\nКошелек: ${wallet}\nКурс: ${totalRub} RUB\nПользователь: ${username}`
   );
   await ctx.editMessageText('Ваша заявка отправлена оператору. Ожидайте ответа.');
   ctx.scene.leave();
