@@ -3,8 +3,10 @@ import { NEWS_CHANNEL, OPERATOR_USERNAME } from './config.js';
 
 export function mainMenu() {
   return Markup.keyboard([
-    ['Купить BTC', 'Купить XMR'],
-    ['Купить LTC', 'Купить USDT'],
+    ['Купить BTC'],
+    ['Купить XMR'],
+    ['Купить LTC'],
+    ['Купить USDT'],
     ['Купить ETH'],
     ['Поддержка оператора', 'Правила'],
     ['Продать биткойн', 'Новостной канал'],
