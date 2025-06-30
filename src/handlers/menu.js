@@ -6,12 +6,12 @@ export function registerMenuHandlers(bot, stage) {
     await ctx.reply('Добро пожаловать! Выберите действие:', mainInlineMenu());
   });
 
-  // Inline-кнопки
+  // Inline-кнопки покупки: сразу переводим в FSM-сцену
   bot.action(/^buy_(BTC|XMR|LTC|USDT|ETH)$/, async (ctx) => {
     const currency = ctx.match[1];
     await ctx.answerCbQuery();
-    await ctx.reply(`Вы выбрали: Купить ${currency}`);
-    // Здесь можно запускать FSM-сцену покупки
+    ctx.session.buy = { currency };
+    await ctx.scene.enter('buy');
   });
 
   bot.action('support', async (ctx) => {
