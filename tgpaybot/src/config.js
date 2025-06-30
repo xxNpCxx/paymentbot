@@ -1,0 +1,18 @@
+import dotenv from 'dotenv';
+dotenv.config();
+
+export const BOT_TOKEN = process.env.BOT_TOKEN;
+export const OPERATOR_USERNAME = process.env.OPERATOR_USERNAME;
+export const NEWS_CHANNEL = process.env.NEWS_CHANNEL;
+export const RAPIRA_API = 'https://rapira.org/api/v1/public/rates/';
+export const COINGECKO_API = 'https://api.coingecko.com/api/v3/simple/price';
+
+export const CURRENCIES = {
+  BTC: 'bitcoin',
+  XMR: 'monero',
+  LTC: 'litecoin',
+  USDT: 'tether',
+  ETH: 'ethereum',
+};
+
+export const PERCENT = 0.2; // 20% 
