@@ -102,6 +102,15 @@ buyScene.action('buy_confirm', async (ctx) => {
     operator,
     `Новая заявка!\nВалюта: ${currency}\nСумма: ${amount}\nКошелек: ${wallet}\nКурс: ${totalRub} RUB\nПользователь: ${username}`
   );
-  await ctx.editMessageText('Ваша заявка отправлена оператору. Ожидайте ответа.');
+  // Получаем ник оператора из переменной окружения или из ctx, если он есть
+  let operatorUsername = process.env.OPERATOR_USERNAME;
+  if (!operatorUsername && ctx.session && ctx.session.operatorUsername) {
+    operatorUsername = ctx.session.operatorUsername;
+  }
+  if (!operatorUsername) operatorUsername = 'оператора';
+
+  operatorUsername = operatorUsername.replace('@', '');
+
+  await ctx.editMessageText(`Ваша заявка отправлена оператору. Ожидайте ответа от @${operatorUsername}.`);
   ctx.scene.leave();
 }); 
