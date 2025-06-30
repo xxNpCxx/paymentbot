@@ -1,11 +1,10 @@
 import { Scenes, Markup } from 'telegraf';
 import { getCryptoToUsdt, getUsdtToRub, validateAmount, calcTotalRub } from '../utils.js';
-import { cancelKb } from '../keyboards.js';
 
 export const buyScene = new Scenes.BaseScene('buy');
 
+// Вход в сцену: пользователь выбрал валюту через inline-кнопку
 buyScene.enter(async (ctx) => {
-  // Получаем валюту из callbackQuery
   const data = ctx.callbackQuery?.data;
   let currency = null;
   if (data && data.startsWith('buy_')) {
@@ -18,19 +17,26 @@ buyScene.enter(async (ctx) => {
     await ctx.reply('Ошибка: не выбрана валюта.');
     return ctx.scene.leave();
   }
+  await ctx.editMessageText?.(`Вы выбрали: ${currency}`);
   await ctx.reply(
     `Укажите сумму в ${currency} или же RUB:\nПример: 0.001 или 0,001 или 5030`,
-    Markup.keyboard([['Отмена']]).resize()
+    Markup.inlineKeyboard([
+      [Markup.button.callback('Отмена', 'buy_cancel')]
+    ]).reply_markup,
+    { reply_markup: { force_reply: true } }
   );
   ctx.session.buy = { currency };
   ctx.scene.state = { step: 'amount' };
 });
 
-buyScene.hears('Отмена', async (ctx) => {
-  await ctx.reply('Действие отменено.', Markup.removeKeyboard());
+// Обработка inline-кнопки "Отмена" на любом шаге
+buyScene.action('buy_cancel', async (ctx) => {
+  await ctx.answerCbQuery();
+  await ctx.editMessageText('Действие отменено.');
   ctx.scene.leave();
 });
 
+// Обработка force_reply для суммы
 buyScene.on('text', async (ctx) => {
   const { step } = ctx.scene.state || {};
   const { currency } = ctx.session.buy || {};
@@ -39,7 +45,7 @@ buyScene.on('text', async (ctx) => {
     try {
       amount = validateAmount(ctx.message.text);
     } catch {
-      await ctx.reply('Введите корректную сумму!');
+      await ctx.reply('Введите корректную сумму!', Markup.forceReply());
       return;
     }
     // Получаем курсы
@@ -56,15 +62,10 @@ buyScene.on('text', async (ctx) => {
     ctx.scene.state.step = 'pay';
     await ctx.reply(
       `Курс обмена: ${amount} ${currency} = ${totalRub} RUB (курс ${priceUsdt} USDT, USDT/RUB ${usdtRub}, +20%)`,
-      Markup.keyboard([[`Оплатить по СБП (${totalRub} RUB)`, 'Отмена']]).resize()
-    );
-    return;
-  }
-  if (step === 'pay' && ctx.message.text.startsWith('Оплатить по СБП')) {
-    ctx.scene.state.step = 'wallet';
-    await ctx.reply(
-      `Скопируйте и отправьте боту свой кошелек ${ctx.session.buy.currency}`,
-      Markup.keyboard([['Отмена']]).resize()
+      Markup.inlineKeyboard([
+        [Markup.button.callback(`Оплатить по СБП (${totalRub} RUB)`, 'buy_pay')],
+        [Markup.button.callback('Отмена', 'buy_cancel')]
+      ])
     );
     return;
   }
@@ -74,22 +75,32 @@ buyScene.on('text', async (ctx) => {
     ctx.scene.state.step = 'confirm';
     await ctx.reply(
       `Проверьте данные:\nВалюта: ${ctx.session.buy.currency}\nСумма: ${ctx.session.buy.amount}\nКошелек: ${wallet}\nКурс: ${ctx.session.buy.totalRub} RUB`,
-      Markup.keyboard([['Подтвердить', 'Отмена']]).resize()
+      Markup.inlineKeyboard([
+        [Markup.button.callback('Подтвердить', 'buy_confirm')],
+        [Markup.button.callback('Отмена', 'buy_cancel')]
+      ])
     );
     return;
   }
-  if (step === 'confirm' && ctx.message.text === 'Подтвердить') {
-    // Отправить оператору
-    const { currency, amount, wallet, totalRub } = ctx.session.buy;
-    // Здесь укажите username оператора или chat_id
-    const operator = process.env.OPERATOR_USERNAME || '@xxNpCxx';
-    await ctx.telegram.sendMessage(
-      operator,
-      `Новая заявка!\nВалюта: ${currency}\nСумма: ${amount}\nКошелек: ${wallet}\nКурс: ${totalRub} RUB`
-    );
-    await ctx.reply('Ваша заявка отправлена оператору. Ожидайте ответа.', Markup.removeKeyboard());
-    ctx.scene.leave();
-    return;
-  }
-  await ctx.reply('Действие не распознано. Для отмены нажмите "Отмена".');
+});
+
+// Обработка нажатия "Оплатить по СБП"
+buyScene.action('buy_pay', async (ctx) => {
+  await ctx.answerCbQuery();
+  ctx.scene.state.step = 'wallet';
+  await ctx.editMessageText?.('Скопируйте и отправьте боту свой кошелек ' + ctx.session.buy.currency);
+  await ctx.reply('Введите адрес кошелька:', Markup.forceReply());
+});
+
+// Обработка нажатия "Подтвердить"
+buyScene.action('buy_confirm', async (ctx) => {
+  await ctx.answerCbQuery();
+  const { currency, amount, wallet, totalRub } = ctx.session.buy;
+  const operator = process.env.OPERATOR_USERNAME || '@xxNpCxx';
+  await ctx.telegram.sendMessage(
+    operator,
+    `Новая заявка!\nВалюта: ${currency}\nСумма: ${amount}\nКошелек: ${wallet}\nКурс: ${totalRub} RUB`
+  );
+  await ctx.editMessageText('Ваша заявка отправлена оператору. Ожидайте ответа.');
+  ctx.scene.leave();
 }); 
