@@ -47,10 +47,36 @@ describe('getCryptoToUsdt', () => {
   });
 });
 
-describe('getUsdtToRub', () => {
-  it('возвращает курс USDT/RUB', async () => {
-    axios.get.mockResolvedValueOnce = (val) => { axios.get.mockImplementationOnce(() => Promise.resolve(val)); };
-    axios.get.mockResolvedValueOnce({ data: { USDT: { RUB: { rate: 79.27 } } } });
-    await expect(getUsdtToRub()).resolves.toBe(79.27);
+describe('getUsdtToRub (новый API и кеш)', () => {
+  let getUsdtToRub, __resetUsdtToRubCache;
+  beforeEach(async () => {
+    ({ getUsdtToRub, __resetUsdtToRubCache } = await import('../src/utils.js'));
+    __resetUsdtToRubCache();
+    axios.get.mockClear();
+  });
+
+  it('возвращает курс USDT/RUB из нового API', async () => {
+    axios.get.mockResolvedValueOnce({
+      data: {
+        data: [
+          { symbol: 'BTC/USDT', askPrice: 10000 },
+          { symbol: 'USDT/RUB', askPrice: 79.99 },
+        ]
+      }
+    });
+    await expect(getUsdtToRub()).resolves.toBe(79.99);
+  });
+
+  it('использует кеш при повторном вызове', async () => {
+    axios.get.mockResolvedValueOnce({
+      data: {
+        data: [ { symbol: 'USDT/RUB', askPrice: 88.88 } ]
+      }
+    });
+    const v1 = await getUsdtToRub();
+    const v2 = await getUsdtToRub();
+    expect(v1).toBe(88.88);
+    expect(v2).toBe(88.88);
+    expect(axios.get).toHaveBeenCalledTimes(1);
   });
 }); 

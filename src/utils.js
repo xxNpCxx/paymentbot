@@ -85,23 +85,20 @@ export async function getUsdtToRub() {
   const promise = (async () => {
     try {
       const resp = await axios.get(url, { headers, timeout: 10000 });
-      // Валидация структуры ответа
-      if (
-        !resp.data ||
-        !resp.data.USDT ||
-        !resp.data.USDT.RUB ||
-        typeof resp.data.USDT.RUB.rate !== 'number'
-      ) {
+      // Новый формат: resp.data.data — массив объектов, ищем symbol === 'USDT/RUB'
+      const arr = resp.data && resp.data.data;
+      const usdtRub = Array.isArray(arr) ? arr.find(x => x.symbol === 'USDT/RUB') : null;
+      if (!usdtRub || typeof usdtRub.askPrice !== 'number') {
         console.log(JSON.stringify({
           type: 'rapira_error',
           url,
           headers,
           data: resp.data,
-          error: 'Invalid response structure'
+          error: 'USDT/RUB not found or invalid structure'
         }));
-        throw new Error('Некорректный ответ Rapira');
+        throw new Error('Некорректный ответ Rapira (нет курса USDT/RUB)');
       }
-      const value = Number(resp.data.USDT.RUB.rate);
+      const value = Number(usdtRub.askPrice);
       rapiraCache = value;
       rapiraCacheTs = Date.now();
       return value;
@@ -150,4 +147,10 @@ export function validateAmount(text) {
  */
 export function calcTotalRub(amount, priceUsdt, usdtRub, percent) {
   return Math.round(amount * priceUsdt * usdtRub * (1 + percent) * 100) / 100;
+}
+
+export function __resetUsdtToRubCache() {
+  rapiraCache = null;
+  rapiraCacheTs = 0;
+  rapiraLock = null;
 } 
