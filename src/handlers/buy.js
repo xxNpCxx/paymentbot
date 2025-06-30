@@ -56,7 +56,8 @@ buyScene.on('text', async (ctx) => {
       totalRub = calcTotalRub(amount, priceUsdt, usdtRub, 0.2);
     } catch {
       await ctx.reply('Ошибка получения курса. Попробуйте позже.');
-      return;
+      await ctx.reply('Вы возвращены в главное меню.', require('../keyboards.js').mainInlineMenu());
+      return ctx.scene.leave();
     }
     ctx.session.buy = { ...ctx.session.buy, amount, priceUsdt, usdtRub, totalRub };
     ctx.scene.state.step = 'pay';
@@ -112,5 +113,6 @@ buyScene.action('buy_confirm', async (ctx) => {
   operatorUsername = operatorUsername.replace('@', '');
 
   await ctx.editMessageText(`Ваша заявка отправлена оператору. Ожидайте ответа от @${operatorUsername}.`);
+  await ctx.reply('Вы возвращены в главное меню.', require('../keyboards.js').mainInlineMenu());
   ctx.scene.leave();
 }); 
