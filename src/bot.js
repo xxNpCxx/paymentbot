@@ -36,7 +36,7 @@ bot.catch((err, ctx) => {
 const app = express();
 app.use(express.json());
 
-const path = `/bot${BOT_TOKEN}`;
+const path = `/${BOT_TOKEN}`;
 app.use(path, (req, res) => {
   bot.handleUpdate(req.body, res);
 });
