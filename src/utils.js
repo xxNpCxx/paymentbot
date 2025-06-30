@@ -85,6 +85,22 @@ export async function getUsdtToRub() {
   const promise = (async () => {
     try {
       const resp = await axios.get(url, { headers, timeout: 10000 });
+      // Валидация структуры ответа
+      if (
+        !resp.data ||
+        !resp.data.USDT ||
+        !resp.data.USDT.RUB ||
+        typeof resp.data.USDT.RUB.rate !== 'number'
+      ) {
+        console.log(JSON.stringify({
+          type: 'rapira_error',
+          url,
+          headers,
+          data: resp.data,
+          error: 'Invalid response structure'
+        }));
+        throw new Error('Некорректный ответ Rapira');
+      }
       const value = Number(resp.data.USDT.RUB.rate);
       rapiraCache = value;
       rapiraCacheTs = Date.now();
