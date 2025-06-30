@@ -7,19 +7,29 @@ import { COINGECKO_API, RAPIRA_API, CURRENCIES } from './config.js';
  */
 export async function getCryptoToUsdt(currency) {
   if (currency === 'USDT') return 1.0;
-  const resp = await axios.get(COINGECKO_API, {
-    params: { ids: CURRENCIES[currency], vs_currencies: 'usd' },
-    timeout: 10000,
-  });
-  return Number(resp.data[CURRENCIES[currency]].usd);
+  try {
+    const resp = await axios.get(COINGECKO_API, {
+      params: { ids: CURRENCIES[currency], vs_currencies: 'usd' },
+      timeout: 10000,
+    });
+    return Number(resp.data[CURRENCIES[currency]].usd);
+  } catch (err) {
+    console.error(`[getCryptoToUsdt] Ошибка получения курса для ${currency}:`, err);
+    throw err;
+  }
 }
 
 /**
  * @returns {Promise<number>}
  */
 export async function getUsdtToRub() {
-  const resp = await axios.get(RAPIRA_API, { timeout: 10000 });
-  return Number(resp.data.USDT.RUB.rate);
+  try {
+    const resp = await axios.get(RAPIRA_API, { timeout: 10000 });
+    return Number(resp.data.USDT.RUB.rate);
+  } catch (err) {
+    console.error('[getUsdtToRub] Ошибка получения курса USDT/RUB:', err);
+    throw err;
+  }
 }
 
 /**
