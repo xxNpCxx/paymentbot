@@ -44,8 +44,9 @@ export function confirmKb() {
 }
 
 export function operatorInlineKb() {
+  const username = OPERATOR_USERNAME ? OPERATOR_USERNAME.replace('@', '') : '';
   return Markup.inlineKeyboard([
-    Markup.button.url('Написать оператору', `https://t.me/${OPERATOR_USERNAME.replace('@', '')}`),
+    Markup.button.url('Написать оператору', username ? `https://t.me/${username}` : 'https://t.me/')
   ]);
 }
 

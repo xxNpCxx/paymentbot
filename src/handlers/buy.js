@@ -1,6 +1,7 @@
 import { Scenes, Markup } from 'telegraf';
 import { getCryptoToUsdt, getUsdtToRub, validateAmount, calcTotalRub } from '../utils.js';
 import { mainInlineMenu } from '../keyboards.js';
+import { OPERATOR_CHAT_ID, OPERATOR_USERNAME } from '../config.js';
 
 export const buyScene = new Scenes.BaseScene('buy');
 
@@ -98,22 +99,13 @@ buyScene.action('buy_pay', async (ctx) => {
 buyScene.action('buy_confirm', async (ctx) => {
   await ctx.answerCbQuery();
   const { currency, amount, wallet, totalRub } = ctx.session.buy;
-  const operator = process.env.OPERATOR_USERNAME || '@xxNpCxx';
+  const operatorChatId = OPERATOR_CHAT_ID;
+  const operatorUsername = OPERATOR_USERNAME ? OPERATOR_USERNAME.replace('@', '') : 'оператора';
   const username = ctx.from?.username ? `@${ctx.from.username}` : (ctx.from?.id ? `tg://user?id=${ctx.from.id}` : 'неизвестно');
   await ctx.telegram.sendMessage(
-    operator,
+    operatorChatId,
     `Новая заявка!\nВалюта: ${currency}\nСумма: ${amount}\nКошелек: ${wallet}\nКурс: ${totalRub} RUB\nПользователь: ${username}`
   );
-  // Теперь OPERATOR_USERNAME — это chat_id, а username оператора нужно указывать явно в сообщении
-  // Для ответа пользователю используем username из ctx, если есть, иначе просто "оператора"
-  let operatorUsername = ctx.session && ctx.session.operatorUsername
-    ? ctx.session.operatorUsername
-    : (ctx.from?.username ? ctx.from.username : 'оператора');
-
-  if (operatorUsername.startsWith('@')) {
-    operatorUsername = operatorUsername.slice(1);
-  }
-
   await ctx.editMessageText(`Ваша заявка отправлена оператору. Ожидайте ответа от @${operatorUsername}.`);
   await ctx.reply('Вы возвращены в главное меню.', mainInlineMenu());
   ctx.scene.leave();
