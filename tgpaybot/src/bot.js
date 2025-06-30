@@ -1,4 +1,5 @@
 import { Telegraf, session, Scenes } from 'telegraf';
+import express from 'express';
 import { BOT_TOKEN } from './config.js';
 import { mainMenu } from './keyboards.js';
 import { buyScene } from './handlers/buy.js';
@@ -31,14 +32,28 @@ bot.catch((err, ctx) => {
   ctx.reply('Произошла ошибка. Попробуйте позже.');
 });
 
-// Render.com поддержка: polling
-if (process.env.RENDER) {
-  bot.launch();
-  console.log('Бот запущен в режиме polling (render.com)');
-} else {
-  bot.launch();
-  console.log('Бот запущен локально');
-}
+// --- WEBHOOK SETUP ---
+const app = express();
+app.use(express.json());
+
+const path = `/bot${BOT_TOKEN}`;
+app.use(path, (req, res) => {
+  bot.handleUpdate(req.body, res);
+});
+
+// Healthcheck endpoint
+app.get('/health', (req, res) => {
+  res.status(200).send('OK');
+});
+
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, async () => {
+  console.log(`Server running on port ${PORT}`);
+  // Установить webhook для Telegram
+  const webhookUrl = process.env.WEBHOOK_URL || `https://YOUR_RENDER_URL.onrender.com${path}`;
+  await bot.telegram.setWebhook(webhookUrl);
+  console.log('Webhook set:', webhookUrl);
+});
 
 // Graceful shutdown
 process.once('SIGINT', () => bot.stop('SIGINT'));
