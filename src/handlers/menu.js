@@ -1,4 +1,6 @@
 import { mainInlineMenu, operatorInlineKb, newsInlineKb } from '../keyboards.js';
+import { getCryptoToUsdt } from '../utils.js';
+import { OPERATOR_CHAT_ID, OPERATOR_USERNAME } from '../config.js';
 
 export function registerMenuHandlers(bot, stage) {
   bot.start(async (ctx) => {
@@ -26,6 +28,22 @@ export function registerMenuHandlers(bot, stage) {
 
   bot.action('sell_btc', async (ctx) => {
     await ctx.answerCbQuery();
-    await ctx.reply('Ваша заявка отправлена оператору.');
+    // Получаем ник пользователя
+    const username = ctx.from?.username ? `@${ctx.from.username}` : (ctx.from?.id ? `tg://user?id=${ctx.from.id}` : 'неизвестно');
+    // Получаем курс BTC к USDT
+    let btcPrice = null;
+    try {
+      btcPrice = await getCryptoToUsdt('BTC');
+    } catch {
+      btcPrice = 'Ошибка получения курса';
+    }
+    // Формируем и отправляем заявку оператору
+    const operatorChatId = OPERATOR_CHAT_ID;
+    const operatorUsername = OPERATOR_USERNAME ? OPERATOR_USERNAME.replace('@', '') : 'оператора';
+    await ctx.telegram.sendMessage(
+      operatorChatId,
+      `Заявка на продажу BTC!\nПользователь: ${username}\nПользователь хочет купить биткойн у оператора.\nТекущий курс BTC: ${btcPrice} USDT`
+    );
+    await ctx.reply('Ваша заявка на продажу BTC отправлена оператору. Ожидайте ответа.', mainInlineMenu());
   });
 } 
