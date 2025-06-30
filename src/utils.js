@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { COINGECKO_API, RAPIRA_API, CURRENCIES } from './config.js';
+import { COINGECKO_API, RAPIRA_API, CURRENCIES, COINGECKO_API_KEY } from './config.js';
 
 // --- Кэш и блокировки для CoinGecko ---
 const coingeckoCache = {};
@@ -21,17 +21,22 @@ export async function getAllCryptoToUsdt() {
     return coingeckoAllLock;
   }
   const url = COINGECKO_API;
-  const ids = Object.values(CURRENCIES).join(',');
-  const params = { ids, vs_currencies: 'usd' };
-  const headers = {};
+  // Формируем symbols из тикеров (BTC, ETH, LTC, XMR, USDT)
+  const symbols = Object.keys(CURRENCIES).map(s => s.toLowerCase()).join(',');
+  const params = { vs_currencies: 'usd', symbols };
+  const headers = {
+    'accept': 'application/json',
+    'x-cg-demo-api-key': COINGECKO_API_KEY,
+  };
   const promise = (async () => {
     try {
       const resp = await axios.get(url, { params, headers, timeout: 10000 });
-      // resp.data = { bitcoin: { usd: ... }, ... }
+      // resp.data = { btc: { usd: ... }, eth: { usd: ... }, ... }
       const result = {};
-      for (const [key, coingeckoId] of Object.entries(CURRENCIES)) {
-        if (resp.data[coingeckoId] && typeof resp.data[coingeckoId].usd === 'number') {
-          result[key] = Number(resp.data[coingeckoId].usd);
+      for (const key of Object.keys(CURRENCIES)) {
+        const symbol = key.toLowerCase();
+        if (resp.data[symbol] && typeof resp.data[symbol].usd === 'number') {
+          result[key] = Number(resp.data[symbol].usd);
         }
       }
       coingeckoAllCache = result;
