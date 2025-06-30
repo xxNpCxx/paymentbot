@@ -31,15 +31,28 @@ export async function getCryptoToUsdt(currency) {
   const headers = {};
   const promise = (async () => {
     try {
-      console.log('[getCryptoToUsdt] Запрос:', { url, headers, params });
       const resp = await axios.get(url, { params, headers, timeout: 10000 });
-      console.log('[getCryptoToUsdt] Ответ:', { status: resp.status, data: resp.data });
       const value = Number(resp.data[CURRENCIES[currency]].usd);
       coingeckoCache[cacheKey] = { value, ts: Date.now() };
       return value;
     } catch (err) {
       if (err.response) {
-        console.log('[getCryptoToUsdt] Ответ с ошибкой:', { status: err.response.status, data: err.response.data });
+        console.log(JSON.stringify({
+          type: 'coingecko_error',
+          url,
+          headers,
+          params,
+          status: err.response.status,
+          data: err.response.data
+        }));
+      } else {
+        console.log(JSON.stringify({
+          type: 'coingecko_error',
+          url,
+          headers,
+          params,
+          error: err.message
+        }));
       }
       throw err;
     } finally {
@@ -71,16 +84,27 @@ export async function getUsdtToRub() {
   const headers = {};
   const promise = (async () => {
     try {
-      console.log('[getUsdtToRub] Запрос:', { url, headers });
       const resp = await axios.get(url, { headers, timeout: 10000 });
-      console.log('[getUsdtToRub] Ответ:', { status: resp.status, data: resp.data });
       const value = Number(resp.data.USDT.RUB.rate);
       rapiraCache = value;
       rapiraCacheTs = Date.now();
       return value;
     } catch (err) {
       if (err.response) {
-        console.log('[getUsdtToRub] Ответ с ошибкой:', { status: err.response.status, data: err.response.data });
+        console.log(JSON.stringify({
+          type: 'rapira_error',
+          url,
+          headers,
+          status: err.response.status,
+          data: err.response.data
+        }));
+      } else {
+        console.log(JSON.stringify({
+          type: 'rapira_error',
+          url,
+          headers,
+          error: err.message
+        }));
       }
       throw err;
     } finally {
