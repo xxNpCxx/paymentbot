@@ -24,7 +24,6 @@ export function mainInlineMenu() {
     [Markup.button.callback('Правила', 'rules')],
     [Markup.button.callback('Продать биткойн', 'sell_btc')],
     [Markup.button.url('Новостной канал', NEWS_CHANNEL)],
-    [Markup.button.callback('🏠 Главное меню', 'main_menu')],
   ]);
 }
 
@@ -45,16 +44,13 @@ export function confirmKb() {
 }
 
 export function mainMenuButton() {
-  return Markup.inlineKeyboard([
-    [Markup.button.callback('🏠 Главное меню', 'main_menu')]
-  ]);
+  return Markup.keyboard([['🏠 Главное меню']]).resize().persistent();
 }
 
 export function operatorInlineKb() {
   const username = OPERATOR_USERNAME ? OPERATOR_USERNAME.replace('@', '') : '';
   return Markup.inlineKeyboard([
-    Markup.button.url('Написать оператору', username ? `https://t.me/${username}` : 'https://t.me/'),
-    [Markup.button.callback('🏠 Главное меню', 'main_menu')]
+    Markup.button.url('Написать оператору', username ? `https://t.me/${username}` : 'https://t.me/')
   ]);
 }
 

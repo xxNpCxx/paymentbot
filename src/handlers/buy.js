@@ -23,8 +23,7 @@ buyScene.enter(async (ctx) => {
   await ctx.reply(
     `Укажите сумму в ${currency} или же RUB:\nПример: 0.001 или 0,001 или 5030`,
     Markup.inlineKeyboard([
-      [Markup.button.callback('Отмена', 'buy_cancel')],
-      [Markup.button.callback('🏠 Главное меню', 'main_menu')]
+      [Markup.button.callback('Отмена', 'buy_cancel')]
     ]).reply_markup,
     { reply_markup: { force_reply: true } }
   );
@@ -68,8 +67,7 @@ buyScene.on('text', async (ctx) => {
       `Курс обмена: ${amount} ${currency} = ${totalRub} RUB (курс ${priceUsdt} USDT, USDT/RUB ${usdtRub}, +20%)`,
       Markup.inlineKeyboard([
         [Markup.button.callback(`Оплатить по СБП (${totalRub} RUB)`, 'buy_pay')],
-        [Markup.button.callback('Отмена', 'buy_cancel')],
-        [Markup.button.callback('🏠 Главное меню', 'main_menu')]
+        [Markup.button.callback('Отмена', 'buy_cancel')]
       ])
     );
     return;
@@ -82,8 +80,7 @@ buyScene.on('text', async (ctx) => {
       `Проверьте данные:\nВалюта: ${ctx.session.buy.currency}\nСумма: ${ctx.session.buy.amount}\nКошелек: ${wallet}\nКурс: ${ctx.session.buy.totalRub} RUB`,
       Markup.inlineKeyboard([
         [Markup.button.callback('Подтвердить', 'buy_confirm')],
-        [Markup.button.callback('Отмена', 'buy_cancel')],
-        [Markup.button.callback('🏠 Главное меню', 'main_menu')]
+        [Markup.button.callback('Отмена', 'buy_cancel')]
       ])
     );
     return;

@@ -27,6 +27,15 @@ bot.hears(/^Купить (BTC|XMR|LTC|USDT|ETH)$/i, async (ctx) => {
   await ctx.scene.enter('buy');
 });
 
+// Кнопка "Главное меню" - возврат в главное меню из любого места
+bot.hears('🏠 Главное меню', async (ctx) => {
+  try {
+    await ctx.reply('Выберите действие:', mainInlineMenu());
+  } catch (error) {
+    console.error('Ошибка при возврате в главное меню:', error);
+  }
+});
+
 // Выводим chat_id пользователя в консоль при любом сообщении
 bot.on('message', (ctx) => {
   console.log('User chat id:', ctx.from.id, 'username:', ctx.from.username);
