@@ -185,11 +185,17 @@ export async function getChatIdByUsername(username, botToken) {
     const url = `https://api.telegram.org/bot${botToken}/getChat?chat_id=@${username}`;
     const response = await axios.get(url);
     if (response.data.ok && response.data.result) {
+      console.log(`✅ Получен chat_id для @${username}: ${response.data.result.id}`);
       return response.data.result.id;
     }
+    console.warn(`❌ Не удалось получить chat_id для @${username}: ответ не содержит result`);
     return null;
   } catch (error) {
-    console.warn(`Не удалось получить chat_id для @${username}:`, error.message);
+    if (error.response?.status === 400) {
+      console.warn(`❌ Username @${username} не найден или не является пользователем`);
+    } else {
+      console.warn(`❌ Ошибка при получении chat_id для @${username}:`, error.message);
+    }
     return null;
   }
 }
@@ -202,8 +208,10 @@ export async function getChatIdByUsername(username, botToken) {
  */
 export async function getOperatorChatId(operatorUsername, botToken) {
   if (!operatorUsername || operatorUsername === 'оператора') {
+    console.warn('❌ OPERATOR_USERNAME не настроен или равен "оператора"');
     return null;
   }
   const username = operatorUsername.replace('@', '');
+  console.log(`🔍 Получаем chat_id для оператора @${username}...`);
   return await getChatIdByUsername(username, botToken);
 } 

@@ -1,6 +1,6 @@
 import { mainInlineMenu, operatorInlineKb, newsInlineKb } from '../keyboards.js';
 import { getCryptoToUsdt, getOperatorChatId } from '../utils.js';
-import { OPERATOR_USERNAME, BOT_TOKEN } from '../config.js';
+import { OPERATOR_USERNAME, OPERATOR_CHAT_ID, BOT_TOKEN } from '../config.js';
 
 export function registerMenuHandlers(bot, stage) {
   bot.start(async (ctx) => {
@@ -41,9 +41,26 @@ export function registerMenuHandlers(bot, stage) {
     const operatorUsername = OPERATOR_USERNAME ? OPERATOR_USERNAME.replace('@', '') : 'оператора';
     let sent = false;
     try {
-      // Получаем chat_id оператора по username
-      const operatorChatId = await getOperatorChatId(operatorUsername, BOT_TOKEN);
-      const operatorTarget = operatorChatId || `@${operatorUsername}`;
+      let operatorTarget;
+      
+      // Сначала пробуем использовать OPERATOR_CHAT_ID
+      if (OPERATOR_CHAT_ID) {
+        operatorTarget = OPERATOR_CHAT_ID;
+        console.log(`✅ Используем OPERATOR_CHAT_ID: ${OPERATOR_CHAT_ID}`);
+      } else {
+        // Если нет chat_id, получаем его по username
+        const operatorChatId = await getOperatorChatId(operatorUsername, BOT_TOKEN);
+        
+        if (operatorChatId) {
+          operatorTarget = operatorChatId;
+        } else if (operatorUsername && operatorUsername !== 'оператора') {
+          // Если не удалось получить chat_id, используем username
+          operatorTarget = `@${operatorUsername}`;
+          console.log(`⚠️ Используем username @${operatorUsername} вместо chat_id`);
+        } else {
+          throw new Error('OPERATOR_USERNAME не настроен');
+        }
+      }
       
       await ctx.telegram.sendMessage(
         operatorTarget,

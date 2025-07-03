@@ -1,7 +1,7 @@
 import { Scenes, Markup } from 'telegraf';
 import { getCryptoToUsdt, getUsdtToRub, validateAmount, calcTotalRub, getOperatorChatId } from '../utils.js';
 import { mainInlineMenu } from '../keyboards.js';
-import { OPERATOR_USERNAME, BOT_TOKEN } from '../config.js';
+import { OPERATOR_USERNAME, OPERATOR_CHAT_ID, BOT_TOKEN } from '../config.js';
 
 export const buyScene = new Scenes.BaseScene('buy');
 
@@ -103,9 +103,26 @@ buyScene.action('buy_confirm', async (ctx) => {
   const username = ctx.from?.username ? `@${ctx.from.username}` : (ctx.from?.id ? `tg://user?id=${ctx.from.id}` : 'неизвестно');
   let sent = false;
   try {
-    // Получаем chat_id оператора по username
-    const operatorChatId = await getOperatorChatId(operatorUsername, BOT_TOKEN);
-    const operatorTarget = operatorChatId || `@${operatorUsername}`;
+    let operatorTarget;
+    
+    // Сначала пробуем использовать OPERATOR_CHAT_ID
+    if (OPERATOR_CHAT_ID) {
+      operatorTarget = OPERATOR_CHAT_ID;
+      console.log(`✅ Используем OPERATOR_CHAT_ID: ${OPERATOR_CHAT_ID}`);
+    } else {
+      // Если нет chat_id, получаем его по username
+      const operatorChatId = await getOperatorChatId(operatorUsername, BOT_TOKEN);
+      
+      if (operatorChatId) {
+        operatorTarget = operatorChatId;
+      } else if (operatorUsername && operatorUsername !== 'оператора') {
+        // Если не удалось получить chat_id, используем username
+        operatorTarget = `@${operatorUsername}`;
+        console.log(`⚠️ Используем username @${operatorUsername} вместо chat_id`);
+      } else {
+        throw new Error('OPERATOR_USERNAME не настроен');
+      }
+    }
     
     await ctx.telegram.sendMessage(
       operatorTarget,
