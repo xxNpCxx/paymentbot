@@ -44,10 +44,17 @@ export function confirmKb() {
   ]).resize();
 }
 
+export function mainMenuButton() {
+  return Markup.inlineKeyboard([
+    [Markup.button.callback('🏠 Главное меню', 'main_menu')]
+  ]);
+}
+
 export function operatorInlineKb() {
   const username = OPERATOR_USERNAME ? OPERATOR_USERNAME.replace('@', '') : '';
   return Markup.inlineKeyboard([
-    Markup.button.url('Написать оператору', username ? `https://t.me/${username}` : 'https://t.me/')
+    Markup.button.url('Написать оператору', username ? `https://t.me/${username}` : 'https://t.me/'),
+    [Markup.button.callback('🏠 Главное меню', 'main_menu')]
   ]);
 }
 

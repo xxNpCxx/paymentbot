@@ -1,6 +1,6 @@
 import { Scenes, Markup } from 'telegraf';
 import { getCryptoToUsdt, getUsdtToRub, validateAmount, calcTotalRub, getOperatorChatId } from '../utils.js';
-import { mainInlineMenu } from '../keyboards.js';
+import { mainInlineMenu, mainMenuButton } from '../keyboards.js';
 import { OPERATOR_USERNAME, OPERATOR_CHAT_ID, BOT_TOKEN } from '../config.js';
 
 export const buyScene = new Scenes.BaseScene('buy');
@@ -16,14 +16,15 @@ buyScene.enter(async (ctx) => {
     currency = ctx.session.buy.currency;
   }
   if (!currency) {
-    await ctx.reply('Ошибка: не выбрана валюта.');
+    await ctx.reply('Ошибка: не выбрана валюта.', mainMenuButton());
     return ctx.scene.leave();
   }
   await ctx.editMessageText?.(`Вы выбрали: ${currency}`);
   await ctx.reply(
     `Укажите сумму в ${currency} или же RUB:\nПример: 0.001 или 0,001 или 5030`,
     Markup.inlineKeyboard([
-      [Markup.button.callback('Отмена', 'buy_cancel')]
+      [Markup.button.callback('Отмена', 'buy_cancel')],
+      [Markup.button.callback('🏠 Главное меню', 'main_menu')]
     ]).reply_markup,
     { reply_markup: { force_reply: true } }
   );
@@ -34,7 +35,7 @@ buyScene.enter(async (ctx) => {
 // Обработка inline-кнопки "Отмена" на любом шаге
 buyScene.action('buy_cancel', async (ctx) => {
   await ctx.answerCbQuery();
-  await ctx.editMessageText('Действие отменено.');
+  await ctx.editMessageText('Действие отменено.', mainMenuButton());
   ctx.scene.leave();
 });
 
@@ -57,7 +58,7 @@ buyScene.on('text', async (ctx) => {
       usdtRub = await getUsdtToRub();
       totalRub = calcTotalRub(amount, priceUsdt, usdtRub, 0.2);
     } catch {
-      await ctx.reply('Ошибка получения курса. Попробуйте позже.');
+      await ctx.reply('Ошибка получения курса. Попробуйте позже.', mainMenuButton());
       await ctx.reply('Вы возвращены в главное меню.', mainInlineMenu());
       return ctx.scene.leave();
     }
@@ -67,7 +68,8 @@ buyScene.on('text', async (ctx) => {
       `Курс обмена: ${amount} ${currency} = ${totalRub} RUB (курс ${priceUsdt} USDT, USDT/RUB ${usdtRub}, +20%)`,
       Markup.inlineKeyboard([
         [Markup.button.callback(`Оплатить по СБП (${totalRub} RUB)`, 'buy_pay')],
-        [Markup.button.callback('Отмена', 'buy_cancel')]
+        [Markup.button.callback('Отмена', 'buy_cancel')],
+        [Markup.button.callback('🏠 Главное меню', 'main_menu')]
       ])
     );
     return;
@@ -80,7 +82,8 @@ buyScene.on('text', async (ctx) => {
       `Проверьте данные:\nВалюта: ${ctx.session.buy.currency}\nСумма: ${ctx.session.buy.amount}\nКошелек: ${wallet}\nКурс: ${ctx.session.buy.totalRub} RUB`,
       Markup.inlineKeyboard([
         [Markup.button.callback('Подтвердить', 'buy_confirm')],
-        [Markup.button.callback('Отмена', 'buy_cancel')]
+        [Markup.button.callback('Отмена', 'buy_cancel')],
+        [Markup.button.callback('🏠 Главное меню', 'main_menu')]
       ])
     );
     return;
@@ -133,9 +136,9 @@ buyScene.action('buy_confirm', async (ctx) => {
     console.warn('Не удалось отправить сообщение оператору:', e.description || e.message);
   }
   if (sent) {
-    await ctx.editMessageText(`Ваша заявка отправлена оператору. Ожидайте ответа от @${operatorUsername}.`);
+    await ctx.editMessageText(`Ваша заявка отправлена оператору. Ожидайте ответа от @${operatorUsername}.`, mainMenuButton());
   } else {
-    await ctx.editMessageText('Не удалось отправить заявку оператору. Пожалуйста, свяжитесь с поддержкой или попробуйте позже.');
+    await ctx.editMessageText('Не удалось отправить заявку оператору. Пожалуйста, свяжитесь с поддержкой или попробуйте позже.', mainMenuButton());
   }
   await ctx.reply('Вы возвращены в главное меню.', mainInlineMenu());
   ctx.scene.leave();

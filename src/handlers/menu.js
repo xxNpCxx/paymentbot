@@ -1,4 +1,4 @@
-import { mainInlineMenu, operatorInlineKb, newsInlineKb } from '../keyboards.js';
+import { mainInlineMenu, operatorInlineKb, newsInlineKb, mainMenuButton } from '../keyboards.js';
 import { getCryptoToUsdt, getOperatorChatId } from '../utils.js';
 import { OPERATOR_USERNAME, OPERATOR_CHAT_ID, BOT_TOKEN } from '../config.js';
 
@@ -23,7 +23,7 @@ export function registerMenuHandlers(bot, stage) {
 
   bot.action('rules', async (ctx) => {
     await ctx.answerCbQuery();
-    await ctx.reply('Правила ...');
+    await ctx.reply('Правила ...', mainMenuButton());
   });
 
   bot.action('sell_btc', async (ctx) => {
@@ -90,18 +90,18 @@ export function registerMenuHandlers(bot, stage) {
   // Команда для получения chat_id оператора
   bot.command('getchatid', async (ctx) => {
     if (ctx.from.username === OPERATOR_USERNAME?.replace('@', '') || ctx.from.id.toString() === OPERATOR_CHAT_ID) {
-      await ctx.reply(`Ваш chat_id: ${ctx.from.id}`);
+      await ctx.reply(`Ваш chat_id: ${ctx.from.id}`, mainMenuButton());
     } else {
       const operatorUsername = OPERATOR_USERNAME;
       if (operatorUsername && operatorUsername !== 'оператора') {
         const chatId = await getOperatorChatId(operatorUsername, BOT_TOKEN);
         if (chatId) {
-          await ctx.reply(`Chat ID для @${operatorUsername.replace('@', '')}: ${chatId}`);
+          await ctx.reply(`Chat ID для @${operatorUsername.replace('@', '')}: ${chatId}`, mainMenuButton());
         } else {
-          await ctx.reply(`Не удалось получить chat_id для @${operatorUsername.replace('@', '')}`);
+          await ctx.reply(`Не удалось получить chat_id для @${operatorUsername.replace('@', '')}`, mainMenuButton());
         }
       } else {
-        await ctx.reply('OPERATOR_USERNAME не настроен');
+        await ctx.reply('OPERATOR_USERNAME не настроен', mainMenuButton());
       }
     }
   });
