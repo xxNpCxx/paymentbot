@@ -172,4 +172,38 @@ export function __resetUsdtToRubCache() {
   rapiraCache = null;
   rapiraCacheTs = 0;
   rapiraLock = null;
+}
+
+/**
+ * Получить chat_id пользователя по username
+ * @param {string} username - username без @
+ * @param {string} botToken - токен бота
+ * @returns {Promise<number|null>}
+ */
+export async function getChatIdByUsername(username, botToken) {
+  try {
+    const url = `https://api.telegram.org/bot${botToken}/getChat?chat_id=@${username}`;
+    const response = await axios.get(url);
+    if (response.data.ok && response.data.result) {
+      return response.data.result.id;
+    }
+    return null;
+  } catch (error) {
+    console.warn(`Не удалось получить chat_id для @${username}:`, error.message);
+    return null;
+  }
+}
+
+/**
+ * Получить chat_id оператора по username
+ * @param {string} operatorUsername - username оператора
+ * @param {string} botToken - токен бота
+ * @returns {Promise<number|null>}
+ */
+export async function getOperatorChatId(operatorUsername, botToken) {
+  if (!operatorUsername || operatorUsername === 'оператора') {
+    return null;
+  }
+  const username = operatorUsername.replace('@', '');
+  return await getChatIdByUsername(username, botToken);
 } 

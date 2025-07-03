@@ -1,9 +1,10 @@
 import { Telegraf, session, Scenes } from 'telegraf';
 import express from 'express';
-import { BOT_TOKEN } from './config.js';
+import { BOT_TOKEN, OPERATOR_USERNAME } from './config.js';
 import { mainMenu, mainInlineMenu } from './keyboards.js';
 import { buyScene } from './handlers/buy.js';
 import { registerMenuHandlers } from './handlers/menu.js';
+import { getOperatorChatId } from './utils.js';
 
 if (!BOT_TOKEN) {
   console.error('BOT_TOKEN не задан в .env');
@@ -62,6 +63,7 @@ app.get('/health', (req, res) => {
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, async () => {
   console.log(`Server running on port ${PORT}`);
+  
   // Установить webhook для Telegram
   const webhookUrl = process.env.WEBHOOK_URL || `https://YOUR_RENDER_URL.onrender.com${path}`;
   await bot.telegram.setWebhook(webhookUrl);

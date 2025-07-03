@@ -1,6 +1,6 @@
 import { mainInlineMenu, operatorInlineKb, newsInlineKb } from '../keyboards.js';
-import { getCryptoToUsdt } from '../utils.js';
-import { OPERATOR_CHAT_ID, OPERATOR_USERNAME } from '../config.js';
+import { getCryptoToUsdt, getOperatorChatId } from '../utils.js';
+import { OPERATOR_USERNAME, BOT_TOKEN } from '../config.js';
 
 export function registerMenuHandlers(bot, stage) {
   bot.start(async (ctx) => {
@@ -38,12 +38,15 @@ export function registerMenuHandlers(bot, stage) {
       btcPrice = 'Ошибка получения курса';
     }
     // Формируем и отправляем заявку оператору
-    const operatorChatId = OPERATOR_CHAT_ID;
     const operatorUsername = OPERATOR_USERNAME ? OPERATOR_USERNAME.replace('@', '') : 'оператора';
     let sent = false;
     try {
+      // Получаем chat_id оператора по username
+      const operatorChatId = await getOperatorChatId(operatorUsername, BOT_TOKEN);
+      const operatorTarget = operatorChatId || `@${operatorUsername}`;
+      
       await ctx.telegram.sendMessage(
-        operatorChatId,
+        operatorTarget,
         `Заявка на продажу BTC!\nПользователь: ${username}\nПользователь хочет купить биткойн у оператора.\nТекущий курс BTC: ${btcPrice} USDT`
       );
       sent = true;
@@ -54,6 +57,25 @@ export function registerMenuHandlers(bot, stage) {
       await ctx.reply('Ваша заявка на продажу BTC отправлена оператору. Ожидайте ответа.', mainInlineMenu());
     } else {
       await ctx.reply('Не удалось отправить заявку оператору. Пожалуйста, свяжитесь с поддержкой или попробуйте позже.', mainInlineMenu());
+    }
+  });
+
+  // Команда для получения chat_id оператора
+  bot.command('getchatid', async (ctx) => {
+    if (ctx.from.username === OPERATOR_USERNAME?.replace('@', '') || ctx.from.id.toString() === OPERATOR_CHAT_ID) {
+      await ctx.reply(`Ваш chat_id: ${ctx.from.id}`);
+    } else {
+      const operatorUsername = OPERATOR_USERNAME;
+      if (operatorUsername && operatorUsername !== 'оператора') {
+        const chatId = await getOperatorChatId(operatorUsername, BOT_TOKEN);
+        if (chatId) {
+          await ctx.reply(`Chat ID для @${operatorUsername.replace('@', '')}: ${chatId}`);
+        } else {
+          await ctx.reply(`Не удалось получить chat_id для @${operatorUsername.replace('@', '')}`);
+        }
+      } else {
+        await ctx.reply('OPERATOR_USERNAME не настроен');
+      }
     }
   });
 } 

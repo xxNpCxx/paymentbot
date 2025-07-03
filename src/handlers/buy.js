@@ -1,7 +1,7 @@
 import { Scenes, Markup } from 'telegraf';
-import { getCryptoToUsdt, getUsdtToRub, validateAmount, calcTotalRub } from '../utils.js';
+import { getCryptoToUsdt, getUsdtToRub, validateAmount, calcTotalRub, getOperatorChatId } from '../utils.js';
 import { mainInlineMenu } from '../keyboards.js';
-import { OPERATOR_CHAT_ID, OPERATOR_USERNAME } from '../config.js';
+import { OPERATOR_USERNAME, BOT_TOKEN } from '../config.js';
 
 export const buyScene = new Scenes.BaseScene('buy');
 
@@ -99,13 +99,16 @@ buyScene.action('buy_pay', async (ctx) => {
 buyScene.action('buy_confirm', async (ctx) => {
   await ctx.answerCbQuery();
   const { currency, amount, wallet, totalRub } = ctx.session.buy;
-  const operatorChatId = OPERATOR_CHAT_ID;
   const operatorUsername = OPERATOR_USERNAME ? OPERATOR_USERNAME.replace('@', '') : 'оператора';
   const username = ctx.from?.username ? `@${ctx.from.username}` : (ctx.from?.id ? `tg://user?id=${ctx.from.id}` : 'неизвестно');
   let sent = false;
   try {
+    // Получаем chat_id оператора по username
+    const operatorChatId = await getOperatorChatId(operatorUsername, BOT_TOKEN);
+    const operatorTarget = operatorChatId || `@${operatorUsername}`;
+    
     await ctx.telegram.sendMessage(
-      operatorChatId,
+      operatorTarget,
       `Новая заявка!\nВалюта: ${currency}\nСумма: ${amount}\nКошелек: ${wallet}\nКурс: ${totalRub} RUB\nПользователь: ${username}`
     );
     sent = true;
