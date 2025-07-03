@@ -44,6 +44,10 @@ buyScene.hears('Главное меню', async (ctx) => {
 
 // Обработка force_reply для суммы
 buyScene.on('text', async (ctx) => {
+  if (ctx.message.text === 'Главное меню' || ctx.message.text === '🏠 Главное меню') {
+    await ctx.reply('Вы возвращены в главное меню.', mainInlineMenu());
+    return ctx.scene.leave();
+  }
   const { step } = ctx.scene.state || {};
   const { currency } = ctx.session.buy || {};
   if (step === 'amount') {
