@@ -40,10 +40,20 @@ export function registerMenuHandlers(bot, stage) {
     // Формируем и отправляем заявку оператору
     const operatorChatId = OPERATOR_CHAT_ID;
     const operatorUsername = OPERATOR_USERNAME ? OPERATOR_USERNAME.replace('@', '') : 'оператора';
-    await ctx.telegram.sendMessage(
-      operatorChatId,
-      `Заявка на продажу BTC!\nПользователь: ${username}\nПользователь хочет купить биткойн у оператора.\nТекущий курс BTC: ${btcPrice} USDT`
-    );
-    await ctx.reply('Ваша заявка на продажу BTC отправлена оператору. Ожидайте ответа.', mainInlineMenu());
+    let sent = false;
+    try {
+      await ctx.telegram.sendMessage(
+        operatorChatId,
+        `Заявка на продажу BTC!\nПользователь: ${username}\nПользователь хочет купить биткойн у оператора.\nТекущий курс BTC: ${btcPrice} USDT`
+      );
+      sent = true;
+    } catch (e) {
+      console.warn('Не удалось отправить заявку оператору (sell_btc):', e.description || e.message);
+    }
+    if (sent) {
+      await ctx.reply('Ваша заявка на продажу BTC отправлена оператору. Ожидайте ответа.', mainInlineMenu());
+    } else {
+      await ctx.reply('Не удалось отправить заявку оператору. Пожалуйста, свяжитесь с поддержкой или попробуйте позже.', mainInlineMenu());
+    }
   });
 } 

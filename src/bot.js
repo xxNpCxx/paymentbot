@@ -1,7 +1,7 @@
 import { Telegraf, session, Scenes } from 'telegraf';
 import express from 'express';
 import { BOT_TOKEN } from './config.js';
-import { mainMenu } from './keyboards.js';
+import { mainMenu, mainInlineMenu } from './keyboards.js';
 import { buyScene } from './handlers/buy.js';
 import { registerMenuHandlers } from './handlers/menu.js';
 
@@ -32,9 +32,17 @@ bot.on('message', (ctx) => {
 });
 
 // Глобальная обработка ошибок
-bot.catch((err, ctx) => {
+bot.catch(async (err, ctx) => {
   console.error('Ошибка в обработчике:', err);
-  ctx.reply('Произошла ошибка. Попробуйте позже.');
+  try {
+    await ctx.reply('Произошла ошибка. Вы возвращены в главное меню.', mainInlineMenu());
+    // Если пользователь был в сцене, выходим из неё
+    if (ctx.scene) {
+      await ctx.scene.leave();
+    }
+  } catch (replyError) {
+    console.error('Не удалось отправить сообщение об ошибке:', replyError);
+  }
 });
 
 // --- WEBHOOK SETUP ---
