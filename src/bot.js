@@ -21,19 +21,23 @@ bot.use(stage.middleware());
 // Меню и общие обработчики
 registerMenuHandlers(bot, stage);
 
-// Кнопки покупки (1-5)
-bot.hears(/^Купить (BTC|XMR|LTC|USDT|ETH)$/i, async (ctx) => {
-  await ctx.deleteMessage().catch(() => {});
-  await ctx.scene.enter('buy');
-});
-
-// Кнопка "Главное меню" - возврат в главное меню из любого места
+// Кнопка "Главное меню" - возврат в главное меню из любого места (высший приоритет)
 bot.hears('🏠 Главное меню', async (ctx) => {
   try {
+    // Если пользователь в сцене, выходим из неё
+    if (ctx.scene) {
+      await ctx.scene.leave();
+    }
     await ctx.reply('Выберите действие:', mainInlineMenu());
   } catch (error) {
     console.error('Ошибка при возврате в главное меню:', error);
   }
+});
+
+// Кнопки покупки (1-5)
+bot.hears(/^Купить (BTC|XMR|LTC|USDT|ETH)$/i, async (ctx) => {
+  await ctx.deleteMessage().catch(() => {});
+  await ctx.scene.enter('buy');
 });
 
 // Выводим chat_id пользователя в консоль при любом сообщении
