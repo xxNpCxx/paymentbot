@@ -16,7 +16,7 @@ buyScene.enter(async (ctx) => {
     currency = ctx.session.buy.currency;
   }
   if (!currency) {
-    await ctx.reply('Ошибка: не выбрана валюта.');
+    await ctx.reply('Ошибка: не выбрана валюта.', mainMenuButton());
     return ctx.scene.leave();
   }
   await ctx.editMessageText?.(`Вы выбрали: ${currency}`);
@@ -35,6 +35,7 @@ buyScene.enter(async (ctx) => {
 buyScene.action('buy_cancel', async (ctx) => {
   await ctx.answerCbQuery();
   await ctx.editMessageText('Действие отменено.');
+  await ctx.reply('Выберите действие:', mainInlineMenu());
   ctx.scene.leave();
 });
 
@@ -57,7 +58,7 @@ buyScene.on('text', async (ctx) => {
       usdtRub = await getUsdtToRub();
       totalRub = calcTotalRub(amount, priceUsdt, usdtRub, 0.2);
     } catch {
-      await ctx.reply('Ошибка получения курса. Попробуйте позже.');
+      await ctx.reply('Ошибка получения курса. Попробуйте позже.', mainMenuButton());
       await ctx.reply('Вы возвращены в главное меню.', mainInlineMenu());
       return ctx.scene.leave();
     }

@@ -73,7 +73,7 @@ export function registerMenuHandlers(bot, stage) {
     if (sent) {
       await ctx.reply('Ваша заявка на продажу BTC отправлена оператору. Ожидайте ответа.', mainInlineMenu());
     } else {
-      await ctx.reply('Не удалось отправить заявку оператору. Пожалуйста, свяжитесь с поддержкой или попробуйте позже.', mainInlineMenu());
+      await ctx.reply('Не удалось отправить заявку оператору. Пожалуйста, свяжитесь с поддержкой или попробуйте позже.', mainMenuButton());
     }
   });
 
