@@ -16,7 +16,7 @@ buyScene.enter(async (ctx) => {
     currency = ctx.session.buy.currency;
   }
   if (!currency) {
-    await ctx.reply('Ошибка: не выбрана валюта.', mainMenuButton());
+    await ctx.reply('Ошибка: не выбрана валюта.');
     return ctx.scene.leave();
   }
   await ctx.editMessageText?.(`Вы выбрали: ${currency}`);
@@ -34,7 +34,7 @@ buyScene.enter(async (ctx) => {
 // Обработка inline-кнопки "Отмена" на любом шаге
 buyScene.action('buy_cancel', async (ctx) => {
   await ctx.answerCbQuery();
-  await ctx.editMessageText('Действие отменено.', mainMenuButton());
+  await ctx.editMessageText('Действие отменено.');
   ctx.scene.leave();
 });
 
@@ -57,7 +57,7 @@ buyScene.on('text', async (ctx) => {
       usdtRub = await getUsdtToRub();
       totalRub = calcTotalRub(amount, priceUsdt, usdtRub, 0.2);
     } catch {
-      await ctx.reply('Ошибка получения курса. Попробуйте позже.', mainMenuButton());
+      await ctx.reply('Ошибка получения курса. Попробуйте позже.');
       await ctx.reply('Вы возвращены в главное меню.', mainInlineMenu());
       return ctx.scene.leave();
     }
@@ -133,9 +133,9 @@ buyScene.action('buy_confirm', async (ctx) => {
     console.warn('Не удалось отправить сообщение оператору:', e.description || e.message);
   }
   if (sent) {
-    await ctx.editMessageText(`Ваша заявка отправлена оператору. Ожидайте ответа от @${operatorUsername}.`, mainMenuButton());
+    await ctx.editMessageText(`Ваша заявка отправлена оператору. Ожидайте ответа от @${operatorUsername}.`);
   } else {
-    await ctx.editMessageText('Не удалось отправить заявку оператору. Пожалуйста, свяжитесь с поддержкой или попробуйте позже.', mainMenuButton());
+    await ctx.editMessageText('Не удалось отправить заявку оператору. Пожалуйста, свяжитесь с поддержкой или попробуйте позже.');
   }
   await ctx.reply('Вы возвращены в главное меню.', mainInlineMenu());
   ctx.scene.leave();
