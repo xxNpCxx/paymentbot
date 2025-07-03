@@ -102,11 +102,21 @@ buyScene.action('buy_confirm', async (ctx) => {
   const operatorChatId = OPERATOR_CHAT_ID;
   const operatorUsername = OPERATOR_USERNAME ? OPERATOR_USERNAME.replace('@', '') : 'оператора';
   const username = ctx.from?.username ? `@${ctx.from.username}` : (ctx.from?.id ? `tg://user?id=${ctx.from.id}` : 'неизвестно');
-  await ctx.telegram.sendMessage(
-    operatorChatId,
-    `Новая заявка!\nВалюта: ${currency}\nСумма: ${amount}\nКошелек: ${wallet}\nКурс: ${totalRub} RUB\nПользователь: ${username}`
-  );
-  await ctx.editMessageText(`Ваша заявка отправлена оператору. Ожидайте ответа от @${operatorUsername}.`);
+  let sent = false;
+  try {
+    await ctx.telegram.sendMessage(
+      operatorChatId,
+      `Новая заявка!\nВалюта: ${currency}\nСумма: ${amount}\nКошелек: ${wallet}\nКурс: ${totalRub} RUB\nПользователь: ${username}`
+    );
+    sent = true;
+  } catch (e) {
+    console.warn('Не удалось отправить сообщение оператору:', e.description || e.message);
+  }
+  if (sent) {
+    await ctx.editMessageText(`Ваша заявка отправлена оператору. Ожидайте ответа от @${operatorUsername}.`);
+  } else {
+    await ctx.editMessageText('Не удалось отправить заявку оператору. Пожалуйста, свяжитесь с поддержкой или попробуйте позже.');
+  }
   await ctx.reply('Вы возвращены в главное меню.', mainInlineMenu());
   ctx.scene.leave();
 }); 

@@ -26,6 +26,11 @@ bot.hears(/^Купить (BTC|XMR|LTC|USDT|ETH)$/i, async (ctx) => {
   await ctx.scene.enter('buy');
 });
 
+// Выводим chat_id пользователя в консоль при любом сообщении
+bot.on('message', (ctx) => {
+  console.log('User chat id:', ctx.from.id, 'username:', ctx.from.username);
+});
+
 // Глобальная обработка ошибок
 bot.catch((err, ctx) => {
   console.error('Ошибка в обработчике:', err);
