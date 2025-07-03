@@ -1,6 +1,6 @@
 import { Scenes, Markup } from 'telegraf';
 import { getCryptoToUsdt, getUsdtToRub, validateAmount, calcTotalRub, getOperatorChatId } from '../utils.js';
-import { mainInlineMenu, mainMenuButton } from '../keyboards.js';
+import { mainInlineMenu, mainMenuButton, inlineWithMainMenu } from '../keyboards.js';
 import { OPERATOR_USERNAME, OPERATOR_CHAT_ID, BOT_TOKEN } from '../config.js';
 
 export const buyScene = new Scenes.BaseScene('buy');
@@ -22,10 +22,7 @@ buyScene.enter(async (ctx) => {
   await ctx.editMessageText?.(`Вы выбрали: ${currency}`);
   await ctx.reply(
     `Укажите сумму в ${currency} или же RUB:\nПример: 0.001 или 0,001 или 5030`,
-    Markup.inlineKeyboard([
-      [Markup.button.callback('Отмена', 'buy_cancel')]
-    ]).reply_markup,
-    { reply_markup: { force_reply: true } }
+    mainMenuButton()
   );
   ctx.session.buy = { currency };
   ctx.scene.state = { step: 'amount' };
@@ -39,6 +36,12 @@ buyScene.action('buy_cancel', async (ctx) => {
   ctx.scene.leave();
 });
 
+// Обработка кнопки "Главное меню" - высший приоритет
+buyScene.hears('Главное меню', async (ctx) => {
+  await ctx.reply('Вы возвращены в главное меню.', mainInlineMenu());
+  ctx.scene.leave();
+});
+
 // Обработка force_reply для суммы
 buyScene.on('text', async (ctx) => {
   const { step } = ctx.scene.state || {};
@@ -48,7 +51,7 @@ buyScene.on('text', async (ctx) => {
     try {
       amount = validateAmount(ctx.message.text);
     } catch {
-      await ctx.reply('Введите корректную сумму!', Markup.forceReply());
+      await ctx.reply('Введите корректную сумму!', mainMenuButton());
       return;
     }
     // Получаем курсы
@@ -66,10 +69,10 @@ buyScene.on('text', async (ctx) => {
     ctx.scene.state.step = 'pay';
     await ctx.reply(
       `Курс обмена: ${amount} ${currency} = ${totalRub} RUB (курс ${priceUsdt} USDT, USDT/RUB ${usdtRub}, +20%)`,
-      Markup.inlineKeyboard([
+      inlineWithMainMenu(Markup.inlineKeyboard([
         [Markup.button.callback(`Оплатить по СБП (${totalRub} RUB)`, 'buy_pay')],
         [Markup.button.callback('Отмена', 'buy_cancel')]
-      ])
+      ]))
     );
     return;
   }
@@ -79,10 +82,10 @@ buyScene.on('text', async (ctx) => {
     ctx.scene.state.step = 'confirm';
     await ctx.reply(
       `Проверьте данные:\nВалюта: ${ctx.session.buy.currency}\nСумма: ${ctx.session.buy.amount}\nКошелек: ${wallet}\nКурс: ${ctx.session.buy.totalRub} RUB`,
-      Markup.inlineKeyboard([
+      inlineWithMainMenu(Markup.inlineKeyboard([
         [Markup.button.callback('Подтвердить', 'buy_confirm')],
         [Markup.button.callback('Отмена', 'buy_cancel')]
-      ])
+      ]))
     );
     return;
   }
@@ -93,7 +96,7 @@ buyScene.action('buy_pay', async (ctx) => {
   await ctx.answerCbQuery();
   ctx.scene.state.step = 'wallet';
   await ctx.editMessageText?.('Скопируйте и отправьте боту свой кошелек ' + ctx.session.buy.currency);
-  await ctx.reply('Введите адрес кошелька:', Markup.forceReply());
+  await ctx.reply('Введите адрес кошелька:', mainMenuButton());
 });
 
 // Обработка нажатия "Подтвердить"

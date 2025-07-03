@@ -38,8 +38,7 @@ describe('calcTotalRub', () => {
 
 describe('getCryptoToUsdt', () => {
   it('возвращает курс для BTC', async () => {
-    axios.get.mockResolvedValueOnce = (val) => { axios.get.mockImplementationOnce(() => Promise.resolve(val)); };
-    axios.get.mockResolvedValueOnce({ data: { bitcoin: { usd: 12345.67 } } });
+    axios.get.mockResolvedValueOnce({ data: { btc: { usd: 12345.67 } } });
     await expect(getCryptoToUsdt('BTC')).resolves.toBe(12345.67);
   });
   it('возвращает 1.0 для USDT', async () => {

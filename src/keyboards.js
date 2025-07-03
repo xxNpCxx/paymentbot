@@ -58,4 +58,16 @@ export function newsInlineKb() {
   return Markup.inlineKeyboard([
     Markup.button.url('Перейти в канал', NEWS_CHANNEL),
   ]);
+}
+
+// Функция для комбинирования inline-клавиатуры с кнопкой "Главное меню"
+export function inlineWithMainMenu(inlineKeyboard) {
+  return {
+    reply_markup: {
+      inline_keyboard: inlineKeyboard.reply_markup.inline_keyboard,
+      keyboard: [['🏠 Главное меню']],
+      resize_keyboard: true,
+      persistent: true
+    }
+  };
 } 

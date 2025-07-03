@@ -16,25 +16,30 @@ describe('FSM сценарий покупки', () => {
     bot = createTestBot();
     ctx = {
       reply: jest.fn(),
+      editMessageText: jest.fn(),
+      answerCbQuery: jest.fn(),
       scene: { state: {}, leave: jest.fn() },
       session: {},
       message: {},
       telegram: { sendMessage: jest.fn() },
       callbackQuery: { data: 'buy_BTC' },
+      from: { username: 'testuser', id: 123456 },
     };
     process.env.OPERATOR_USERNAME = '@testoperator';
   });
 
   test('полный сценарий покупки', async () => {
     // Вход в сцену с валютой BTC
-    await buyScene.enter.middleware()(ctx, jest.fn());
+    await buyScene.enter(ctx, jest.fn());
     expect(ctx.reply).toHaveBeenCalledWith(
       expect.stringContaining('Укажите сумму в BTC'),
       expect.anything()
     );
     // Ввод суммы
     ctx.message.text = '0.001';
-    await buyScene.middleware()(ctx, jest.fn());
+    ctx.scene.state = { step: 'amount' };
+    ctx.session.buy = { currency: 'BTC' };
+    await buyScene.on('text')(ctx, jest.fn());
     expect(ctx.reply).toHaveBeenCalledWith(
       expect.stringContaining('Курс обмена: 0.001 BTC'),
       expect.anything()
@@ -70,12 +75,11 @@ describe('FSM сценарий покупки', () => {
   });
 
   test('отмена на любом шаге', async () => {
-    await buyScene.enter.middleware()(ctx, jest.fn());
-    ctx.message.text = 'Отмена';
-    await buyScene.hears.middleware()(ctx, jest.fn());
-    expect(ctx.reply).toHaveBeenCalledWith(
-      'Действие отменено.', expect.anything()
-    );
+    await buyScene.enter(ctx, jest.fn());
+    // Симулируем нажатие inline-кнопки "Отмена"
+    ctx.callbackQuery = { data: 'buy_cancel' };
+    await buyScene.action('buy_cancel')(ctx, jest.fn());
+    expect(ctx.editMessageText).toHaveBeenCalledWith('Действие отменено.');
     expect(ctx.scene.leave).toHaveBeenCalled();
   });
 }); 
