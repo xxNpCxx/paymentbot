@@ -77,6 +77,16 @@ export function registerMenuHandlers(bot, stage) {
     }
   });
 
+  // Кнопка "Главное меню" - возврат в главное меню из любого места
+  bot.action('main_menu', async (ctx) => {
+    await ctx.answerCbQuery();
+    try {
+      await ctx.editMessageText('Выберите действие:', mainInlineMenu());
+    } catch {
+      await ctx.reply('Выберите действие:', mainInlineMenu());
+    }
+  });
+
   // Команда для получения chat_id оператора
   bot.command('getchatid', async (ctx) => {
     if (ctx.from.username === OPERATOR_USERNAME?.replace('@', '') || ctx.from.id.toString() === OPERATOR_CHAT_ID) {

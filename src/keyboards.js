@@ -24,6 +24,7 @@ export function mainInlineMenu() {
     [Markup.button.callback('Правила', 'rules')],
     [Markup.button.callback('Продать биткойн', 'sell_btc')],
     [Markup.button.url('Новостной канал', NEWS_CHANNEL)],
+    [Markup.button.callback('🏠 Главное меню', 'main_menu')],
   ]);
 }
 
