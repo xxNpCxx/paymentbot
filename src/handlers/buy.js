@@ -36,6 +36,14 @@ buyScene.action('buy_cancel', async (ctx) => {
   ctx.scene.leave();
 });
 
+// Обработка inline-кнопки "Главное меню"
+buyScene.action('main_menu', async (ctx) => {
+  await ctx.answerCbQuery();
+  await ctx.editMessageText('Вы возвращены в главное меню.');
+  await ctx.reply('Выберите действие:', mainInlineMenu());
+  ctx.scene.leave();
+});
+
 // Обработка кнопки "Главное меню" - высший приоритет
 buyScene.hears('Главное меню', async (ctx) => {
   await ctx.reply('Вы возвращены в главное меню.', mainInlineMenu());

@@ -62,12 +62,7 @@ export function newsInlineKb() {
 
 // Функция для комбинирования inline-клавиатуры с кнопкой "Главное меню"
 export function inlineWithMainMenu(inlineKeyboard) {
-  return {
-    reply_markup: {
-      inline_keyboard: inlineKeyboard.reply_markup.inline_keyboard,
-      keyboard: [['🏠 Главное меню']],
-      resize_keyboard: true,
-      persistent: true
-    }
-  };
+  const keyboard = inlineKeyboard.reply_markup.inline_keyboard;
+  keyboard.push([Markup.button.callback('🏠 Главное меню', 'main_menu')]);
+  return Markup.inlineKeyboard(keyboard);
 } 
