@@ -10,6 +10,7 @@ export function mainMenu() {
     ['Правила'],
     ['Продать биткойн'],
     ['Новостной канал'],
+    ['Отзывы'],
   ]).resize();
 }
 
@@ -24,6 +25,7 @@ export function mainInlineMenu() {
     [Markup.button.callback('Правила', 'rules')],
     [Markup.button.callback('Продать биткойн', 'sell_btc')],
     [Markup.button.url('Новостной канал', NEWS_CHANNEL)],
+    [Markup.button.url('Отзывы', 'https://t.me/+Z2Mw8R29YIE2Mjky')],
   ]);
 }
 
