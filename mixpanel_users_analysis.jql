@@ -1,0 +1,70 @@
+function main() {
+  return Events({
+    from_date: '2025-07-01',
+    to_date: '2025-07-31'
+  })
+  .filter(e => e.event === 'button_click' || e.event === 'purchase_start' || e.event === 'purchase_complete')
+  .groupBy([], function(events) {
+    const users = {};
+    const buttonClicks = {};
+    const purchases = {};
+    
+    for (const ev of events) {
+      const userId = ev.properties && ev.properties.user_id;
+      const username = ev.properties && ev.properties.username;
+      const hasUsername = ev.properties && ev.properties.has_username;
+      
+      if (userId) {
+        if (!users[userId]) {
+          users[userId] = {
+            user_id: userId,
+            username: username,
+            has_username: hasUsername,
+            events: 0,
+            button_clicks: 0,
+            purchases: 0
+          };
+        }
+        
+        users[userId].events++;
+        
+        if (ev.event === 'button_click') {
+          users[userId].button_clicks++;
+          
+          const buttonName = ev.properties && ev.properties.button_name;
+          if (buttonName) {
+            if (!buttonClicks[buttonName]) buttonClicks[buttonName] = 0;
+            buttonClicks[buttonName]++;
+          }
+        }
+        
+        if (ev.event === 'purchase_start') {
+          users[userId].purchases++;
+        }
+        
+        if (ev.event === 'purchase_complete') {
+          const success = ev.properties && ev.properties.success;
+          if (success) {
+            if (!purchases.successful) purchases.successful = 0;
+            purchases.successful++;
+          } else {
+            if (!purchases.failed) purchases.failed = 0;
+            purchases.failed++;
+          }
+        }
+      }
+    }
+    
+    const userList = Object.values(users).sort((a, b) => b.events - a.events);
+    
+    return {
+      total_users: userList.length,
+      users_with_username: userList.filter(u => u.has_username).length,
+      users_without_username: userList.filter(u => !u.has_username).length,
+      top_users: userList.slice(0, 10),
+      button_clicks: buttonClicks,
+      purchases: purchases,
+      sample_user: userList.length > 0 ? userList[0] : null
+    };
+  });
+} 
