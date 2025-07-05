@@ -1,0 +1,8 @@
+// Простой тест - все события за сегодня
+function main() {
+  return Events({
+    from_date: '2025-07-05',
+    to_date: '2025-07-06'
+  })
+  .limit(10);
+} 

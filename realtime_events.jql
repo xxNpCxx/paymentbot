@@ -1,0 +1,24 @@
+// События в реальном времени (последние 24 часа)
+function main() {
+  return Events({
+    from_date: '2025-07-05',
+    to_date: '2025-07-06'
+  })
+  .filter(e => 
+    e.event !== 'blocked_undefined_event' && 
+    e.event !== 'test_event' &&
+    e.event !== 'unknown_event' &&
+    e.properties && 
+    e.properties.test_id === undefined
+  )
+  .map(e => ({
+    event: e.event,
+    distinct_id: e.distinct_id,
+    user_id: e.properties && e.properties.user_id,
+    username: e.properties && e.properties.username,
+    button_type: e.properties && e.properties.button_type,
+    step: e.properties && e.properties.step,
+    timestamp: e.time,
+    time_ago: e.time.fromNow()
+  }));
+} 

@@ -1,0 +1,15 @@
+// 4. Сравнение distinct_id (исправленный)
+function main() {
+  return Events({
+    from_date: '2025-07-05',
+    to_date: '2025-07-06'
+  })
+  .filter(e => e.properties && e.properties.test_id === 'test_1751756883311')
+  .map(e => ({
+    event: e.event,
+    distinct_id: e.distinct_id,
+    user_id: e.properties && e.properties.user_id,
+    username: e.properties && e.properties.username,
+    test_type: e.properties && e.properties.test_type
+  }));
+} 

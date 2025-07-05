@@ -1,0 +1,19 @@
+// Анализ воронки покупок (исправленный согласно документации)
+function main() {
+  return Events({
+    from_date: '2025-07-01',
+    to_date: '2025-07-06'
+  })
+  .filter(e => 
+    e.event === 'purchase_step' &&
+    e.properties && 
+    e.properties.step
+  )
+  .groupBy(e => e.properties.step)
+  .map(group => ({
+    step: group.key,
+    users_count: group.events.map(e => e.properties.user_id).unique().length,
+    events_count: group.events.length,
+    users: group.events.map(e => e.properties.username || 'unknown').unique()
+  }));
+} 

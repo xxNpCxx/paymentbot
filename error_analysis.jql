@@ -1,0 +1,34 @@
+// Анализ ошибок и заблокированных событий
+function main() {
+  return Events({
+    from_date: '2025-07-01',
+    to_date: '2025-07-06'
+  })
+  .filter(e => 
+    e.event === 'blocked_undefined_event' ||
+    e.event === 'unknown_event' ||
+    e.event === 'error'
+  )
+  .map(e => ({
+    event: e.event,
+    distinct_id: e.distinct_id,
+    user_id: e.properties && e.properties.user_id,
+    username: e.properties && e.properties.username,
+    error_type: e.properties && e.properties.error_type,
+    original_event: e.properties && e.properties.original_event,
+    timestamp: e.time
+  }))
+  .groupBy(e => e.event)
+  .map(group => ({
+    event_type: group.key,
+    count: group.events.length,
+    users_affected: group.events.map(e => e.user_id).unique().length,
+    details: group.events.map(e => ({
+      user_id: e.user_id,
+      username: e.username,
+      error_type: e.error_type,
+      original_event: e.original_event,
+      timestamp: e.timestamp
+    }))
+  }));
+} 

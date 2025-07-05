@@ -1,0 +1,25 @@
+// Анализ нажатий кнопок
+function main() {
+  return Events({
+    from_date: '2025-07-01',
+    to_date: '2025-07-06'
+  })
+  .filter(e => 
+    e.event === 'button_click' &&
+    e.properties && 
+    e.properties.button_type
+  )
+  .map(e => ({
+    button_type: e.properties.button_type,
+    username: e.properties.username || 'unknown',
+    user_id: e.properties.user_id,
+    timestamp: e.time
+  }))
+  .groupBy(e => e.button_type)
+  .map(group => ({
+    button_type: group.key,
+    click_count: group.events.length,
+    unique_users: group.events.map(e => e.user_id).unique().length,
+    users: group.events.map(e => e.username).unique()
+  }));
+} 

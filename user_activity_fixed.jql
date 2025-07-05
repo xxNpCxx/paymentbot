@@ -1,0 +1,23 @@
+// Анализ активности пользователей (исправленный согласно документации)
+function main() {
+  return Events({
+    from_date: '2025-07-01',
+    to_date: '2025-07-06'
+  })
+  .filter(e => 
+    e.event !== 'blocked_undefined_event' && 
+    e.event !== 'test_event' &&
+    e.event !== 'unknown_event' &&
+    e.properties && 
+    e.properties.test_id === undefined
+  )
+  .groupBy(e => e.properties.user_id)
+  .map(group => ({
+    user_id: group.key,
+    username: group.events[0].properties.username || 'unknown',
+    total_events: group.events.length,
+    events: group.events.map(e => e.event).unique(),
+    first_activity: group.events.map(e => e.time).min(),
+    last_activity: group.events.map(e => e.time).max()
+  }));
+} 

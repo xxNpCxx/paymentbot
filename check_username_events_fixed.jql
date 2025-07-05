@@ -1,0 +1,21 @@
+// 3. События с username (исправленный)
+function main() {
+  return Events({
+    from_date: '2025-07-05',
+    to_date: '2025-07-06'
+  })
+  .filter(e => e.event && e.event.includes('with_username'))
+  .groupBy(['event'], function(events) {
+    return {
+      count: events.length,
+      distinct_users: events.map(e => e.distinct_id).unique().length,
+      sample: events.slice(0, 3).map(e => ({
+        event: e.event,
+        distinct_id: e.distinct_id,
+        user_id: e.properties && e.properties.user_id,
+        username: e.properties && e.properties.username,
+        time: e.time
+      }))
+    };
+  });
+} 

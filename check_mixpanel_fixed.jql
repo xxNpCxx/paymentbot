@@ -1,0 +1,18 @@
+// 1. Все события за сегодня (исправленный)
+function main() {
+  return Events({
+    from_date: '2025-07-05',
+    to_date: '2025-07-06'
+  })
+  .groupBy(['event'], function(events) {
+    return {
+      count: events.length,
+      sample: events.slice(0, 3).map(e => ({
+        event: e.event,
+        distinct_id: e.distinct_id,
+        properties: e.properties,
+        time: e.time
+      }))
+    };
+  });
+} 

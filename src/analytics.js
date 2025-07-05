@@ -229,16 +229,15 @@ class Analytics {
   // Установка свойств пользователя (с userId как distinct_id)
   setUserProperties(userId, properties) {
     try {
-      // В Node.js версии Mixpanel используем track с distinct_id для установки свойств пользователя
+      // В Node.js версии Mixpanel используем people.set для установки свойств пользователя
       const userProperties = {
         ...properties,
-        distinct_id: userId, // Используем userId как distinct_id для консистентности
         $user_id: userId,
-        $set: properties // Mixpanel автоматически обработает $set
+        $time: new Date().toISOString()
       };
       
-      // Отправляем как обычное событие для отслеживания
-      this.mixpanel.track('user_properties_set', userProperties);
+      // Используем people.set для установки свойств пользователя
+      this.mixpanel.people.set(userId, userProperties);
       console.log(`✅ Свойства пользователя установлены для ${userId}`);
     } catch (error) {
       console.error('Ошибка установки свойств пользователя:', error);
@@ -254,17 +253,16 @@ class Analytics {
         return this.setUserProperties(userId, properties);
       }
 
-      // В Node.js версии Mixpanel используем track с username как distinct_id
+      // В Node.js версии Mixpanel используем people.set с username как distinct_id
       const userProperties = {
         ...properties,
-        distinct_id: username, // Используем username как distinct_id
         $user_id: userId,
         $username: username,
-        $set: properties // Mixpanel автоматически обработает $set
+        $time: new Date().toISOString()
       };
       
-      // Отправляем как обычное событие для отслеживания
-      this.mixpanel.track('user_properties_set_with_username', userProperties);
+      // Используем people.set для установки свойств пользователя
+      this.mixpanel.people.set(username, userProperties);
       console.log(`✅ Свойства пользователя установлены для @${username} (ID: ${userId})`);
     } catch (error) {
       console.error('Ошибка установки свойств пользователя с username:', error);
@@ -274,15 +272,8 @@ class Analytics {
   // Увеличение счётчика событий пользователя (с userId как distinct_id)
   incrementUserProperty(userId, property, value = 1) {
     try {
-      // В Node.js версии Mixpanel используем track с $add для увеличения свойств
-      const incrementProperties = {
-        distinct_id: userId,
-        $user_id: userId,
-        $add: { [property]: value }
-      };
-      
-      // Отправляем как обычное событие для отслеживания
-      this.mixpanel.track('user_property_incremented', incrementProperties);
+      // В Node.js версии Mixpanel используем people.increment для увеличения свойств
+      this.mixpanel.people.increment(userId, property, value);
       console.log(`✅ Свойство пользователя увеличено: ${property} += ${value} для ${userId}`);
     } catch (error) {
       console.error('Ошибка увеличения свойства пользователя:', error);
@@ -298,16 +289,8 @@ class Analytics {
         return this.incrementUserProperty(userId, property, value);
       }
 
-      // В Node.js версии Mixpanel используем track с username как distinct_id
-      const incrementProperties = {
-        distinct_id: username,
-        $user_id: userId,
-        $username: username,
-        $add: { [property]: value }
-      };
-      
-      // Отправляем как обычное событие для отслеживания
-      this.mixpanel.track('user_property_incremented_with_username', incrementProperties);
+      // В Node.js версии Mixpanel используем people.increment с username как distinct_id
+      this.mixpanel.people.increment(username, property, value);
       console.log(`✅ Свойство пользователя увеличено: ${property} += ${value} для @${username} (ID: ${userId})`);
     } catch (error) {
       console.error('Ошибка увеличения свойства пользователя с username:', error);
