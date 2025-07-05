@@ -1,0 +1,55 @@
+function main() {
+  return Events({
+    from_date: '2025-07-01',
+    to_date: '2025-07-31'
+  })
+  .groupBy([], function(events) {
+    const users = {};
+    
+    for (const ev of events) {
+      const userId = ev.properties && ev.properties.user_id;
+      if (!userId) continue;
+      
+      if (!users[userId]) {
+        users[userId] = {
+          user_id: userId,
+          username: ev.properties && ev.properties.username,
+          events: new Set()
+        };
+      }
+      
+      // Добавляем событие
+      users[userId].events.add(ev.event);
+    }
+    
+    // Подсчитываем воронку
+    const funnel = {
+      total_users: Object.keys(users).length,
+      button_click: 0,
+      purchase_start: 0,
+      purchase_step: 0,
+      purchase_complete: 0
+    };
+    
+    for (const userId in users) {
+      const userEvents = users[userId].events;
+      if (userEvents.has('button_click')) funnel.button_click++;
+      if (userEvents.has('purchase_start')) funnel.purchase_start++;
+      if (userEvents.has('purchase_step')) funnel.purchase_step++;
+      if (userEvents.has('purchase_complete')) funnel.purchase_complete++;
+    }
+    
+    // Примеры пользователей
+    const sampleUsers = Object.values(users).slice(0, 3).map(u => ({
+      user_id: u.user_id,
+      username: u.username,
+      events: Array.from(u.events)
+    }));
+    
+    return {
+      funnel: funnel,
+      sample_users: sampleUsers,
+      total_events: events.length
+    };
+  });
+} 
