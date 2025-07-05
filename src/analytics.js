@@ -1,24 +1,52 @@
 import mixpanel from 'mixpanel';
 
-// Инициализация Mixpanel
-const mixpanelInstance = mixpanel.init('ea204e6aa617a10143a66e805c84791c');
-
-// Проверяем инициализацию
-if (!mixpanelInstance) {
-  console.error('❌ Ошибка инициализации Mixpanel');
-} else {
-  console.log('✅ Mixpanel инициализирован успешно');
-}
-
 // Класс для работы с аналитикой
 class Analytics {
   constructor() {
-    this.mixpanel = mixpanelInstance;
+    // Инициализация Mixpanel внутри класса
+    this.mixpanel = mixpanel.init('ea204e6aa617a10143a66e805c84791c');
     
-    // Проверяем, что mixpanel доступен
+    // Проверяем инициализацию
     if (!this.mixpanel) {
-      console.error('❌ Mixpanel не инициализирован в конструкторе');
+      console.error('❌ Ошибка инициализации Mixpanel');
+    } else {
+      console.log('✅ Mixpanel инициализирован успешно');
     }
+    
+    // Защищаем метод track от undefined событий
+    const originalTrack = this.mixpanel.track;
+    this.mixpanel.track = (eventName, properties) => {
+      // Проверяем все возможные случаи undefined
+      if (!eventName || 
+          eventName === 'undefined' || 
+          eventName === 'null' || 
+          eventName === '' ||
+          typeof eventName !== 'string') {
+        
+        console.error('🚨 БЛОКИРОВАН ВЫЗОВ mixpanel.track:');
+        console.error('   - eventName:', eventName);
+        console.error('   - properties:', properties);
+        console.error('   - stack:', new Error().stack);
+        console.error('   - Время:', new Date().toISOString());
+        
+        // Вместо отправки undefined события, отправляем событие с информацией об ошибке
+        const errorEvent = {
+          event: 'blocked_undefined_event',
+          properties: {
+            original_event: eventName,
+            original_properties: properties,
+            blocked_at: new Date().toISOString(),
+            reason: 'undefined_event_name',
+            stack_trace: new Error().stack
+          }
+        };
+        
+        return originalTrack.call(this.mixpanel, errorEvent.event, errorEvent.properties);
+      }
+      
+      // Если все нормально, отправляем событие
+      return originalTrack.call(this.mixpanel, eventName, properties);
+    };
   }
 
   // Отправка события
@@ -27,14 +55,23 @@ class Analytics {
       // Добавляем отладку
       console.log(`🔍 Отправляем событие: "${eventName}"`, properties);
       
-      // Проверяем, что eventName не undefined
-      if (!eventName || eventName === 'undefined') {
-        console.error('❌ Ошибка: eventName is undefined or empty');
-        return;
+      // Проверяем, что eventName не undefined и не пустой
+      if (!eventName || eventName === 'undefined' || eventName === 'null' || eventName === '') {
+        console.error('❌ Ошибка: eventName is undefined, null, or empty');
+        // Вместо возврата, используем fallback название
+        eventName = 'unknown_event';
+        console.log('🔄 Используем fallback название: unknown_event');
       }
       
-      this.mixpanel.track(eventName, properties);
-      console.log(`✅ Analytics отправлено: ${eventName}`);
+      // Добавляем distinct_id если есть user_id
+      const eventProperties = { ...properties };
+      if (properties.user_id) {
+        eventProperties.distinct_id = properties.user_id;
+        eventProperties.$user_id = properties.user_id;
+      }
+      
+      this.mixpanel.track(eventName, eventProperties);
+      console.log(`✅ Analytics отправлено: ${eventName} с distinct_id: ${eventProperties.distinct_id || 'нет'}`);
     } catch (error) {
       console.error('❌ Ошибка отправки аналитики:', error);
     }
@@ -191,7 +228,17 @@ class Analytics {
   // Установка свойств пользователя
   setUserProperties(userId, properties) {
     try {
-      this.mixpanel.people.set(userId, properties);
+      // В Node.js версии Mixpanel используем track с distinct_id для установки свойств пользователя
+      const userProperties = {
+        ...properties,
+        distinct_id: userId,
+        $user_id: userId,
+        $set: properties // Mixpanel автоматически обработает $set
+      };
+      
+      // Отправляем как обычное событие для отслеживания
+      this.mixpanel.track('user_properties_set', userProperties);
+      console.log(`✅ Свойства пользователя установлены для ${userId}`);
     } catch (error) {
       console.error('Ошибка установки свойств пользователя:', error);
     }
@@ -200,7 +247,16 @@ class Analytics {
   // Увеличение счётчика событий пользователя
   incrementUserProperty(userId, property, value = 1) {
     try {
-      this.mixpanel.people.increment(userId, property, value);
+      // В Node.js версии Mixpanel используем track с $add для увеличения свойств
+      const incrementProperties = {
+        distinct_id: userId,
+        $user_id: userId,
+        $add: { [property]: value }
+      };
+      
+      // Отправляем как обычное событие для отслеживания
+      this.mixpanel.track('user_property_incremented', incrementProperties);
+      console.log(`✅ Свойство пользователя увеличено: ${property} += ${value} для ${userId}`);
     } catch (error) {
       console.error('Ошибка увеличения свойства пользователя:', error);
     }
