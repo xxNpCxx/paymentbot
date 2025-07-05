@@ -1,0 +1,42 @@
+function main() {
+  return Events({
+    from_date: '2025-07-05',
+    to_date: '2025-07-05'
+  })
+  .filter(e => e.event === 'detailed_test_event' || e.event === 'button_click' || e.event === 'test_token_check' || e.event === 'test_user_event' || e.event === 'test_analytics_event')
+  .groupBy([], function(events) {
+    const eventCounts = {};
+    const sampleEvents = [];
+    
+    for (const ev of events) {
+      if (!eventCounts[ev.event]) {
+        eventCounts[ev.event] = 0;
+      }
+      eventCounts[ev.event]++;
+      
+      if (sampleEvents.length < 5) {
+        sampleEvents.push({
+          event: ev.event,
+          has_properties: !!ev.properties,
+          properties_count: ev.properties ? Object.keys(ev.properties).length : 0,
+          user_id: ev.properties && ev.properties.user_id,
+          username: ev.properties && ev.properties.username,
+          platform: ev.properties && ev.properties.platform,
+          timestamp: ev.properties && ev.properties.timestamp
+        });
+      }
+    }
+    
+    return {
+      total_test_events: events.length,
+      event_counts: eventCounts,
+      sample_events: sampleEvents,
+      has_detailed_test: eventCounts['detailed_test_event'] > 0,
+      has_button_click: eventCounts['button_click'] > 0,
+      has_test_token: eventCounts['test_token_check'] > 0,
+      has_test_user: eventCounts['test_user_event'] > 0,
+      has_test_analytics: eventCounts['test_analytics_event'] > 0,
+      date: '2025-07-05'
+    };
+  });
+} 
