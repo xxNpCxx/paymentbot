@@ -13,12 +13,23 @@ export function registerMenuHandlers(bot, stage) {
     analytics.trackSessionStart(userId, username);
     
     // Устанавливаем свойства пользователя в Mixpanel
-    analytics.setUserProperties(userId, {
-      username: username,
-      has_username: !!username,
-      first_seen: new Date().toISOString(),
-      platform: 'telegram'
-    });
+    if (username) {
+      // Если есть username, используем его как distinct_id
+      analytics.setUserPropertiesWithUsername(userId, username, {
+        username: username,
+        has_username: true,
+        first_seen: new Date().toISOString(),
+        platform: 'telegram'
+      });
+    } else {
+      // Если username нет, используем userId
+      analytics.setUserProperties(userId, {
+        username: null,
+        has_username: false,
+        first_seen: new Date().toISOString(),
+        platform: 'telegram'
+      });
+    }
     
     await ctx.reply('Добро пожаловать! Выберите действие:', mainInlineMenu());
   });
