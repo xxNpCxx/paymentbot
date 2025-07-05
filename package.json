@@ -11,6 +11,7 @@
     "axios": "^1.6.8",
     "dotenv": "^16.4.5",
     "express": "^5.1.0",
+    "mixpanel": "^0.18.1",
     "telegraf": "^4.16.2"
   },
   "devDependencies": {

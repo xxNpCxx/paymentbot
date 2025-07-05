@@ -5,6 +5,7 @@ import { mainMenu, mainInlineMenu, mainMenuButton } from './keyboards.js';
 import { buyScene } from './handlers/buy.js';
 import { registerMenuHandlers } from './handlers/menu.js';
 import { getOperatorChatId } from './utils.js';
+import analytics from './analytics.js';
 
 if (!BOT_TOKEN) {
   console.error('BOT_TOKEN не задан в .env');
@@ -48,6 +49,15 @@ bot.on('message', (ctx) => {
 // Глобальная обработка ошибок
 bot.catch(async (err, ctx) => {
   console.error('Ошибка в обработчике:', err);
+  
+  // Отслеживаем глобальные ошибки
+  if (ctx.from?.id) {
+    analytics.trackError(ctx.from.id, err, { 
+      context: 'global_handler',
+      scene: ctx.scene?.current?.id || 'none'
+    });
+  }
+  
   try {
     await ctx.reply('Произошла ошибка. Вы возвращены в главное меню.', mainInlineMenu());
     // Если пользователь был в сцене, выходим из неё

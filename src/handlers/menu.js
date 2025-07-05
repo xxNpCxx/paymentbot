@@ -1,27 +1,52 @@
 import { mainInlineMenu, operatorInlineKb, newsInlineKb, mainMenuButton } from '../keyboards.js';
 import { getCryptoToUsdt, getOperatorChatId } from '../utils.js';
 import { OPERATOR_USERNAME, OPERATOR_CHAT_ID, BOT_TOKEN } from '../config.js';
+import analytics from '../analytics.js';
 
 export function registerMenuHandlers(bot, stage) {
   bot.start(async (ctx) => {
     try { await ctx.deleteMessage(); } catch (e) {}
+    
+    // Отслеживаем начало сессии
+    const userId = ctx.from.id;
+    const username = ctx.from.username;
+    analytics.trackSessionStart(userId, username);
+    
     await ctx.reply('Добро пожаловать! Выберите действие:', mainInlineMenu());
   });
 
   // Inline-кнопки покупки: сразу переводим в FSM-сцену
   bot.action(/^buy_(BTC|XMR|LTC|USDT|ETH)$/, async (ctx) => {
     const currency = ctx.match[1];
+    const userId = ctx.from.id;
+    
+    // Отслеживаем начало покупки
+    analytics.trackPurchaseStart(userId, currency);
+    analytics.trackButtonClick(userId, `buy_${currency}`);
+    
     await ctx.answerCbQuery();
     ctx.session.buy = { currency };
     await ctx.scene.enter('buy');
   });
 
   bot.action('support', async (ctx) => {
+    const userId = ctx.from.id;
+    
+    // Отслеживаем обращение в поддержку
+    analytics.trackSupportRequest(userId);
+    analytics.trackButtonClick(userId, 'support');
+    
     await ctx.answerCbQuery();
     await ctx.reply('Связь с оператором:', operatorInlineKb());
   });
 
   bot.action('rules', async (ctx) => {
+    const userId = ctx.from.id;
+    
+    // Отслеживаем просмотр правил
+    analytics.trackRulesView(userId);
+    analytics.trackButtonClick(userId, 'rules');
+    
     await ctx.answerCbQuery();
     await ctx.reply(`📌 Правила пользования обменным сервисом
 
@@ -57,6 +82,12 @@ export function registerMenuHandlers(bot, stage) {
   });
 
   bot.action('sell_btc', async (ctx) => {
+    const userId = ctx.from.id;
+    
+    // Отслеживаем заявку на продажу
+    analytics.trackSellRequest(userId, 'BTC');
+    analytics.trackButtonClick(userId, 'sell_btc');
+    
     await ctx.answerCbQuery();
     // Получаем ник пользователя
     const username = ctx.from?.username ? `@${ctx.from.username}` : (ctx.from?.id ? `tg://user?id=${ctx.from.id}` : 'неизвестно');
