@@ -66,7 +66,7 @@ class Analytics {
       
       // Добавляем distinct_id если есть user_id
       const eventProperties = { ...properties };
-      if (properties.user_id) {
+      if (properties.user_id !== undefined && properties.user_id !== null) {
         eventProperties.distinct_id = properties.user_id.toString();
         eventProperties.$user_id = properties.user_id;
       }

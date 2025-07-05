@@ -1,0 +1,29 @@
+// Анализ событий с пустыми distinct_id
+function main() {
+  return Events({
+    from_date: '2025-07-01',
+    to_date: '2025-07-06'
+  })
+  .filter(e => 
+    e.event !== 'blocked_undefined_event' && 
+    e.event !== 'test_event' &&
+    e.event !== 'unknown_event' &&
+    e.properties && 
+    e.properties.test_id === undefined &&
+    (e.distinct_id === '' || e.distinct_id === null || e.distinct_id === undefined)
+  )
+  .groupBy(e => e.event)
+  .map(group => ({
+    event: group.key,
+    count: group.events.length,
+    events: group.events.map(e => ({
+      event: e.event,
+      distinct_id: e.distinct_id,
+      user_id: e.properties && e.properties.user_id,
+      username: e.properties && e.properties.username,
+      button_type: e.properties && e.properties.button_type,
+      step: e.properties && e.properties.step,
+      timestamp: e.time
+    }))
+  }));
+} 
