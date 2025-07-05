@@ -3,19 +3,40 @@ import mixpanel from 'mixpanel';
 // Инициализация Mixpanel
 const mixpanelInstance = mixpanel.init('ea204e6aa617a10143a66e805c84791c');
 
+// Проверяем инициализацию
+if (!mixpanelInstance) {
+  console.error('❌ Ошибка инициализации Mixpanel');
+} else {
+  console.log('✅ Mixpanel инициализирован успешно');
+}
+
 // Класс для работы с аналитикой
 class Analytics {
   constructor() {
     this.mixpanel = mixpanelInstance;
+    
+    // Проверяем, что mixpanel доступен
+    if (!this.mixpanel) {
+      console.error('❌ Mixpanel не инициализирован в конструкторе');
+    }
   }
 
   // Отправка события
   track(eventName, properties = {}) {
     try {
+      // Добавляем отладку
+      console.log(`🔍 Отправляем событие: "${eventName}"`, properties);
+      
+      // Проверяем, что eventName не undefined
+      if (!eventName || eventName === 'undefined') {
+        console.error('❌ Ошибка: eventName is undefined or empty');
+        return;
+      }
+      
       this.mixpanel.track(eventName, properties);
-      console.log(`📊 Analytics: ${eventName}`, properties);
+      console.log(`✅ Analytics отправлено: ${eventName}`);
     } catch (error) {
-      console.error('Ошибка отправки аналитики:', error);
+      console.error('❌ Ошибка отправки аналитики:', error);
     }
   }
 

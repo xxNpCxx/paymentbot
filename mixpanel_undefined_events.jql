@@ -1,0 +1,26 @@
+function main() {
+  return Events({
+    from_date: '2024-01-01',
+    to_date: '2024-12-31'
+  })
+  .filter(e => e.event === 'undefined')  // Только undefined события
+  .groupBy([], function(events) {
+    const sampleEvents = [];
+    
+    // Берем несколько примеров undefined событий
+    for (const ev of events.slice(0, 5)) {
+      sampleEvents.push({
+        event: ev.event,
+        time: new Date(ev.time * 1000).toISOString(),
+        properties: ev.properties,
+        distinct_id: ev.distinct_id
+      });
+    }
+    
+    return {
+      total_undefined_events: events.length,
+      sample_undefined_events: sampleEvents,
+      all_properties_keys: events.length > 0 ? Object.keys(events[0].properties || {}) : []
+    };
+  });
+} 

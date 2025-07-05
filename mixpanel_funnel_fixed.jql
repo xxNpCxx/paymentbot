@@ -1,0 +1,35 @@
+function main() {
+  const funnelSteps = [
+    { name: 'clicked_buy',       event: 'button_click',       condition: e => e.properties && e.properties.button_type === 'purchase' },
+    { name: 'start_purchase',    event: 'purchase_start' },
+    { name: 'amount_entered',    event: 'purchase_step',      condition: e => e.properties && e.properties.step === 'amount_entered' },
+    { name: 'pay_clicked',       event: 'purchase_step',      condition: e => e.properties && e.properties.step === 'pay_button_clicked' },
+    { name: 'wallet_entered',    event: 'purchase_step',      condition: e => e.properties && e.properties.step === 'wallet_entered' },
+    { name: 'confirm_clicked',   event: 'purchase_step',      condition: e => e.properties && e.properties.step === 'confirm_clicked' },
+    { name: 'purchase_complete', event: 'purchase_complete',  condition: e => e.properties && e.properties.success === true }
+  ];
+
+  return Events({
+    from_date: '2024-01-01',  // Используем реальные даты
+    to_date: '2024-12-31'     // Используем реальные даты
+  })
+  // Сначала посмотрим, какие события у нас есть
+  .groupBy([], function(events) {
+    const eventCounts = {};
+    const sampleEvents = {};
+    
+    for (const ev of events) {
+      if (!eventCounts[ev.event]) {
+        eventCounts[ev.event] = 0;
+        sampleEvents[ev.event] = ev;
+      }
+      eventCounts[ev.event]++;
+    }
+    
+    return {
+      event_counts: eventCounts,
+      sample_events: sampleEvents,
+      total_events: events.length
+    };
+  });
+} 
