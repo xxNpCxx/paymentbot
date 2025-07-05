@@ -1,0 +1,21 @@
+// Анализ воронки покупок (только с правильными distinct_id)
+function main() {
+  return Events({
+    from_date: '2025-07-01',
+    to_date: '2025-07-06'
+  })
+  .filter(e => 
+    e.event === 'purchase_step' &&
+    e.properties && 
+    e.properties.step &&
+    e.distinct_id && 
+    e.distinct_id !== ''
+  )
+  .groupBy(e => e.properties.step)
+  .map(group => ({
+    step: group.key,
+    users_count: group.events.map(e => e.distinct_id).unique().length,
+    events_count: group.events.length,
+    users: group.events.map(e => e.properties.username || e.distinct_id).unique()
+  }));
+} 

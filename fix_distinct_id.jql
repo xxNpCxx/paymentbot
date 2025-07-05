@@ -1,0 +1,35 @@
+// Анализ проблем с distinct_id
+function main() {
+  return Events({
+    from_date: '2025-07-01',
+    to_date: '2025-07-06'
+  })
+  .filter(e => 
+    e.event !== 'blocked_undefined_event' && 
+    e.event !== 'test_event' &&
+    e.event !== 'unknown_event' &&
+    e.properties && 
+    e.properties.test_id === undefined
+  )
+  .map(e => ({
+    event: e.event,
+    distinct_id: e.distinct_id,
+    has_distinct_id: e.distinct_id && e.distinct_id !== '',
+    user_id: e.properties && e.properties.user_id,
+    username: e.properties && e.properties.username,
+    button_type: e.properties && e.properties.button_type,
+    step: e.properties && e.properties.step,
+    timestamp: e.time
+  }))
+  .groupBy(e => e.has_distinct_id)
+  .map(group => ({
+    has_distinct_id: group.key,
+    count: group.events.length,
+    events: group.events.map(e => ({
+      event: e.event,
+      distinct_id: e.distinct_id,
+      user_id: e.user_id,
+      username: e.username
+    }))
+  }));
+} 
