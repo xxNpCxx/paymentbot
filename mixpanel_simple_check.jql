@@ -14,9 +14,20 @@ function main() {
       eventCounts[ev.event]++;
       
       if (sampleEvents.length < 3) {
+        // Безопасное преобразование времени
+        let timeString = 'invalid_time';
+        try {
+          if (ev.time && typeof ev.time === 'number' && ev.time > 0) {
+            timeString = new Date(ev.time * 1000).toISOString();
+          }
+        } catch (e) {
+          timeString = 'error_parsing_time';
+        }
+        
         sampleEvents.push({
           event: ev.event,
-          time: new Date(ev.time * 1000).toISOString(),
+          time: timeString,
+          raw_time: ev.time,
           properties: ev.properties
         });
       }

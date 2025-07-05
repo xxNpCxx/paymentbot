@@ -1,0 +1,31 @@
+function main() {
+  return Events({
+    from_date: '2025-07-01',
+    to_date: '2025-07-31'
+  })
+  .filter(e => e.event && e.event !== 'undefined' && e.event !== 'null')
+  .groupBy([], function(events) {
+    const eventCounts = {};
+    const validEvents = ['button_click', 'purchase_start', 'purchase_step', 'purchase_complete', 'session_start', 'step_time', 'error', 'support_request', 'rules_view', 'sell_request'];
+    
+    for (const ev of events) {
+      if (!eventCounts[ev.event]) {
+        eventCounts[ev.event] = 0;
+      }
+      eventCounts[ev.event]++;
+    }
+    
+    // Проверяем, какие валидные события есть
+    const foundValidEvents = validEvents.filter(eventName => eventCounts[eventName] > 0);
+    
+    return {
+      total_events: events.length,
+      event_counts: eventCounts,
+      valid_events_found: foundValidEvents,
+      expected_events: validEvents,
+      has_button_click: eventCounts['button_click'] > 0,
+      has_purchase_start: eventCounts['purchase_start'] > 0,
+      has_purchase_complete: eventCounts['purchase_complete'] > 0
+    };
+  });
+} 

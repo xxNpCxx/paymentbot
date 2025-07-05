@@ -16,9 +16,20 @@ function main() {
       }
       eventCounts[ev.event]++;
       
+      // Безопасное преобразование времени
+      let timeString = 'invalid_time';
+      try {
+        if (ev.time && typeof ev.time === 'number' && ev.time > 0) {
+          timeString = new Date(ev.time * 1000).toISOString();
+        }
+      } catch (e) {
+        timeString = 'error_parsing_time';
+      }
+      
       recentEvents.push({
         event: ev.event,
-        time: new Date(ev.time * 1000).toISOString(),
+        time: timeString,
+        raw_time: ev.time,
         user_id: ev.properties && ev.properties.user_id,
         username: ev.properties && ev.properties.username,
         properties_keys: ev.properties ? Object.keys(ev.properties) : []
