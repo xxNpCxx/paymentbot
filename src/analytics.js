@@ -30,6 +30,19 @@ class Analytics {
     this.track(eventName, eventData);
   }
 
+  // Отправка события с полными данными пользователя
+  trackUserEventWithDetails(eventName, userId, username = null, properties = {}) {
+    const eventData = {
+      ...properties,
+      user_id: userId,
+      username: username,
+      has_username: !!username,
+      timestamp: new Date().toISOString(),
+      platform: 'telegram'
+    };
+    this.track(eventName, eventData);
+  }
+
   // Отслеживание начала сессии
   trackSessionStart(userId, username = null) {
     this.trackUserEvent('session_start', userId, {
@@ -42,6 +55,18 @@ class Analytics {
   trackButtonClick(userId, buttonName, context = {}) {
     this.trackUserEvent('button_click', userId, {
       button_name: buttonName,
+      button_type: this.getButtonType(buttonName),
+      button_category: this.getButtonCategory(buttonName),
+      ...context
+    });
+  }
+
+  // Отслеживание нажатия кнопки с деталями пользователя
+  trackButtonClickWithDetails(userId, username, buttonName, context = {}) {
+    this.trackUserEventWithDetails('button_click', userId, username, {
+      button_name: buttonName,
+      button_type: this.getButtonType(buttonName),
+      button_category: this.getButtonCategory(buttonName),
       ...context
     });
   }
@@ -115,6 +140,31 @@ class Analytics {
   // Генерация уникального ID сессии
   generateSessionId() {
     return `session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+  }
+
+  // Определение типа кнопки
+  getButtonType(buttonName) {
+    if (buttonName.startsWith('buy_')) return 'purchase';
+    if (buttonName.startsWith('sell_')) return 'sell';
+    if (buttonName === 'support') return 'support';
+    if (buttonName === 'rules') return 'info';
+    if (buttonName === 'main_menu') return 'navigation';
+    if (buttonName === 'buy_cancel') return 'cancel';
+    if (buttonName === 'buy_pay') return 'payment';
+    if (buttonName === 'buy_confirm') return 'confirmation';
+    return 'other';
+  }
+
+  // Определение категории кнопки
+  getButtonCategory(buttonName) {
+    if (buttonName.startsWith('buy_') || buttonName === 'buy_pay' || buttonName === 'buy_confirm') {
+      return 'purchase_flow';
+    }
+    if (buttonName === 'sell_btc') return 'sell_flow';
+    if (buttonName === 'support') return 'help';
+    if (buttonName === 'rules') return 'information';
+    if (buttonName === 'main_menu' || buttonName === 'buy_cancel') return 'navigation';
+    return 'general';
   }
 
   // Установка свойств пользователя

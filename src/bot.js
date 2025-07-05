@@ -54,7 +54,8 @@ bot.catch(async (err, ctx) => {
   if (ctx.from?.id) {
     analytics.trackError(ctx.from.id, err, { 
       context: 'global_handler',
-      scene: ctx.scene?.current?.id || 'none'
+      scene: ctx.scene?.current?.id || 'none',
+      username: ctx.from.username
     });
   }
   

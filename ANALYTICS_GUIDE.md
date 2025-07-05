@@ -15,7 +15,12 @@
 
 2. **button_click** - Нажатие на кнопку
    - `button_name` - Название кнопки
+   - `button_type` - Тип кнопки (purchase, sell, support, info, navigation, cancel, payment, confirmation, other)
+   - `button_category` - Категория кнопки (purchase_flow, sell_flow, help, information, navigation, general)
+   - `action_type` - Тип действия (start_purchase, contact_support, view_rules, sell_request, cancel_purchase, return_to_main_menu, proceed_to_payment, confirm_purchase)
    - `user_id` - ID пользователя
+   - `username` - Username пользователя (если есть)
+   - `has_username` - Есть ли у пользователя username
 
 ### События покупки
 
@@ -59,6 +64,7 @@
     - `error_message` - Сообщение об ошибке
     - `error_stack` - Стек ошибки
     - `context` - Контекст ошибки
+    - `username` - Username пользователя (если есть)
 
 ## Использование в коде
 
@@ -85,6 +91,12 @@ analytics.trackPurchaseStep(userId, 'amount_entered', 'BTC', { amount: 0.001 });
 
 // Завершение покупки
 analytics.trackPurchaseComplete(userId, 'BTC', 0.001, true);
+
+// Отслеживание нажатия кнопки с деталями пользователя
+analytics.trackButtonClickWithDetails(userId, username, 'buy_BTC', {
+  action_type: 'start_purchase',
+  currency: 'BTC'
+});
 ```
 
 ### Отслеживание времени
@@ -147,6 +159,17 @@ try {
 4. **Популярность валют**
    - Какая валюта выбирается чаще всего
    - Событие: `purchase_start` по полю `currency`
+
+5. **Активность пользователей с username vs без username**
+   - Сравнение поведения пользователей с username и без него
+   - Событие: `button_click` по полю `has_username`
+
+6. **Популярные кнопки**
+   - Какие кнопки нажимаются чаще всего
+   - Событие: `button_click` по полю `button_name`
+
+7. **Типы действий пользователей**
+   - Анализ по полю `action_type` в событии `button_click`
 
 ### Метрики поддержки
 

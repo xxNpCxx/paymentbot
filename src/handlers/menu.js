@@ -12,6 +12,14 @@ export function registerMenuHandlers(bot, stage) {
     const username = ctx.from.username;
     analytics.trackSessionStart(userId, username);
     
+    // Устанавливаем свойства пользователя в Mixpanel
+    analytics.setUserProperties(userId, {
+      username: username,
+      has_username: !!username,
+      first_seen: new Date().toISOString(),
+      platform: 'telegram'
+    });
+    
     await ctx.reply('Добро пожаловать! Выберите действие:', mainInlineMenu());
   });
 
@@ -19,10 +27,14 @@ export function registerMenuHandlers(bot, stage) {
   bot.action(/^buy_(BTC|XMR|LTC|USDT|ETH)$/, async (ctx) => {
     const currency = ctx.match[1];
     const userId = ctx.from.id;
+    const username = ctx.from.username;
     
     // Отслеживаем начало покупки
     analytics.trackPurchaseStart(userId, currency);
-    analytics.trackButtonClick(userId, `buy_${currency}`);
+    analytics.trackButtonClickWithDetails(userId, username, `buy_${currency}`, {
+      currency: currency,
+      action_type: 'start_purchase'
+    });
     
     await ctx.answerCbQuery();
     ctx.session.buy = { currency };
@@ -31,10 +43,13 @@ export function registerMenuHandlers(bot, stage) {
 
   bot.action('support', async (ctx) => {
     const userId = ctx.from.id;
+    const username = ctx.from.username;
     
     // Отслеживаем обращение в поддержку
     analytics.trackSupportRequest(userId);
-    analytics.trackButtonClick(userId, 'support');
+    analytics.trackButtonClickWithDetails(userId, username, 'support', {
+      action_type: 'contact_support'
+    });
     
     await ctx.answerCbQuery();
     await ctx.reply('Связь с оператором:', operatorInlineKb());
@@ -42,10 +57,13 @@ export function registerMenuHandlers(bot, stage) {
 
   bot.action('rules', async (ctx) => {
     const userId = ctx.from.id;
+    const username = ctx.from.username;
     
     // Отслеживаем просмотр правил
     analytics.trackRulesView(userId);
-    analytics.trackButtonClick(userId, 'rules');
+    analytics.trackButtonClickWithDetails(userId, username, 'rules', {
+      action_type: 'view_rules'
+    });
     
     await ctx.answerCbQuery();
     await ctx.reply(`📌 Правила пользования обменным сервисом
@@ -83,14 +101,18 @@ export function registerMenuHandlers(bot, stage) {
 
   bot.action('sell_btc', async (ctx) => {
     const userId = ctx.from.id;
+    const username = ctx.from.username;
     
     // Отслеживаем заявку на продажу
     analytics.trackSellRequest(userId, 'BTC');
-    analytics.trackButtonClick(userId, 'sell_btc');
+    analytics.trackButtonClickWithDetails(userId, username, 'sell_btc', {
+      action_type: 'sell_request',
+      currency: 'BTC'
+    });
     
     await ctx.answerCbQuery();
-    // Получаем ник пользователя
-    const username = ctx.from?.username ? `@${ctx.from.username}` : (ctx.from?.id ? `tg://user?id=${ctx.from.id}` : 'неизвестно');
+    // Получаем ник пользователя для отправки оператору
+    const userDisplayName = ctx.from?.username ? `@${ctx.from.username}` : (ctx.from?.id ? `tg://user?id=${ctx.from.id}` : 'неизвестно');
     // Получаем курс BTC к USDT
     let btcPrice = null;
     try {
@@ -125,7 +147,7 @@ export function registerMenuHandlers(bot, stage) {
       
       await ctx.telegram.sendMessage(
         operatorTarget,
-        `Заявка на продажу BTC!\nПользователь: ${username}\nПользователь хочет купить биткойн у оператора.\nТекущий курс BTC: ${btcPrice} USDT`
+        `Заявка на продажу BTC!\nПользователь: ${userDisplayName}\nПользователь хочет купить биткойн у оператора.\nТекущий курс BTC: ${btcPrice} USDT`
       );
       sent = true;
     } catch (e) {

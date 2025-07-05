@@ -34,49 +34,59 @@ buyScene.enter(async (ctx) => {
   ctx.scene.state = { step: 'amount', startTime: Date.now() };
 });
 
-// Обработка inline-кнопки "Отмена" на любом шаге
-buyScene.action('buy_cancel', async (ctx) => {
-  const userId = ctx.from.id;
-  const { currency } = ctx.session.buy || {};
-  const { startTime } = ctx.scene.state || {};
-  
-  // Отслеживаем отмену покупки
-  analytics.trackPurchaseComplete(userId, currency, null, false, new Error('Пользователь отменил покупку'));
-  analytics.trackButtonClick(userId, 'buy_cancel');
-  
-  // Отслеживаем время, проведённое в процессе
-  if (startTime) {
-    const timeSpent = Date.now() - startTime;
-    analytics.trackStepTime(userId, 'purchase_cancelled', currency, timeSpent);
-  }
-  
-  await ctx.answerCbQuery();
-  await ctx.editMessageText('Действие отменено.');
-  await ctx.reply('Выберите действие:', mainInlineMenu());
-  ctx.scene.leave();
-});
+  // Обработка inline-кнопки "Отмена" на любом шаге
+  buyScene.action('buy_cancel', async (ctx) => {
+    const userId = ctx.from.id;
+    const username = ctx.from.username;
+    const { currency } = ctx.session.buy || {};
+    const { startTime } = ctx.scene.state || {};
+    
+    // Отслеживаем отмену покупки
+    analytics.trackPurchaseComplete(userId, currency, null, false, new Error('Пользователь отменил покупку'));
+    analytics.trackButtonClickWithDetails(userId, username, 'buy_cancel', {
+      action_type: 'cancel_purchase',
+      currency: currency,
+      step: ctx.scene.state?.step || 'unknown'
+    });
+    
+    // Отслеживаем время, проведённое в процессе
+    if (startTime) {
+      const timeSpent = Date.now() - startTime;
+      analytics.trackStepTime(userId, 'purchase_cancelled', currency, timeSpent);
+    }
+    
+    await ctx.answerCbQuery();
+    await ctx.editMessageText('Действие отменено.');
+    await ctx.reply('Выберите действие:', mainInlineMenu());
+    ctx.scene.leave();
+  });
 
-// Обработка inline-кнопки "Главное меню"
-buyScene.action('main_menu', async (ctx) => {
-  const userId = ctx.from.id;
-  const { currency } = ctx.session.buy || {};
-  const { startTime } = ctx.scene.state || {};
-  
-  // Отслеживаем возврат в главное меню
-  analytics.trackPurchaseComplete(userId, currency, null, false, new Error('Пользователь вернулся в главное меню'));
-  analytics.trackButtonClick(userId, 'main_menu');
-  
-  // Отслеживаем время, проведённое в процессе
-  if (startTime) {
-    const timeSpent = Date.now() - startTime;
-    analytics.trackStepTime(userId, 'purchase_main_menu', currency, timeSpent);
-  }
-  
-  await ctx.answerCbQuery();
-  await ctx.editMessageText('Вы возвращены в главное меню.');
-  await ctx.reply('Выберите действие:', mainInlineMenu());
-  ctx.scene.leave();
-});
+  // Обработка inline-кнопки "Главное меню"
+  buyScene.action('main_menu', async (ctx) => {
+    const userId = ctx.from.id;
+    const username = ctx.from.username;
+    const { currency } = ctx.session.buy || {};
+    const { startTime } = ctx.scene.state || {};
+    
+    // Отслеживаем возврат в главное меню
+    analytics.trackPurchaseComplete(userId, currency, null, false, new Error('Пользователь вернулся в главное меню'));
+    analytics.trackButtonClickWithDetails(userId, username, 'main_menu', {
+      action_type: 'return_to_main_menu',
+      currency: currency,
+      step: ctx.scene.state?.step || 'unknown'
+    });
+    
+    // Отслеживаем время, проведённое в процессе
+    if (startTime) {
+      const timeSpent = Date.now() - startTime;
+      analytics.trackStepTime(userId, 'purchase_main_menu', currency, timeSpent);
+    }
+    
+    await ctx.answerCbQuery();
+    await ctx.editMessageText('Вы возвращены в главное меню.');
+    await ctx.reply('Выберите действие:', mainInlineMenu());
+    ctx.scene.leave();
+  });
 
 // Обработка кнопки "Главное меню" - высший приоритет
 buyScene.hears('Главное меню', async (ctx) => {
@@ -158,10 +168,15 @@ buyScene.on('text', async (ctx) => {
 // Обработка нажатия "Оплатить по СБП"
 buyScene.action('buy_pay', async (ctx) => {
   const userId = ctx.from.id;
+  const username = ctx.from.username;
   const { currency } = ctx.session.buy || {};
   
   // Отслеживаем нажатие кнопки оплаты
-  analytics.trackButtonClick(userId, 'buy_pay');
+  analytics.trackButtonClickWithDetails(userId, username, 'buy_pay', {
+    action_type: 'proceed_to_payment',
+    currency: currency,
+    step: 'pay'
+  });
   analytics.trackPurchaseStep(userId, 'pay_button_clicked', currency);
   
   await ctx.answerCbQuery();
@@ -173,16 +188,23 @@ buyScene.action('buy_pay', async (ctx) => {
 // Обработка нажатия "Подтвердить"
 buyScene.action('buy_confirm', async (ctx) => {
   const userId = ctx.from.id;
+  const username = ctx.from.username;
   const { currency, amount, wallet, totalRub } = ctx.session.buy;
   const { startTime } = ctx.scene.state || {};
   
   // Отслеживаем подтверждение покупки
-  analytics.trackButtonClick(userId, 'buy_confirm');
+  analytics.trackButtonClickWithDetails(userId, username, 'buy_confirm', {
+    action_type: 'confirm_purchase',
+    currency: currency,
+    amount: amount,
+    totalRub: totalRub,
+    step: 'confirm'
+  });
   analytics.trackPurchaseStep(userId, 'confirm_clicked', currency, { amount, totalRub });
   
   await ctx.answerCbQuery();
   const operatorUsername = OPERATOR_USERNAME ? OPERATOR_USERNAME.replace('@', '') : 'оператора';
-  const username = ctx.from?.username ? `@${ctx.from.username}` : (ctx.from?.id ? `tg://user?id=${ctx.from.id}` : 'неизвестно');
+  const userDisplayName = ctx.from?.username ? `@${ctx.from.username}` : (ctx.from?.id ? `tg://user?id=${ctx.from.id}` : 'неизвестно');
   let sent = false;
   try {
     let operatorTarget;
@@ -208,7 +230,7 @@ buyScene.action('buy_confirm', async (ctx) => {
     
     await ctx.telegram.sendMessage(
       operatorTarget,
-      `Новая заявка!\nВалюта: ${currency}\nСумма: ${amount}\nКошелек: ${wallet}\nКурс: ${totalRub} RUB\nПользователь: ${username}`
+      `Новая заявка!\nВалюта: ${currency}\nСумма: ${amount}\nКошелек: ${wallet}\nКурс: ${totalRub} RUB\nПользователь: ${userDisplayName}`
     );
     sent = true;
   } catch (e) {
