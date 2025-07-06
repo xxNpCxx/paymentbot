@@ -38,15 +38,16 @@ buyScene.enter(async (ctx) => {
   buyScene.action('buy_cancel', async (ctx) => {
     const userId = ctx.from.id;
     const username = ctx.from.username;
-    const { currency } = ctx.session.buy || {};
+    const { currency, amount } = ctx.session.buy || {};
     const { startTime } = ctx.scene.state || {};
+    const currentStep = ctx.scene.state?.step || 'unknown';
     
     // Отслеживаем отмену покупки
-    analytics.trackPurchaseComplete(userId, currency, null, false, new Error('Пользователь отменил покупку'));
+    analytics.trackPurchaseCancelled(userId, username, currency, amount, currentStep, 'user_cancelled');
     analytics.trackButtonClickWithDetails(userId, username, 'buy_cancel', {
       action_type: 'cancel_purchase',
       currency: currency,
-      step: ctx.scene.state?.step || 'unknown'
+      step: currentStep
     });
     
     // Отслеживаем время, проведённое в процессе
@@ -65,15 +66,16 @@ buyScene.enter(async (ctx) => {
   buyScene.action('main_menu', async (ctx) => {
     const userId = ctx.from.id;
     const username = ctx.from.username;
-    const { currency } = ctx.session.buy || {};
+    const { currency, amount } = ctx.session.buy || {};
     const { startTime } = ctx.scene.state || {};
+    const currentStep = ctx.scene.state?.step || 'unknown';
     
-    // Отслеживаем возврат в главное меню
-    analytics.trackPurchaseComplete(userId, currency, null, false, new Error('Пользователь вернулся в главное меню'));
+    // Отслеживаем возврат в главное меню как отмену покупки
+    analytics.trackPurchaseCancelled(userId, username, currency, amount, currentStep, 'return_to_main_menu');
     analytics.trackButtonClickWithDetails(userId, username, 'main_menu', {
       action_type: 'return_to_main_menu',
       currency: currency,
-      step: ctx.scene.state?.step || 'unknown'
+      step: currentStep
     });
     
     // Отслеживаем время, проведённое в процессе
@@ -90,6 +92,14 @@ buyScene.enter(async (ctx) => {
 
 // Обработка кнопки "Главное меню" - высший приоритет
 buyScene.hears('Главное меню', async (ctx) => {
+  const userId = ctx.from.id;
+  const username = ctx.from.username;
+  const { currency, amount } = ctx.session.buy || {};
+  const currentStep = ctx.scene.state?.step || 'unknown';
+  
+  // Отслеживаем возврат в главное меню как отмену покупки
+  analytics.trackPurchaseCancelled(userId, username, currency, amount, currentStep, 'return_to_main_menu_text');
+  
   await ctx.reply('Вы возвращены в главное меню.', mainInlineMenu());
   ctx.scene.leave();
 });
@@ -97,6 +107,14 @@ buyScene.hears('Главное меню', async (ctx) => {
 // Обработка force_reply для суммы
 buyScene.on('text', async (ctx) => {
   if (ctx.message.text === 'Главное меню' || ctx.message.text === '🏠 Главное меню') {
+    const userId = ctx.from.id;
+    const username = ctx.from.username;
+    const { currency, amount } = ctx.session.buy || {};
+    const currentStep = ctx.scene.state?.step || 'unknown';
+    
+    // Отслеживаем возврат в главное меню как отмену покупки
+    analytics.trackPurchaseCancelled(userId, username, currency, amount, currentStep, 'return_to_main_menu_emoji');
+    
     await ctx.reply('Вы возвращены в главное меню.', mainInlineMenu());
     return ctx.scene.leave();
   }

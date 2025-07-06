@@ -359,6 +359,21 @@ class Analytics {
     });
   }
 
+  // Отслеживание отмены покупки пользователем
+  trackPurchaseCancelled(userId, username, currency, amount = null, step = null, reason = 'user_cancelled') {
+    this.trackUserEventWithDetails('purchase_cancelled', userId, username, {
+      currency: currency ? currency.toUpperCase() : null,
+      amount: amount,
+      amount_cents: amount ? Math.round(amount * 100) : null,
+      cancellation_reason: reason,
+      step: step || 'unknown',
+      event_category: 'purchase',
+      event_type: 'cancelled',
+      success: false,
+      user_initiated: true
+    });
+  }
+
   // Отслеживание выбора способа оплаты
   trackPaymentMethodSelected(userId, username, paymentMethod, currency, amount) {
     this.trackUserEventWithDetails('payment_method_selected', userId, username, {
