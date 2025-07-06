@@ -11,13 +11,12 @@ function main() {
     e.properties && 
     e.properties.test_id === undefined
   )
-  .groupBy(e => e.properties.user_id)
-  .map(group => ({
-    user_id: group.key,
-    username: group.events[0].properties.username || 'unknown',
-    total_events: group.events.length,
-    events: group.events.map(e => e.event).unique(),
-    first_activity: group.events.map(e => e.time).min(),
-    last_activity: group.events.map(e => e.time).max()
+  .groupBy([e => e.properties.user_id], (group, key) => ({
+    user_id: key,
+    username: group[0].properties.username || 'unknown',
+    total_events: group.length,
+    events: group.map(e => e.event).unique(),
+    first_activity: group.map(e => e.time).min(),
+    last_activity: group.map(e => e.time).max()
   }));
 } 

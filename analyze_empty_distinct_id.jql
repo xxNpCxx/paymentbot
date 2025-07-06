@@ -12,11 +12,10 @@ function main() {
     e.properties.test_id === undefined &&
     (e.distinct_id === '' || e.distinct_id === null || e.distinct_id === undefined)
   )
-  .groupBy(e => e.event)
-  .map(group => ({
-    event: group.key,
-    count: group.events.length,
-    events: group.events.map(e => ({
+  .groupBy([e => e.event], (group, key) => ({
+    event: key,
+    count: group.length,
+    events: group.map(e => ({
       event: e.event,
       distinct_id: e.distinct_id,
       user_id: e.properties && e.properties.user_id,

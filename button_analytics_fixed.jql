@@ -9,11 +9,10 @@ function main() {
     e.properties && 
     e.properties.button_type
   )
-  .groupBy(e => e.properties.button_type)
-  .map(group => ({
-    button_type: group.key,
-    click_count: group.events.length,
-    unique_users: group.events.map(e => e.properties.user_id).unique().length,
-    users: group.events.map(e => e.properties.username || 'unknown').unique()
+  .groupBy([e => e.properties.button_type], (group, key) => ({
+    button_type: key,
+    click_count: group.length,
+    unique_users: group.map(e => e.properties.user_id).unique().length,
+    users: group.map(e => e.properties.username || 'unknown').unique()
   }));
 } 

@@ -21,11 +21,10 @@ function main() {
     step: e.properties && e.properties.step,
     timestamp: e.time
   }))
-  .groupBy(e => e.has_user_id)
-  .map(group => ({
-    has_user_id: group.key,
-    count: group.events.length,
-    events: group.events.map(e => ({
+  .groupBy([e => e.has_user_id], (group, key) => ({
+    has_user_id: key,
+    count: group.length,
+    events: group.map(e => ({
       event: e.event,
       distinct_id: e.distinct_id,
       user_id: e.user_id,

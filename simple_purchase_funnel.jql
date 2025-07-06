@@ -1,0 +1,19 @@
+// Простая воронка покупок
+function main() {
+  return Events({
+    from_date: '2025-07-01',
+    to_date: '2025-07-06'
+  })
+  .filter(e => 
+    e.event === 'purchase_step' &&
+    e.properties && 
+    e.properties.step &&
+    e.distinct_id && 
+    e.distinct_id !== ''
+  )
+  .groupBy([e => e.properties.step], (group, key) => ({
+    step: key,
+    users_count: group.map(e => e.distinct_id).unique().length,
+    events_count: group.length
+  }));
+} 

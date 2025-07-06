@@ -13,12 +13,11 @@ function main() {
     e.distinct_id && 
     e.distinct_id !== ''
   )
-  .groupBy(e => e.distinct_id)
-  .map(group => ({
-    user_id: group.key,
-    username: group.events[0].properties.username || 'unknown',
-    total_events: group.events.length,
-    events: group.events.map(e => ({
+  .groupBy([e => e.distinct_id], (group, key) => ({
+    user_id: key,
+    username: group[0].properties.username || 'unknown',
+    total_events: group.length,
+    events: group.map(e => ({
       event: e.event,
       step: e.properties.step,
       button_type: e.properties.button_type,

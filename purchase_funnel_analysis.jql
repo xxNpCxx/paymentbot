@@ -11,11 +11,10 @@ function main() {
     e.distinct_id && 
     e.distinct_id !== ''
   )
-  .groupBy(e => e.properties.step)
-  .map(group => ({
-    step: group.key,
-    users_count: group.events.map(e => e.distinct_id).unique().length,
-    events_count: group.events.length,
-    users: group.events.map(e => e.properties.username || e.distinct_id).unique()
+  .groupBy([e => e.properties.step], (group, key) => ({
+    step: key,
+    users_count: group.map(e => e.distinct_id).unique().length,
+    events_count: group.length,
+    users: group.map(e => e.properties.username || e.distinct_id).unique()
   }));
 } 
