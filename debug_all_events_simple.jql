@@ -1,0 +1,12 @@
+// Все события с 4 июля до текущего времени
+function main() {
+  return Events({
+    from_date: '2025-07-04',
+    to_date: '2025-12-31'
+  })
+  .map(e => ({
+    event: e.event,
+    distinct_id: e.distinct_id,
+    timestamp: e.time
+  }));
+} 

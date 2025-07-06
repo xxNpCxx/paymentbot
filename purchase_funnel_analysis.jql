@@ -1,20 +1,26 @@
-// Анализ воронки покупок (только с правильными distinct_id)
+// Воронка покупок на основе реальных событий бота с 4 июля до текущего времени
 function main() {
   return Events({
-    from_date: '2025-07-01',
-    to_date: '2025-07-06'
+    from_date: '2025-07-04',
+    to_date: '2025-12-31'
   })
-  .filter(e => 
-    e.event === 'purchase_step' &&
-    e.properties && 
-    e.properties.step &&
-    e.distinct_id && 
-    e.distinct_id !== ''
-  )
-  .groupBy([e => e.properties.step], (group, key) => ({
-    step: key,
-    users_count: group.map(e => e.distinct_id).unique().length,
-    events_count: group.length,
-    users: group.map(e => e.properties.username || e.distinct_id).unique()
-  }));
+  .filter(e => e.event && (
+    e.event === 'purchase_start' ||
+    e.event === 'purchase_step' ||
+    e.event === 'purchase_complete' ||
+    e.event === 'button_click'
+  ))
+  .groupBy(['event', 'properties.step'], function(events) {
+    const event = events[0];
+    return {
+      event_name: event.event,
+      step: event.properties && event.properties.step,
+      count: events.length,
+      unique_users: events.map(e => e.distinct_id).filter((v, i, a) => a.indexOf(v) === i).length,
+      total_amount: events.reduce((sum, e) => sum + (e.properties && e.properties.amount || 0), 0),
+      avg_amount: events.reduce((sum, e) => sum + (e.properties && e.properties.amount || 0), 0) / events.length,
+      success_rate: events.filter(e => e.properties && e.properties.success === true).length / events.length,
+      currency: event.properties && event.properties.currency
+    };
+  });
 } 

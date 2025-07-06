@@ -1,0 +1,17 @@
+// Сырые данные событий для диагностики
+function main() {
+  return Events()
+  .map(e => ({
+    // Все доступные поля события
+    event: e.event,
+    distinct_id: e.distinct_id,
+    time: e.time,
+    properties: e.properties,
+    // Дополнительная информация
+    event_type: typeof e.event,
+    distinct_id_type: typeof e.distinct_id,
+    has_properties: !!e.properties,
+    properties_keys: e.properties ? Object.keys(e.properties) : []
+  }))
+  .limit(20);
+} 

@@ -1,0 +1,27 @@
+// Полная диагностика событий с 4 июля до текущего времени
+function main() {
+  return Events({
+    from_date: '2025-07-04',
+    to_date: '2025-12-31'
+  })
+  .map(e => ({
+    // Основные поля события
+    event: e.event,
+    distinct_id: e.distinct_id,
+    time: e.time,
+    
+    // Все свойства события
+    properties: e.properties,
+    
+    // Детальная информация
+    user_id: e.properties && e.properties.user_id,
+    username: e.properties && e.properties.username,
+    amount: e.properties && e.properties.amount,
+    success: e.properties && e.properties.success,
+    
+    // Дополнительная диагностика
+    has_properties: !!e.properties,
+    properties_count: e.properties ? Object.keys(e.properties).length : 0,
+    properties_keys: e.properties ? Object.keys(e.properties) : []
+  }));
+} 

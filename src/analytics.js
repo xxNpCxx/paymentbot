@@ -66,9 +66,12 @@ class Analytics {
       
       // Добавляем distinct_id если есть user_id
       const eventProperties = { ...properties };
-      if (properties.user_id !== undefined && properties.user_id !== null) {
+      if (properties.user_id !== undefined && properties.user_id !== null && properties.user_id !== '') {
         eventProperties.distinct_id = properties.user_id.toString();
         eventProperties.$user_id = properties.user_id;
+        console.log(`🔧 Установлен distinct_id: ${eventProperties.distinct_id} для user_id: ${properties.user_id}`);
+      } else {
+        console.warn(`⚠️ Не удалось установить distinct_id для user_id: ${properties.user_id}`);
       }
       
       this.mixpanel.track(eventName, eventProperties);
@@ -295,6 +298,116 @@ class Analytics {
     } catch (error) {
       console.error('Ошибка увеличения свойства пользователя с username:', error);
     }
+  }
+
+  // Отслеживание начала платежа (Payment Intent Created)
+  trackPaymentIntentCreated(userId, username, currency, amount, paymentMethod = null) {
+    this.trackUserEventWithDetails('payment_intent_created', userId, username, {
+      currency: currency.toUpperCase(),
+      amount: amount,
+      amount_cents: Math.round(amount * 100),
+      payment_method: paymentMethod,
+      step: 'payment_initiated',
+      event_category: 'payment',
+      event_type: 'intent_created'
+    });
+  }
+
+  // Отслеживание подтверждения платежа (Payment Intent Succeeded)
+  trackPaymentIntentSucceeded(userId, username, currency, amount, paymentMethod = null, transactionId = null) {
+    this.trackUserEventWithDetails('payment_intent_succeeded', userId, username, {
+      currency: currency.toUpperCase(),
+      amount: amount,
+      amount_cents: Math.round(amount * 100),
+      payment_method: paymentMethod,
+      transaction_id: transactionId,
+      step: 'payment_completed',
+      event_category: 'payment',
+      event_type: 'intent_succeeded',
+      success: true
+    });
+  }
+
+  // Отслеживание неудачного платежа (Payment Intent Failed)
+  trackPaymentIntentFailed(userId, username, currency, amount, error, paymentMethod = null) {
+    this.trackUserEventWithDetails('payment_intent_failed', userId, username, {
+      currency: currency.toUpperCase(),
+      amount: amount,
+      amount_cents: Math.round(amount * 100),
+      payment_method: paymentMethod,
+      error_code: error.code,
+      error_message: error.message,
+      error_type: error.type,
+      step: 'payment_failed',
+      event_category: 'payment',
+      event_type: 'intent_failed',
+      success: false
+    });
+  }
+
+  // Отслеживание отмены платежа (Payment Intent Canceled)
+  trackPaymentIntentCanceled(userId, username, currency, amount, reason = null) {
+    this.trackUserEventWithDetails('payment_intent_canceled', userId, username, {
+      currency: currency.toUpperCase(),
+      amount: amount,
+      amount_cents: Math.round(amount * 100),
+      cancellation_reason: reason,
+      step: 'payment_canceled',
+      event_category: 'payment',
+      event_type: 'intent_canceled',
+      success: false
+    });
+  }
+
+  // Отслеживание выбора способа оплаты
+  trackPaymentMethodSelected(userId, username, paymentMethod, currency, amount) {
+    this.trackUserEventWithDetails('payment_method_selected', userId, username, {
+      payment_method: paymentMethod,
+      currency: currency.toUpperCase(),
+      amount: amount,
+      step: 'payment_method_selection',
+      event_category: 'payment',
+      event_type: 'method_selected'
+    });
+  }
+
+  // Отслеживание попытки повторного платежа
+  trackPaymentRetry(userId, username, currency, amount, attemptNumber, previousError = null) {
+    this.trackUserEventWithDetails('payment_retry', userId, username, {
+      currency: currency.toUpperCase(),
+      amount: amount,
+      attempt_number: attemptNumber,
+      previous_error: previousError,
+      step: 'payment_retry',
+      event_category: 'payment',
+      event_type: 'retry'
+    });
+  }
+
+  // Отслеживание успешной покупки криптовалюты
+  trackCryptoPurchaseCompleted(userId, username, cryptoCurrency, fiatAmount, cryptoAmount, exchangeRate) {
+    this.trackUserEventWithDetails('crypto_purchase_completed', userId, username, {
+      crypto_currency: cryptoCurrency.toUpperCase(),
+      fiat_amount: fiatAmount,
+      crypto_amount: cryptoAmount,
+      exchange_rate: exchangeRate,
+      step: 'purchase_completed',
+      event_category: 'crypto_purchase',
+      event_type: 'completed',
+      success: true
+    });
+  }
+
+  // Отслеживание времени обработки платежа
+  trackPaymentProcessingTime(userId, username, processingTimeMs, currency, amount) {
+    this.trackUserEventWithDetails('payment_processing_time', userId, username, {
+      processing_time_ms: processingTimeMs,
+      processing_time_seconds: Math.round(processingTimeMs / 1000),
+      currency: currency.toUpperCase(),
+      amount: amount,
+      event_category: 'performance',
+      event_type: 'processing_time'
+    });
   }
 }
 

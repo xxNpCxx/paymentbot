@@ -1,0 +1,23 @@
+// События за сегодня с улучшенной обработкой данных
+function main() {
+  return Events({
+    from_date: '2025-01-08',
+    to_date: '2025-01-08'
+  })
+  .map(e => {
+    // Безопасное извлечение свойств с проверкой на null/undefined
+    const properties = e.properties || {};
+    
+    return {
+      event: e.event || 'unknown_event',
+      distinct_id: e.distinct_id || 'unknown_user',
+      user_id: properties.user_id || null,
+      username: properties.username || 'anonymous',
+      timestamp: e.time || new Date().toISOString(),
+      // Добавляем дополнительную информацию для отладки
+      properties_count: Object.keys(properties).length,
+      has_user_data: !!(properties.user_id || properties.username)
+    };
+  })
+  .filter(e => e.event !== 'unknown_event'); // Исключаем события без названия
+}

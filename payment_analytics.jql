@@ -1,0 +1,17 @@
+// Аналитика платежей с 4 июля до текущего времени
+function main() {
+  return Events({
+    from_date: '2025-07-04',
+    to_date: '2025-12-31'
+  })
+  .filter(e => e.event && e.event.includes('payment'))
+  .groupBy(['event'], function(events) {
+    return {
+      count: events.length,
+      unique_users: events.map(e => e.distinct_id).filter((v, i, a) => a.indexOf(v) === i).length,
+      total_amount: events.reduce((sum, e) => sum + (e.properties && e.properties.amount || 0), 0),
+      avg_amount: events.reduce((sum, e) => sum + (e.properties && e.properties.amount || 0), 0) / events.length,
+      success_rate: events.filter(e => e.properties && e.properties.success === true).length / events.length
+    };
+  });
+} 

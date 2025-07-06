@@ -1,0 +1,113 @@
+// Аналитика платежей в стиле Stripe
+// 1. Воронка конверсии платежей
+function paymentFunnel() {
+  return Events({
+    from_date: '2025-01-01',
+    to_date: '2025-01-08'
+  })
+  .filter(e => e.event && e.event.includes('payment_intent'))
+  .groupBy(['event'], function(events) {
+    return {
+      count: events.length,
+      unique_users: events.map(e => e.distinct_id).filter((v, i, a) => a.indexOf(v) === i).length,
+      total_amount: events.reduce((sum, e) => sum + (e.properties && e.properties.amount || 0), 0),
+      avg_amount: events.reduce((sum, e) => sum + (e.properties && e.properties.amount || 0), 0) / events.length
+    };
+  });
+}
+
+// 2. Успешность платежей по валютам
+function paymentSuccessByCurrency() {
+  return Events({
+    from_date: '2025-01-01',
+    to_date: '2025-01-08'
+  })
+  .filter(e => e.event === 'payment_intent_succeeded' || e.event === 'payment_intent_failed')
+  .groupBy(['properties.currency'], function(events) {
+    const succeeded = events.filter(e => e.event === 'payment_intent_succeeded');
+    const failed = events.filter(e => e.event === 'payment_intent_failed');
+    
+    return {
+      total_attempts: events.length,
+      successful_payments: succeeded.length,
+      failed_payments: failed.length,
+      success_rate: succeeded.length / events.length,
+      total_amount: succeeded.reduce((sum, e) => sum + (e.properties && e.properties.amount || 0), 0),
+      avg_amount: succeeded.reduce((sum, e) => sum + (e.properties && e.properties.amount || 0), 0) / succeeded.length
+    };
+  });
+}
+
+// 3. Анализ ошибок платежей
+function paymentErrorAnalysis() {
+  return Events({
+    from_date: '2025-01-01',
+    to_date: '2025-01-08'
+  })
+  .filter(e => e.event === 'payment_intent_failed')
+  .groupBy(['properties.error_code'], function(events) {
+    return {
+      error_count: events.length,
+      unique_users: events.map(e => e.distinct_id).filter((v, i, a) => a.indexOf(v) === i).length,
+      avg_amount: events.reduce((sum, e) => sum + (e.properties && e.properties.amount || 0), 0) / events.length,
+      error_messages: events.map(e => e.properties && e.properties.error_message).filter((v, i, a) => a.indexOf(v) === i)
+    };
+  });
+}
+
+// 4. Время обработки платежей
+function paymentProcessingTime() {
+  return Events({
+    from_date: '2025-01-01',
+    to_date: '2025-01-08'
+  })
+  .filter(e => e.event === 'payment_processing_time')
+  .map(e => ({
+    processing_time_seconds: e.properties && e.properties.processing_time_seconds,
+    currency: e.properties && e.properties.currency,
+    amount: e.properties && e.properties.amount,
+    user_id: e.properties && e.properties.user_id
+  }))
+  .groupBy([], function(events) {
+    const times = events.map(e => e.processing_time_seconds).filter(t => t);
+    return {
+      total_payments: events.length,
+      avg_processing_time: times.reduce((sum, t) => sum + t, 0) / times.length,
+      min_processing_time: Math.min(...times),
+      max_processing_time: Math.max(...times),
+      processing_times: times
+    };
+  });
+}
+
+// 5. Популярные способы оплаты
+function paymentMethodsAnalysis() {
+  return Events({
+    from_date: '2025-01-01',
+    to_date: '2025-01-08'
+  })
+  .filter(e => e.event === 'payment_method_selected')
+  .groupBy(['properties.payment_method'], function(events) {
+    return {
+      selections: events.length,
+      unique_users: events.map(e => e.distinct_id).filter((v, i, a) => a.indexOf(v) === i).length,
+      avg_amount: events.reduce((sum, e) => sum + (e.properties && e.properties.amount || 0), 0) / events.length
+    };
+  });
+}
+
+// 6. Повторные попытки платежей
+function paymentRetryAnalysis() {
+  return Events({
+    from_date: '2025-01-01',
+    to_date: '2025-01-08'
+  })
+  .filter(e => e.event === 'payment_retry')
+  .groupBy(['properties.attempt_number'], function(events) {
+    return {
+      retry_count: events.length,
+      unique_users: events.map(e => e.distinct_id).filter((v, i, a) => a.indexOf(v) === i).length,
+      avg_amount: events.reduce((sum, e) => sum + (e.properties && e.properties.amount || 0), 0) / events.length
+    };
+  });
+} 

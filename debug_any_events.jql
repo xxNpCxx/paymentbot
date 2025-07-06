@@ -1,0 +1,19 @@
+// Поиск любых событий без ограничений по датам
+function main() {
+  return Events()
+  .map(e => {
+    const properties = e.properties || {};
+    
+    return {
+      event: e.event || 'unknown_event',
+      distinct_id: e.distinct_id || 'unknown_user',
+      user_id: properties.user_id || null,
+      username: properties.username || 'anonymous',
+      timestamp: e.time || new Date().toISOString(),
+      properties_count: Object.keys(properties).length,
+      has_user_data: !!(properties.user_id || properties.username)
+    };
+  })
+  .filter(e => e.event !== 'unknown_event')
+  .limit(50); // Ограничиваем результат для быстрой загрузки
+} 

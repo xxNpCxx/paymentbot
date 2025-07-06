@@ -1,0 +1,37 @@
+// Детальный анализ платежных событий
+function main() {
+  return Events({
+    from_date: '2025-07-06',
+    to_date: '2025-07-06'
+  })
+  .filter(e => e.event && e.event.includes('payment'))
+  .map(e => ({
+    // Основная информация
+    event: e.event,
+    distinct_id: e.distinct_id,
+    time: e.time,
+    
+    // Платежная информация
+    amount: e.properties && e.properties.amount,
+    currency: e.properties && e.properties.currency,
+    payment_method: e.properties && e.properties.payment_method,
+    success: e.properties && e.properties.success,
+    
+    // Пользовательская информация
+    user_id: e.properties && e.properties.user_id,
+    username: e.properties && e.properties.username,
+    
+    // Дополнительные свойства
+    step: e.properties && e.properties.step,
+    event_category: e.properties && e.properties.event_category,
+    event_type: e.properties && e.properties.event_type,
+    
+    // Ошибки (если есть)
+    error_code: e.properties && e.properties.error_code,
+    error_message: e.properties && e.properties.error_message,
+    
+    // Диагностика
+    properties_count: e.properties ? Object.keys(e.properties).length : 0
+  }))
+  .limit(50);
+} 
