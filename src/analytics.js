@@ -4,7 +4,7 @@ import mixpanel from 'mixpanel';
 class Analytics {
   constructor() {
     // Инициализация Mixpanel внутри класса
-    const mixpanelToken = process.env.MIXPANEL_TOKEN || 'ea204e6aa617a10143a66e805c84791c';
+    const mixpanelToken = process.env.MIXPANEL_TOKEN;
     this.mixpanel = mixpanel.init(mixpanelToken);
     
     // Проверяем инициализацию
