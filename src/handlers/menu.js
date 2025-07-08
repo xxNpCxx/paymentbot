@@ -2,7 +2,7 @@ import { mainInlineMenu, operatorInlineKb, newsInlineKb, mainMenuButton } from '
 import { getCryptoToUsdt, getOperatorChatId } from '../utils.js';
 import { OPERATOR_USERNAME, OPERATOR_CHAT_ID, BOT_TOKEN } from '../config.js';
 import analytics from '../analytics.js';
-import { initReferralsDb, addReferral, getReferralCount, getReferralLink } from '../utils.js';
+import { addReferral, getReferralCount, getReferralLink } from '../referrals.pg.js';
 
 export function registerMenuHandlers(bot, stage) {
   bot.start(async (ctx) => {
@@ -10,7 +10,6 @@ export function registerMenuHandlers(bot, stage) {
     
     // --- Реферальная система ---
     try {
-      await initReferralsDb();
       const userId = ctx.from.id;
       const username = ctx.from.username;
       const payload = ctx.startPayload || (ctx.message && ctx.message.text && ctx.message.text.split(' ')[1]);
@@ -66,7 +65,6 @@ export function registerMenuHandlers(bot, stage) {
   // --- Логика для /my_referrals и кнопок ---
   async function handleMyReferrals(ctx) {
     try {
-      await initReferralsDb();
       const userId = ctx.from.id;
       const count = await getReferralCount(userId);
       const botUsername = ctx.botInfo?.username || (ctx.telegram && ctx.telegram.botInfo && ctx.telegram.botInfo.username);

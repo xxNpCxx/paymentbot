@@ -5,15 +5,17 @@
   "type": "module",
   "scripts": {
     "start": "node src/bot.js",
-    "test": "node --experimental-vm-modules node_modules/.bin/jest"
+    "test": "node --experimental-vm-modules node_modules/.bin/jest",
+    "migrate": "node src/migrate.js"
   },
   "dependencies": {
     "axios": "^1.6.8",
     "dotenv": "^16.4.5",
     "express": "^5.1.0",
+    "lowdb": "^6.0.1",
     "mixpanel": "^0.18.1",
-    "telegraf": "^4.16.2",
-    "lowdb": "^6.0.1"
+    "pg": "^8.16.3",
+    "telegraf": "^4.16.2"
   },
   "devDependencies": {
     "jest": "^29.7.0"

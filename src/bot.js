@@ -4,8 +4,8 @@ import { BOT_TOKEN, OPERATOR_USERNAME } from './config.js';
 import { mainMenu, mainInlineMenu, mainMenuButton } from './keyboards.js';
 import { buyScene } from './handlers/buy.js';
 import { registerMenuHandlers } from './handlers/menu.js';
-import { getOperatorChatId } from './utils.js';
 import analytics from './analytics.js';
+import { upsertUser } from './users.pg.js';
 
 if (!BOT_TOKEN) {
   console.error('BOT_TOKEN не задан в .env');
@@ -20,6 +20,10 @@ bot.use(session());
 bot.use(stage.middleware());
 
 // Меню и общие обработчики
+bot.use(async (ctx, next) => {
+  await upsertUser(ctx);
+  return next();
+});
 registerMenuHandlers(bot, stage);
 
 // Кнопка "Главное меню" - возврат в главное меню из любого места (высший приоритет)
