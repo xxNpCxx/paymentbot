@@ -26,6 +26,32 @@ bot.use(async (ctx, next) => {
 });
 registerMenuHandlers(bot, stage);
 
+// --- Антиспам: не более 15 запросов в минуту на пользователя ---
+const rateLimitMap = new Map();
+const RATE_LIMIT = 15;
+const RATE_WINDOW = 60 * 1000; // 1 минута
+
+bot.use(async (ctx, next) => {
+  const userId = ctx.from?.id;
+  if (!userId) return next();
+  const now = Date.now();
+  let entry = rateLimitMap.get(userId);
+  if (!entry || now - entry.start > RATE_WINDOW) {
+    entry = { count: 0, start: now };
+  }
+  entry.count++;
+  if (entry.count > RATE_LIMIT) {
+    if (!entry.warned || now - entry.warned > 5000) {
+      entry.warned = now;
+      await ctx.reply('⏳ Слишком много запросов! Пожалуйста, не чаще 15 раз в минуту.');
+    }
+    rateLimitMap.set(userId, entry);
+    return;
+  }
+  rateLimitMap.set(userId, entry);
+  return next();
+});
+
 // Кнопка "Главное меню" - возврат в главное меню из любого места (высший приоритет)
 bot.hears('🏠 Главное меню', async (ctx) => {
   try {
