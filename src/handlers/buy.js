@@ -1,8 +1,8 @@
 import { Scenes, Markup } from 'telegraf';
-import { getCryptoToUsdt, getUsdtToRub, validateAmount, calcTotalRub, getOperatorChatId } from '../utils.js';
 import { mainInlineMenu, mainMenuButton, inlineWithMainMenu } from '../keyboards.js';
 import { OPERATOR_USERNAME, OPERATOR_CHAT_ID, BOT_TOKEN } from '../config.js';
 import analytics from '../analytics.js';
+import { getCryptoToUsdt, getUsdtToRub, validateAmount, calcTotalRub } from '../crypto-utils.js';
 
 export const buyScene = new Scenes.BaseScene('buy');
 

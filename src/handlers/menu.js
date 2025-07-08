@@ -1,8 +1,8 @@
 import { mainInlineMenu, operatorInlineKb, newsInlineKb, mainMenuButton } from '../keyboards.js';
-import { getCryptoToUsdt, getOperatorChatId } from '../utils.js';
 import { OPERATOR_USERNAME, OPERATOR_CHAT_ID, BOT_TOKEN } from '../config.js';
 import analytics from '../analytics.js';
 import { addReferral, getReferralCount, getReferralLink } from '../referrals.pg.js';
+import { getCryptoToUsdt } from '../crypto-utils.js';
 
 export function registerMenuHandlers(bot, stage) {
   bot.start(async (ctx) => {
