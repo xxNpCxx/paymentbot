@@ -79,11 +79,19 @@ export function registerMenuHandlers(bot, stage) {
   }
 
   // Кнопка "Рефферальная система" (reply-клавиатура)
-  bot.hears('Рефферальная система', handleMyReferrals);
+  bot.hears('Рефферальная система', async (ctx) => {
+    if (ctx.scene) {
+      await ctx.scene.leave();
+    }
+    await handleMyReferrals(ctx);
+  });
 
   // Кнопка "Рефферальная система" (inline-клавиатура)
   bot.action('referral_system', async (ctx) => {
     await ctx.answerCbQuery();
+    if (ctx.scene) {
+      await ctx.scene.leave();
+    }
     await ctx.telegram.sendChatAction(ctx.chat.id, 'typing');
     await handleMyReferrals(ctx);
   });
