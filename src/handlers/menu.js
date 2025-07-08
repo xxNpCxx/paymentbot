@@ -20,6 +20,13 @@ export function registerMenuHandlers(bot, stage) {
           const added = await addReferral(referrerId, userId);
           if (added) {
             console.log(`[referrals] Пользователь ${userId} пришёл по рефералу ${referrerId}`);
+            // Уведомление рефереру
+            let newUser = username ? `@${username}` : `tg://user?id=${userId}`;
+            try {
+              await ctx.telegram.sendMessage(referrerId, `У вас новый реферал: ${newUser}`);
+            } catch (notifyErr) {
+              console.warn(`[referrals] Не удалось отправить уведомление рефереру ${referrerId}:`, notifyErr.message);
+            }
           }
         } else {
           console.log(`[referrals] Самореферал: ${userId}`);
