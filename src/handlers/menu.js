@@ -2,10 +2,32 @@ import { mainInlineMenu, operatorInlineKb, newsInlineKb, mainMenuButton } from '
 import { getCryptoToUsdt, getOperatorChatId } from '../utils.js';
 import { OPERATOR_USERNAME, OPERATOR_CHAT_ID, BOT_TOKEN } from '../config.js';
 import analytics from '../analytics.js';
+import { initReferralsDb, addReferral, getReferralCount, getReferralLink } from '../utils.js';
 
 export function registerMenuHandlers(bot, stage) {
   bot.start(async (ctx) => {
     try { await ctx.deleteMessage(); } catch (e) {}
+    
+    // --- Реферальная система ---
+    try {
+      await initReferralsDb();
+      const userId = ctx.from.id;
+      const username = ctx.from.username;
+      const payload = ctx.startPayload || (ctx.message && ctx.message.text && ctx.message.text.split(' ')[1]);
+      if (payload && !isNaN(Number(payload))) {
+        const referrerId = Number(payload);
+        if (referrerId !== userId) {
+          const added = await addReferral(referrerId, userId);
+          if (added) {
+            console.log(`[referrals] Пользователь ${userId} пришёл по рефералу ${referrerId}`);
+          }
+        } else {
+          console.log(`[referrals] Самореферал: ${userId}`);
+        }
+      }
+    } catch (err) {
+      console.error('[referrals] Ошибка работы с базой рефералов:', err);
+    }
     
     // Отслеживаем начало сессии
     const userId = ctx.from.id;
@@ -187,6 +209,22 @@ export function registerMenuHandlers(bot, stage) {
       } else {
         await ctx.reply('OPERATOR_USERNAME не настроен', mainMenuButton());
       }
+    }
+  });
+
+  bot.command('my_referrals', async (ctx) => {
+    try {
+      await initReferralsDb();
+      const userId = ctx.from.id;
+      const count = await getReferralCount(userId);
+      const botUsername = ctx.botInfo?.username || (ctx.telegram && ctx.telegram.botInfo && ctx.telegram.botInfo.username);
+      const link = botUsername ? getReferralLink(botUsername, userId) : '—';
+      await ctx.reply(`👥 Вы пригласили: ${count} чел.
+Ваша реферальная ссылка:
+${link}`);
+    } catch (err) {
+      console.error('[referrals] Ошибка получения статистики:', err);
+      await ctx.reply('Ошибка получения статистики рефералов. Попробуйте позже.');
     }
   });
 } 

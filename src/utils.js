@@ -214,4 +214,50 @@ export async function getOperatorChatId(operatorUsername, botToken) {
   const username = operatorUsername.replace('@', '');
   console.log(`🔍 Получаем chat_id для оператора @${username}...`);
   return await getChatIdByUsername(username, botToken);
-} 
+}
+
+// --- Реферальная система (lowdb) ---
+import { Low } from 'lowdb'
+import { JSONFile } from 'lowdb/node'
+import path from 'path'
+import fs from 'fs'
+
+const REFERRALS_PATH = path.resolve('data', 'referrals.json')
+
+let db = null
+
+export async function initReferralsDb() {
+  if (!fs.existsSync(REFERRALS_PATH)) {
+    fs.mkdirSync(path.dirname(REFERRALS_PATH), { recursive: true })
+    fs.writeFileSync(REFERRALS_PATH, '{}')
+    console.log('[referrals] Файл referrals.json не найден, создан новый пустой')
+  }
+  db = new Low(new JSONFile(REFERRALS_PATH))
+  await db.read()
+  if (!db.data) db.data = {}
+}
+
+export async function addReferral(referrerId, referredId) {
+  if (!db) await initReferralsDb()
+  if (referrerId === referredId) return false // самореферал
+  await db.read()
+  if (!db.data[referrerId]) db.data[referrerId] = []
+  if (!db.data[referrerId].includes(referredId)) {
+    db.data[referrerId].push(referredId)
+    await db.write()
+    return true
+  }
+  return false
+}
+
+export async function getReferralCount(referrerId) {
+  if (!db) await initReferralsDb()
+  await db.read()
+  return Array.isArray(db.data[referrerId]) ? db.data[referrerId].length : 0
+}
+
+export function getReferralLink(botUsername, userId) {
+  return `https://t.me/${botUsername}?start=${userId}`
+}
+
+// Для будущей миграции на MongoDB: все функции используют простую структуру { referrerId: [referredId, ...] } 

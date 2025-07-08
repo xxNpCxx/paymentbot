@@ -161,3 +161,22 @@ node test_bot_analytics.js
 ## 📄 Лицензия
 
 MIT License
+
+---
+
+## Реферальная система (v1, lowdb)
+
+- Все связи между пригласившим и приглашённым хранятся в `data/referrals.json` через lowdb.
+- Генерация ссылки: https://t.me/YourBot?start=USER_ID
+- При старте с параметром (`/start 123456`) связь сохраняется, если это не самореферал.
+- Команда `/my_referrals` показывает число приглашённых и вашу ссылку.
+- Код: см. `src/utils.js` и `src/handlers/menu.js`
+
+### Миграция на MongoDB (будущее)
+
+1. Заменить функции из `utils.js` на аналоги для MongoDB (структура: `{ referrerId: [referredId, ...] }`)
+2. Перенести данные из `data/referrals.json` в коллекцию MongoDB
+3. Проверить обработку ошибок и fallback
+4. Логика команд и API останется прежней
+
+---
