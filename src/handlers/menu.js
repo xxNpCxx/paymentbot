@@ -63,32 +63,29 @@ export function registerMenuHandlers(bot, stage) {
     await ctx.reply('Добро пожаловать! Выберите действие:', mainInlineMenu());
   });
 
+  // --- Логика для /my_referrals и кнопок ---
+  async function handleMyReferrals(ctx) {
+    try {
+      await initReferralsDb();
+      const userId = ctx.from.id;
+      const count = await getReferralCount(userId);
+      const botUsername = ctx.botInfo?.username || (ctx.telegram && ctx.telegram.botInfo && ctx.telegram.botInfo.username);
+      const link = botUsername ? getReferralLink(botUsername, userId) : '—';
+      await ctx.reply(`👥 Вы пригласили: ${count} чел.\nВаша реферальная ссылка:\n${link}`);
+    } catch (err) {
+      console.error('[referrals] Ошибка получения статистики:', err);
+      await ctx.reply('Ошибка получения статистики рефералов. Попробуйте позже.');
+    }
+  }
+
   // Кнопка "Рефферальная система" (reply-клавиатура)
-  bot.hears('Рефферальная система', async (ctx) => {
-    await ctx.telegram.sendChatAction(ctx.chat.id, 'typing');
-    await bot.handleUpdate({
-      message: {
-        ...ctx.message,
-        text: '/my_referrals',
-      },
-      ...ctx.update,
-    });
-  });
+  bot.hears('Рефферальная система', handleMyReferrals);
 
   // Кнопка "Рефферальная система" (inline-клавиатура)
   bot.action('referral_system', async (ctx) => {
     await ctx.answerCbQuery();
     await ctx.telegram.sendChatAction(ctx.chat.id, 'typing');
-    // Имитация команды /my_referrals
-    await bot.handleUpdate({
-      message: {
-        message_id: ctx.update.callback_query.message.message_id,
-        from: ctx.from,
-        chat: ctx.chat,
-        date: Math.floor(Date.now() / 1000),
-        text: '/my_referrals',
-      },
-    });
+    await handleMyReferrals(ctx);
   });
 
   // Inline-кнопки покупки: сразу переводим в FSM-сцену
@@ -247,19 +244,6 @@ export function registerMenuHandlers(bot, stage) {
     }
   });
 
-  bot.command('my_referrals', async (ctx) => {
-    try {
-      await initReferralsDb();
-      const userId = ctx.from.id;
-      const count = await getReferralCount(userId);
-      const botUsername = ctx.botInfo?.username || (ctx.telegram && ctx.telegram.botInfo && ctx.telegram.botInfo.username);
-      const link = botUsername ? getReferralLink(botUsername, userId) : '—';
-      await ctx.reply(`👥 Вы пригласили: ${count} чел.
-Ваша реферальная ссылка:
-${link}`);
-    } catch (err) {
-      console.error('[referrals] Ошибка получения статистики:', err);
-      await ctx.reply('Ошибка получения статистики рефералов. Попробуйте позже.');
-    }
-  });
+  // Команда /my_referrals
+  bot.command('my_referrals', handleMyReferrals);
 } 
