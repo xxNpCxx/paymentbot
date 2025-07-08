@@ -63,6 +63,34 @@ export function registerMenuHandlers(bot, stage) {
     await ctx.reply('Добро пожаловать! Выберите действие:', mainInlineMenu());
   });
 
+  // Кнопка "Рефферальная система" (reply-клавиатура)
+  bot.hears('Рефферальная система', async (ctx) => {
+    await ctx.telegram.sendChatAction(ctx.chat.id, 'typing');
+    await bot.handleUpdate({
+      message: {
+        ...ctx.message,
+        text: '/my_referrals',
+      },
+      ...ctx.update,
+    });
+  });
+
+  // Кнопка "Рефферальная система" (inline-клавиатура)
+  bot.action('referral_system', async (ctx) => {
+    await ctx.answerCbQuery();
+    await ctx.telegram.sendChatAction(ctx.chat.id, 'typing');
+    // Имитация команды /my_referrals
+    await bot.handleUpdate({
+      message: {
+        message_id: ctx.update.callback_query.message.message_id,
+        from: ctx.from,
+        chat: ctx.chat,
+        date: Math.floor(Date.now() / 1000),
+        text: '/my_referrals',
+      },
+    });
+  });
+
   // Inline-кнопки покупки: сразу переводим в FSM-сцену
   bot.action(/^buy_(BTC|XMR|LTC|USDT|ETH)$/, async (ctx) => {
     const currency = ctx.match[1];
