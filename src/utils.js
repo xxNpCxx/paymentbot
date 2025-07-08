@@ -232,7 +232,7 @@ export async function initReferralsDb() {
     fs.writeFileSync(REFERRALS_PATH, '{}')
     console.log('[referrals] Файл referrals.json не найден, создан новый пустой')
   }
-  db = new Low(new JSONFile(REFERRALS_PATH))
+  db = new Low(new JSONFile(REFERRALS_PATH), {}) // <--- defaultData для lowdb v6+
   await db.read()
   if (!db.data) db.data = {}
 }
