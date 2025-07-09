@@ -138,13 +138,17 @@ buyScene.on('text', async (ctx) => {
     try {
       priceUsdt = await getCryptoToUsdt(currency);
       usdtRub = await getUsdtToRub();
-      totalRub = calcTotalRub(amount, priceUsdt, usdtRub, 0.2);
+      totalRub = Math.round(amount * priceUsdt * usdtRub); // без учёта наценки
     } catch (error) {
       // Отслеживаем ошибку получения курса
       analytics.trackError(userId, error, { step: 'amount', currency, amount });
       await ctx.reply('Ошибка получения курса. Попробуйте позже.', mainMenuButton());
       await ctx.reply('Вы возвращены в главное меню.', mainInlineMenu());
       return ctx.scene.leave();
+    }
+    if (totalRub < 1500) {
+      await ctx.reply('Минимальная сумма покупки — 1500 RUB (без учёта наценки). Введите сумму больше.');
+      return;
     }
     ctx.session.buy = { ...ctx.session.buy, amount, priceUsdt, usdtRub, totalRub };
     ctx.scene.state.step = 'pay';
@@ -153,9 +157,9 @@ buyScene.on('text', async (ctx) => {
     analytics.trackPurchaseStep(userId, 'amount_entered', currency, { amount, totalRub });
     
     await ctx.reply(
-      `Курс обмена: ${amount} ${currency} = ${totalRub} RUB (курс ${priceUsdt} USDT, USDT/RUB ${usdtRub}, +20%)`,
+      `Курс обмена: ${amount} ${currency} = ${calcTotalRub(amount, priceUsdt, usdtRub, 0.2)} RUB (курс ${priceUsdt} USDT, USDT/RUB ${usdtRub}, +20%)`,
       inlineWithMainMenu(Markup.inlineKeyboard([
-        [Markup.button.callback(`Оплатить по СБП (${totalRub} RUB)`, 'buy_pay')],
+        [Markup.button.callback(`Оплатить по СБП (${calcTotalRub(amount, priceUsdt, usdtRub, 0.2)} RUB)`, 'buy_pay')],
         [Markup.button.callback('Отмена', 'buy_cancel')]
       ]))
     );
