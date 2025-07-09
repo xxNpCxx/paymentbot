@@ -21,7 +21,18 @@ bot.use(stage.middleware());
 
 // Меню и общие обработчики
 bot.use(async (ctx, next) => {
-  await upsertUser(ctx);
+  const isNewUser = await upsertUser(ctx);
+  if (isNewUser && ctx.from) {
+    analytics.track('new_user', {
+      distinct_id: ctx.from.id,
+      username: ctx.from.username,
+      first_name: ctx.from.first_name,
+      last_name: ctx.from.last_name,
+      language_code: ctx.from.language_code,
+      is_bot: ctx.from.is_bot,
+      joined_at: new Date().toISOString()
+    });
+  }
   return next();
 });
 registerMenuHandlers(bot, stage);

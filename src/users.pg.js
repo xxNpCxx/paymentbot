@@ -8,8 +8,11 @@ const pool = new Pool({
 
 export async function upsertUser(ctx) {
   const u = ctx.from;
-  if (!u) return;
+  if (!u) return false;
   try {
+    // Проверяем, есть ли пользователь
+    const res = await pool.query('SELECT telegram_id FROM users WHERE telegram_id = $1', [u.id]);
+    const isNewUser = res.rowCount === 0;
     await pool.query(
       `INSERT INTO users (telegram_id, username, first_name, last_name, language_code, is_bot)
        VALUES ($1, $2, $3, $4, $5, $6)
@@ -30,7 +33,9 @@ export async function upsertUser(ctx) {
         u.is_bot || false,
       ]
     );
+    return isNewUser;
   } catch (err) {
     console.error('[users][pg] Ошибка upsert:', err);
+    return false;
   }
 } 
