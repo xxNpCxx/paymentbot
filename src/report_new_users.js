@@ -18,8 +18,8 @@ async function getNewUsersCount(date) {
     on: 'properties["distinct_id"]'
   };
   const auth = {
-    username: MIXPANEL_API_SECRET,
-    password: ''
+    username: 'tgreport.bfcd1a.mp-service-account',
+    password: '4Ytk2UNI9lhivdVaWcEuwwj8pHPBOSzF'
   };
   const res = await axios.get(url, { params, auth });
   // В ответе будет структура с количеством событий
