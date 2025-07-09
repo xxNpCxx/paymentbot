@@ -4,6 +4,7 @@ import { BOT_TOKEN } from './config.js';
 
 const MIXPANEL_API_SECRET = process.env.MIXPANEL_API_SECRET;
 const CHANNEL = process.env.REPORT_CHANNEL; // пример: @your_channel
+const MIXPANEL_PROJECT_ID = process.env.MIXPANEL_PROJECT_ID;
 
 const bot = new Telegraf(BOT_TOKEN);
 
@@ -15,7 +16,8 @@ async function getNewUsersCount(date) {
     event: 'new_user',
     from_date,
     to_date,
-    on: 'properties["distinct_id"]'
+    on: 'properties["distinct_id"]',
+    project_id: MIXPANEL_PROJECT_ID
   };
   const auth = {
     username: 'tgreport.bfcd1a.mp-service-account',
