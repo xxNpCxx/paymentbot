@@ -123,24 +123,36 @@ buyScene.on('text', async (ctx) => {
   if (step === 'amount') {
     const userId = ctx.from.id;
     const { currency } = ctx.session.buy || {};
-    
+    let input = ctx.message.text.trim().replace(',', '.');
+    let isRub = false;
     let amount;
-    try {
-      amount = validateAmount(ctx.message.text);
-    } catch {
-      // Отслеживаем ошибку ввода суммы
-      analytics.trackError(userId, new Error('Некорректная сумма'), { step: 'amount', currency, input: ctx.message.text });
-      await ctx.reply('Введите корректную сумму!', mainMenuButton());
-      return;
+    // Определяем, что пользователь ввёл сумму в рублях
+    if (/rub|руб/i.test(input) || (!isNaN(Number(input)) && Number(input) >= 1000)) {
+      isRub = true;
+      amount = parseFloat(input);
+    } else {
+      try {
+        amount = validateAmount(input);
+      } catch {
+        analytics.trackError(userId, new Error('Некорректная сумма'), { step: 'amount', currency, input });
+        await ctx.reply('Введите корректную сумму!', mainMenuButton());
+        return;
+      }
     }
     // Получаем курсы
-    let priceUsdt, usdtRub, totalRub;
+    let priceUsdt, usdtRub, totalRub, cryptoAmount;
     try {
       priceUsdt = await getCryptoToUsdt(currency);
       usdtRub = await getUsdtToRub();
-      totalRub = Math.round(amount * priceUsdt * usdtRub); // без учёта наценки
+      if (isRub) {
+        // Пользователь ввёл сумму в рублях — пересчитываем в криптовалюту
+        cryptoAmount = Math.round((amount / (priceUsdt * usdtRub)) * 1e8) / 1e8;
+        totalRub = amount;
+      } else {
+        cryptoAmount = amount;
+        totalRub = Math.round(amount * priceUsdt * usdtRub);
+      }
     } catch (error) {
-      // Отслеживаем ошибку получения курса
       analytics.trackError(userId, error, { step: 'amount', currency, amount });
       await ctx.reply('Ошибка получения курса. Попробуйте позже.', mainMenuButton());
       await ctx.reply('Вы возвращены в главное меню.', mainInlineMenu());
@@ -150,16 +162,16 @@ buyScene.on('text', async (ctx) => {
       await ctx.reply('Минимальная сумма покупки — 1500 RUB (без учёта наценки). Введите сумму больше.');
       return;
     }
-    ctx.session.buy = { ...ctx.session.buy, amount, priceUsdt, usdtRub, totalRub };
+    ctx.session.buy = { ...ctx.session.buy, amount: cryptoAmount, priceUsdt, usdtRub, totalRub };
     ctx.scene.state.step = 'pay';
-    
-    // Отслеживаем успешный ввод суммы
-    analytics.trackPurchaseStep(userId, 'amount_entered', currency, { amount, totalRub });
-    
+    analytics.trackPurchaseStep(userId, 'amount_entered', currency, { amount: cryptoAmount, totalRub });
+    let infoMsg = isRub
+      ? `Вы хотите купить на ${totalRub} RUB. Это примерно ${cryptoAmount} ${currency}.`
+      : `Вы хотите купить ${cryptoAmount} ${currency}. Это примерно ${totalRub} RUB.`;
     await ctx.reply(
-      `Курс обмена: ${amount} ${currency} = ${calcTotalRub(amount, priceUsdt, usdtRub, 0.2)} RUB (курс ${priceUsdt} USDT, USDT/RUB ${usdtRub}, +20%)`,
+      infoMsg + `\nКурс обмена: ${cryptoAmount} ${currency} = ${calcTotalRub(cryptoAmount, priceUsdt, usdtRub, 0.2)} RUB (курс ${priceUsdt} USDT, USDT/RUB ${usdtRub}, +20%)`,
       inlineWithMainMenu(Markup.inlineKeyboard([
-        [Markup.button.callback(`Оплатить по СБП (${calcTotalRub(amount, priceUsdt, usdtRub, 0.2)} RUB)`, 'buy_pay')],
+        [Markup.button.callback(`Оплатить по СБП (${calcTotalRub(cryptoAmount, priceUsdt, usdtRub, 0.2)} RUB)`, 'buy_pay')],
         [Markup.button.callback('Отмена', 'buy_cancel')]
       ]))
     );
