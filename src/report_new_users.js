@@ -16,8 +16,9 @@ async function getNewUsersCount(date) {
     event: 'new_user',
     from_date,
     to_date,
+    project_id: MIXPANEL_PROJECT_ID,
     on: 'properties["distinct_id"]',
-    project_id: MIXPANEL_PROJECT_ID
+    
   };
   const auth = {
     username: 'tgreport.bfcd1a.mp-service-account',
