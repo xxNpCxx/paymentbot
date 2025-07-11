@@ -2,7 +2,7 @@ import { Scenes, Markup } from 'telegraf';
 import { mainInlineMenu, mainMenuButton, inlineWithMainMenu } from '../keyboards.js';
 import { OPERATOR_USERNAME, OPERATOR_CHAT_ID, BOT_TOKEN } from '../config.js';
 import analytics from '../analytics.js';
-import { getCryptoToUsdt, getUsdtToRub, validateAmount, calcTotalRub } from '../crypto-utils.js';
+import { getCryptoToUsdt, getUsdtToRub, validateAmount, calcTotalRub, validateWalletAddress } from '../crypto-utils.js';
 
 export const buyScene = new Scenes.BaseScene('buy');
 
@@ -99,8 +99,6 @@ buyScene.hears('Главное меню', async (ctx) => {
   
   // Отслеживаем возврат в главное меню как отмену покупки
   analytics.trackPurchaseCancelled(userId, username, currency, amount, currentStep, 'return_to_main_menu_text');
-  
-  await ctx.reply('Вы возвращены в главное меню.', mainInlineMenu());
   ctx.scene.leave();
 });
 
@@ -169,7 +167,7 @@ buyScene.on('text', async (ctx) => {
       ? `Вы хотите купить на ${totalRub} RUB. Это примерно ${cryptoAmount} ${currency}.`
       : `Вы хотите купить ${cryptoAmount} ${currency}. Это примерно ${totalRub} RUB.`;
     await ctx.reply(
-      infoMsg + `\nКурс обмена: ${cryptoAmount} ${currency} = ${calcTotalRub(cryptoAmount, priceUsdt, usdtRub, 0.2)} RUB (курс ${priceUsdt} USDT, USDT/RUB ${usdtRub}, +20%)`,
+      infoMsg + `\nКурс обмена: ${cryptoAmount} ${currency} = ${calcTotalRub(cryptoAmount, priceUsdt, usdtRub, 0.2)})`,
       inlineWithMainMenu(Markup.inlineKeyboard([
         [Markup.button.callback(`Оплатить по СБП (${calcTotalRub(cryptoAmount, priceUsdt, usdtRub, 0.2)} RUB)`, 'buy_pay')],
         [Markup.button.callback('Отмена', 'buy_cancel')]
@@ -181,13 +179,16 @@ buyScene.on('text', async (ctx) => {
     const userId = ctx.from.id;
     const { currency } = ctx.session.buy || {};
     const wallet = ctx.message.text.trim();
-    
+    // Валидация кошелька
+    if (!validateWalletAddress(currency, wallet)) {
+      analytics.trackError(userId, new Error('Невалидный адрес кошелька'), { step: 'wallet', currency, wallet });
+      await ctx.reply('Введён некорректный адрес кошелька для выбранной валюты. Пожалуйста, проверьте и введите ещё раз.', mainMenuButton());
+      return;
+    }
     ctx.session.buy.wallet = wallet;
     ctx.scene.state.step = 'confirm';
-    
     // Отслеживаем ввод кошелька
     analytics.trackPurchaseStep(userId, 'wallet_entered', currency, { wallet });
-    
     await ctx.reply(
       `Проверьте данные:\nВалюта: ${ctx.session.buy.currency}\nСумма: ${ctx.session.buy.amount}\nКошелек: ${wallet}\nКурс: ${ctx.session.buy.totalRub} RUB`,
       inlineWithMainMenu(Markup.inlineKeyboard([
@@ -225,7 +226,7 @@ buyScene.action('buy_confirm', async (ctx) => {
   const username = ctx.from.username;
   const { currency, amount, wallet, totalRub } = ctx.session.buy;
   const { startTime } = ctx.scene.state || {};
-  
+
   // Отслеживаем подтверждение покупки
   analytics.trackButtonClickWithDetails(userId, username, 'buy_confirm', {
     action_type: 'confirm_purchase',
@@ -235,14 +236,14 @@ buyScene.action('buy_confirm', async (ctx) => {
     step: 'confirm'
   });
   analytics.trackPurchaseStep(userId, 'confirm_clicked', currency, { amount, totalRub });
-  
+
   await ctx.answerCbQuery();
   const operatorUsername = OPERATOR_USERNAME ? OPERATOR_USERNAME.replace('@', '') : 'оператора';
   const userDisplayName = ctx.from?.username ? `@${ctx.from.username}` : (ctx.from?.id ? `tg://user?id=${ctx.from.id}` : 'неизвестно');
   let sent = false;
   try {
     let operatorTarget;
-    
+
     // Сначала пробуем использовать OPERATOR_CHAT_ID
     if (OPERATOR_CHAT_ID) {
       operatorTarget = OPERATOR_CHAT_ID;
@@ -250,7 +251,7 @@ buyScene.action('buy_confirm', async (ctx) => {
     } else {
       // Если нет chat_id, получаем его по username
       const operatorChatId = await getOperatorChatId(operatorUsername, BOT_TOKEN);
-      
+
       if (operatorChatId) {
         operatorTarget = operatorChatId;
       } else if (operatorUsername && operatorUsername !== 'оператора') {
@@ -261,7 +262,7 @@ buyScene.action('buy_confirm', async (ctx) => {
         throw new Error('OPERATOR_USERNAME не настроен');
       }
     }
-    
+
     await ctx.telegram.sendMessage(
       operatorTarget,
       `Новая заявка!\nВалюта: ${currency}\nСумма: ${amount}\nКошелек: ${wallet}\nКурс: ${totalRub} RUB\nПользователь: ${userDisplayName}`
@@ -272,22 +273,23 @@ buyScene.action('buy_confirm', async (ctx) => {
     // Отслеживаем ошибку отправки оператору
     analytics.trackError(userId, e, { step: 'confirm', currency, amount });
   }
-  
+
   // Отслеживаем завершение покупки
   if (startTime) {
     const timeSpent = Date.now() - startTime;
     analytics.trackStepTime(userId, 'purchase_complete', currency, timeSpent);
   }
-  
+
   if (sent) {
     // Отслеживаем успешное завершение
     analytics.trackPurchaseComplete(userId, currency, amount, true);
-    await ctx.editMessageText(`Ваша заявка отправлена оператору. Ожидайте ответа от @${operatorUsername}.`);
+    // Сообщаем пользователю, не удаляя предыдущее сообщение и не вызывая главное меню
+    await ctx.reply(`Ваша заявка отправлена оператору. Ожидайте ответа от @${operatorUsername}.`);
   } else {
     // Отслеживаем неудачное завершение
     analytics.trackPurchaseComplete(userId, currency, amount, false, new Error('Не удалось отправить заявку оператору'));
-    await ctx.editMessageText('Не удалось отправить заявку оператору. Пожалуйста, свяжитесь с поддержкой или попробуйте позже.');
+    await ctx.reply('Не удалось отправить заявку оператору. Пожалуйста, свяжитесь с поддержкой или попробуйте позже.');
   }
-  await ctx.reply('Вы возвращены в главное меню.', mainInlineMenu());
+  // Не вызываем главное меню и не удаляем предыдущее сообщение
   ctx.scene.leave();
-}); 
+});

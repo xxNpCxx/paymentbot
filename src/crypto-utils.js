@@ -99,4 +99,28 @@ export function validateAmount(text) {
 
 export function calcTotalRub(amount, priceUsdt, usdtRub, percent) {
   return Math.round(amount * priceUsdt * usdtRub * (1 + percent) * 100) / 100;
+}
+
+// Валидация адреса кошелька по валюте
+export function validateWalletAddress(currency, address) {
+  address = String(address).trim();
+  switch (currency.toUpperCase()) {
+    case 'BTC':
+      // Legacy (1...), SegWit (3...), Bech32 (bc1...)
+      return /^([13][a-km-zA-HJ-NP-Z1-9]{25,34}|bc1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{39,59})$/.test(address);
+    case 'ETH':
+    case 'USDT': // ERC20 USDT
+      return /^0x[a-fA-F0-9]{40}$/.test(address);
+    case 'TRX':
+      // TRC20 USDT и TRX
+      return /^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(address);
+    case 'TON':
+      // TON адреса (base64url, обычно 48 символов, могут начинаться с EQ, UQ, ...)
+      return /^[A-Za-z0-9_-]{48}$/.test(address);
+    case 'LTC':
+      // Legacy (L...), SegWit (M...), Bech32 (ltc1...)
+      return /^([LM3][a-km-zA-HJ-NP-Z1-9]{26,33}|ltc1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{39,59})$/.test(address);
+    default:
+      return false;
+  }
 } 
