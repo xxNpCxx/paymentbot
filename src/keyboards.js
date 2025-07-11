@@ -1,11 +1,10 @@
 import { Markup } from 'telegraf';
-import { NEWS_CHANNEL, OPERATOR_USERNAME } from './config.js';
+import { NEWS_CHANNEL, OPERATOR_USERNAME, CURRENCIES } from './config.js';
 
 export function mainMenu() {
+  const buyRows = Object.keys(CURRENCIES).map(cur => [`Купить ${cur}`]);
   return Markup.keyboard([
-    ['Купить BTC', 'Купить XMR'],
-    ['Купить LTC', 'Купить USDT'],
-    ['Купить ETH'],
+    ...buyRows,
     ['Рефферальная система'],
     ['Поддержка оператора'],
     ['Правила'],
@@ -16,12 +15,9 @@ export function mainMenu() {
 }
 
 export function mainInlineMenu() {
+  const buyRows = Object.keys(CURRENCIES).map(cur => [Markup.button.callback(`Купить ${cur}`, `buy_${cur}`)]);
   return Markup.inlineKeyboard([
-    [Markup.button.callback('Купить BTC', 'buy_BTC')],
-    [Markup.button.callback('Купить XMR', 'buy_XMR')],
-    [Markup.button.callback('Купить LTC', 'buy_LTC')],
-    [Markup.button.callback('Купить USDT', 'buy_USDT')],
-    [Markup.button.callback('Купить ETH', 'buy_ETH')],
+    ...buyRows,
     [Markup.button.callback('Рефферальная система', 'referral_system')],
     [Markup.button.callback('Поддержка оператора', 'support')],
     [Markup.button.callback('Правила', 'rules')],

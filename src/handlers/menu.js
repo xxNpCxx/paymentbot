@@ -1,5 +1,5 @@
 import { mainInlineMenu, operatorInlineKb, newsInlineKb, mainMenuButton } from '../keyboards.js';
-import { OPERATOR_USERNAME, OPERATOR_CHAT_ID, BOT_TOKEN } from '../config.js';
+import { OPERATOR_USERNAME, OPERATOR_CHAT_ID, BOT_TOKEN, CURRENCIES } from '../config.js';
 import analytics from '../analytics.js';
 import { addReferral, getReferralCount, getReferralLink } from '../referrals.pg.js';
 import { getCryptoToUsdt } from '../crypto-utils.js';
@@ -95,7 +95,7 @@ export function registerMenuHandlers(bot, stage) {
   });
 
   // Inline-кнопки покупки: сразу переводим в FSM-сцену
-  bot.action(/^buy_(BTC|XMR|LTC|USDT|ETH)$/, async (ctx) => {
+  bot.action(new RegExp(`^buy_(${Object.keys(CURRENCIES).join('|')})$`), async (ctx) => {
     const currency = ctx.match[1];
     const userId = ctx.from.id;
     const username = ctx.from.username;
