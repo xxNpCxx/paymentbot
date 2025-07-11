@@ -19,6 +19,9 @@ const stage = new Scenes.Stage([buyScene]);
 bot.use(session());
 bot.use(stage.middleware());
 
+// Глобальный Set для отслеживания пользователей с обновлённой клавиатурой
+const usersWithFreshKeyboard = new Set();
+
 // Меню и общие обработчики
 bot.use(async (ctx, next) => {
   const isNewUser = await upsertUser(ctx);
@@ -32,6 +35,15 @@ bot.use(async (ctx, next) => {
       is_bot: ctx.from.is_bot,
       joined_at: new Date().toISOString()
     });
+  }
+  // --- Обновление клавиатуры при первом сообщении после деплоя ---
+  if (ctx.from && !usersWithFreshKeyboard.has(ctx.from.id)) {
+    try {
+      await ctx.reply('Меню обновлено. Выберите действие:', mainMenu());
+    } catch (e) {
+      // Игнорируем ошибку, если не удалось отправить
+    }
+    usersWithFreshKeyboard.add(ctx.from.id);
   }
   return next();
 });
