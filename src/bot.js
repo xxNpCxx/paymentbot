@@ -1,6 +1,6 @@
 import { Telegraf, session, Scenes } from 'telegraf';
 import express from 'express';
-import { BOT_TOKEN, OPERATOR_USERNAME } from './config.js';
+import { BOT_TOKEN, OPERATOR_USERNAME, CURRENCIES } from './config.js';
 import { mainMenu, mainInlineMenu, mainMenuButton } from './keyboards.js';
 import { buyScene } from './handlers/buy.js';
 import { registerMenuHandlers } from './handlers/menu.js';
@@ -77,7 +77,7 @@ bot.hears('🏠 Главное меню', async (ctx) => {
 });
 
 // Кнопки покупки (1-5)
-bot.hears(/^Купить (BTC|XMR|LTC|USDT|ETH)$/i, async (ctx) => {
+bot.hears(new RegExp(`^Купить (${Object.keys(CURRENCIES).join('|')})$`, 'i'), async (ctx) => {
   await ctx.deleteMessage().catch(() => {});
   await ctx.scene.enter('buy');
 });
@@ -136,7 +136,7 @@ app.listen(PORT, async () => {
   console.log(`Server running on port ${PORT}`);
   
   // Установить webhook для Telegram
-  const webhookUrl = process.env.WEBHOOK_URL || `https://YOUR_RENDER_URL.onrender.com${path}`;
+  const webhookUrl = process.env.WEBHOOK_URL;
   await bot.telegram.setWebhook(webhookUrl);
   console.log('Webhook set:', webhookUrl);
 });
