@@ -11,10 +11,7 @@ export const COINGECKO_API_KEY = process.env.COINGECKO_API_KEY;
 
 export const CURRENCIES = {
   BTC: 'bitcoin',
-  XMR: 'monero',
-  LTC: 'litecoin',
-  USDT: 'tether',
-  ETH: 'ethereum',
+  LTC: 'litecoin'
 };
 
 export const PERCENT = 0.2; // 20% 
