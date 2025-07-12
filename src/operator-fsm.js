@@ -147,6 +147,8 @@ operatorScene.on('text', async (ctx) => {
         await client.query('UPDATE users SET is_blocked = true WHERE telegram_id = $1', [userId]);
         client.release();
         await ctx.reply(`✅ Пользователь ${userId} заблокирован`);
+        await ctx.scene.leave();
+        await ctx.reply('🏠 Главное меню.', mainInlineMenu());
       } catch (e) {
         console.error('[FSM] Ошибка блокировки:', {
           error: e.message,
@@ -172,6 +174,8 @@ operatorScene.on('text', async (ctx) => {
         await client.query('UPDATE users SET is_blocked = false WHERE telegram_id = $1', [userId]);
         client.release();
         await ctx.reply(`✅ Пользователь ${userId} разблокирован`);
+        await ctx.scene.leave();
+        await ctx.reply('🏠 Главное меню.', mainInlineMenu());
       } catch (e) {
         console.error('[FSM] Ошибка разблокировки:', {
           error: e.message,
