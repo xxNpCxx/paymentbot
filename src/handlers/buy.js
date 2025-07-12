@@ -4,6 +4,7 @@ import { OPERATOR_USERNAME, OPERATOR_CHAT_ID, BOT_TOKEN } from '../config.js';
 import { getOperatorChatId } from '../operator-utils.js';
 import analytics from '../analytics.js';
 import { getCryptoToUsdt, getUsdtToRub, validateAmount, calcTotalRub, validateWalletAddress } from '../crypto-utils.js';
+import { isOperator } from '../operator-utils.js';
 
 export const buyScene = new Scenes.BaseScene('buy');
 
