@@ -55,13 +55,6 @@ export function newsInlineKb() {
   ]);
 }
 
-// Функция для комбинирования inline-клавиатуры с кнопкой "Главное меню"
-export function inlineWithMainMenu(inlineKeyboard) {
-  const keyboard = inlineKeyboard.reply_markup.inline_keyboard;
-  keyboard.push([Markup.button.callback('🏠 Главное меню', 'main_menu')]);
-  return Markup.inlineKeyboard(keyboard);
-}
-
 // Функция для создания клавиатуры с кнопкой "Панель управления" (только для операторов)
 export function operatorPanelButton() {
   return Markup.inlineKeyboard([

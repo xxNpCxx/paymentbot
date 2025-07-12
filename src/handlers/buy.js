@@ -64,34 +64,6 @@ buyScene.enter(async (ctx) => {
     ctx.scene.leave();
   });
 
-  // Обработка inline-кнопки "Главное меню"
-  buyScene.action('main_menu', async (ctx) => {
-    const userId = ctx.from.id;
-    const username = ctx.from.username;
-    const { currency, amount } = ctx.session.buy || {};
-    const { startTime } = ctx.scene.state || {};
-    const currentStep = ctx.scene.state?.step || 'unknown';
-    
-    // Отслеживаем возврат в главное меню как отмену покупки
-    analytics.trackPurchaseCancelled(userId, username, currency, amount, currentStep, 'return_to_main_menu');
-    analytics.trackButtonClickWithDetails(userId, username, 'main_menu', {
-      action_type: 'return_to_main_menu',
-      currency: currency,
-      step: currentStep
-    });
-    
-    // Отслеживаем время, проведённое в процессе
-    if (startTime) {
-      const timeSpent = Date.now() - startTime;
-      analytics.trackStepTime(userId, 'purchase_main_menu', currency, timeSpent);
-    }
-    
-    await ctx.answerCbQuery();
-    await ctx.editMessageText('Вы возвращены в главное меню.');
-    await ctx.reply('Выберите действие:', mainInlineMenu());
-    ctx.scene.leave();
-  });
-
 // Обработка кнопки "Главное меню" - высший приоритет
 buyScene.hears('Главное меню', async (ctx) => {
   const userId = ctx.from.id;
