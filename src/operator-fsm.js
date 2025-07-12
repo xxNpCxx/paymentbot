@@ -17,7 +17,7 @@ operatorScene.enter(async (ctx) => {
     return ctx.scene.leave();
   }
   await ctx.reply(
-    '👨‍💼 Панель оператора\nВыберите действие:',
+    '👨‍💼 Панель оператора',
     {
       reply_markup: {
         inline_keyboard: [
@@ -26,7 +26,6 @@ operatorScene.enter(async (ctx) => {
           [{ text: '🔒 Блокировка пользователя', callback_data: 'operator_block' }],
           [{ text: '🔓 Разблокировка пользователя', callback_data: 'operator_unblock' }],
           [{ text: '📝 Отправить сообщение', callback_data: 'operator_message' }],
-          [{ text: '🏠 Главное меню', callback_data: 'main_menu' }]
         ]
       }
     }
@@ -37,6 +36,10 @@ operatorScene.enter(async (ctx) => {
 operatorScene.action('operator_stats', async (ctx) => {
   try {
     const pool = ctx.scene.state.pool;
+    if (!pool) {
+      await ctx.reply('❌ Ошибка: соединение с базой не установлено. Попробуйте выйти и зайти снова.');
+      return;
+    }
     const client = await pool.connect();
     const userCount = await client.query('SELECT COUNT(*) FROM users');
     const newUsersToday = await client.query('SELECT COUNT(*) FROM users WHERE created_at >= CURRENT_DATE');
@@ -62,6 +65,10 @@ operatorScene.action('operator_stats', async (ctx) => {
 operatorScene.action('operator_users', async (ctx) => {
   try {
     const pool = ctx.scene.state.pool;
+    if (!pool) {
+      await ctx.reply('❌ Ошибка: соединение с базой не установлено. Попробуйте выйти и зайти снова.');
+      return;
+    }
     const client = await pool.connect();
     const users = await client.query('SELECT telegram_id, username, first_name, created_at, is_blocked FROM users ORDER BY created_at DESC LIMIT 10');
     client.release();
@@ -107,6 +114,12 @@ operatorScene.action('operator_message', async (ctx) => {
 // Обработка текстовых сообщений
 operatorScene.on('text', async (ctx) => {
   const pool = ctx.scene.state.pool;
+  if ((ctx.scene.session.blockingUser || ctx.scene.session.unblockingUser) && !pool) {
+    await ctx.reply('❌ Ошибка: соединение с базой не установлено. Попробуйте выйти и зайти снова.');
+    delete ctx.scene.session.blockingUser;
+    delete ctx.scene.session.unblockingUser;
+    return;
+  }
   const text = ctx.message.text;
   // Блокировка
   if (ctx.scene.session.blockingUser) {
