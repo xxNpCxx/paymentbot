@@ -100,8 +100,7 @@ bot.hears('👨‍💼 Панель управления', async (ctx) => {
     return;
   }
   console.log('[FSM] Перед входом в сцену, pool:', !!pool, 'user:', ctx.from?.id, 'username:', ctx.from?.username);
-  ctx.scene.state.pool = pool;
-  await ctx.scene.enter('operator');
+  await ctx.scene.enter('operator', { pool });
 });
 
 // Обработчик для inline-кнопки "Главное меню"
@@ -128,8 +127,7 @@ bot.action('operator_panel', async (ctx) => {
     await ctx.scene.leave();
   }
   console.log('[FSM] Перед входом в сцену, pool:', !!pool, 'user:', ctx.from?.id, 'username:', ctx.from?.username);
-  ctx.scene.state.pool = pool;
-  await ctx.scene.enter('operator');
+  await ctx.scene.enter('operator', { pool });
 });
 
 // Кнопки покупки (1-5)
@@ -141,8 +139,7 @@ bot.hears(new RegExp(`^Купить (${Object.keys(CURRENCIES).join('|')})$`, 'i
 // Вход в FSM оператора по команде
 bot.command('operator', async (ctx) => {
   console.log('[FSM] Перед входом в сцену, pool:', !!pool, 'user:', ctx.from?.id, 'username:', ctx.from?.username);
-  ctx.scene.state.pool = pool;
-  await ctx.scene.enter('operator');
+  await ctx.scene.enter('operator', { pool });
 });
 
 // Команда для получения chat_id
