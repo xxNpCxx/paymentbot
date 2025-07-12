@@ -53,6 +53,50 @@ bot.use(async (ctx, next) => {
   }
   return next();
 });
+
+bot.use(async (ctx, next) => {
+  // Проверяем статус пользователя
+  const userId = ctx.from?.id;
+  if (!userId) return next();
+  // Получаем статус из базы
+  let isBlocked = false;
+  try {
+    const res = await pool.query('SELECT is_blocked FROM users WHERE telegram_id = $1', [userId]);
+    isBlocked = res.rows[0]?.is_blocked;
+  } catch (e) {
+    console.error('[middleware] Ошибка проверки блокировки:', e);
+    // В случае ошибки — не блокируем пользователя
+    return next();
+  }
+  if (isBlocked) {
+    // Если пользователь уже обращался в поддержку — блокируем всё
+    if (ctx.session?.supportRequested) {
+      await ctx.reply('🚫 Вы заблокированы. Дальнейшее общение с ботом невозможно.');
+      return;
+    }
+    // Разрешаем только обращение в поддержку
+    const text = ctx.message?.text || ctx.callbackQuery?.data || '';
+    const isSupport = text === 'Связь с оператором' || text === '/support' || text === 'support';
+    if (isSupport) {
+      ctx.session.supportRequested = true;
+      return next();
+    } else {
+      await ctx.reply('🚫 Вы заблокированы. Для связи с поддержкой используйте кнопку ниже.', {
+        reply_markup: {
+          keyboard: [[{ text: 'Связь с оператором' }]],
+          resize_keyboard: true,
+          one_time_keyboard: true
+        }
+      });
+      return;
+    }
+  }
+  // Если пользователь был разблокирован — сбрасываем флаг
+  if (ctx.session?.supportRequested) {
+    ctx.session.supportRequested = false;
+  }
+  return next();
+});
 registerMenuHandlers(bot, stage);
 
 // --- Антиспам: не более 15 запросов в минуту на пользователя ---
