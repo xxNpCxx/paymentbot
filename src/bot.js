@@ -1,12 +1,13 @@
 import { Telegraf, session, Scenes } from 'telegraf';
 import express from 'express';
 import { BOT_TOKEN, OPERATOR_USERNAME, CURRENCIES } from './config.js';
-import { mainMenu, mainInlineMenu, mainMenuButton } from './keyboards.js';
+import { mainMenu, mainInlineMenu, mainMenuButton, inlineWithMainMenuAndOperator } from './keyboards.js';
 import { buyScene } from './handlers/buy.js';
 import { registerMenuHandlers } from './handlers/menu.js';
 import analytics from './analytics.js';
 import { upsertUser } from './users.pg.js';
 import { operatorScene } from './operator-fsm.js';
+import { isOperator } from './operator-utils.js';
 import { Pool } from 'pg';
 
 if (!BOT_TOKEN) {
@@ -87,7 +88,48 @@ bot.hears('🏠 Главное меню', async (ctx) => {
       await ctx.scene.leave();
     }
     
-    await ctx.reply('Выберите действие:', mainInlineMenu());
+    // Используем специальную клавиатуру для операторов
+    const isUserOperator = isOperator(ctx);
+    const keyboard = inlineWithMainMenuAndOperator(mainInlineMenu(), isUserOperator);
+    await ctx.reply('Выберите действие:', keyboard);
+  } catch (error) {
+    console.error('Ошибка при возврате в главное меню:', error);
+  }
+});
+
+// Обработчик для кнопки "Панель управления" (inline)
+bot.action('operator_panel', async (ctx) => {
+  await ctx.answerCbQuery();
+  
+  if (!isOperator(ctx)) {
+    await ctx.reply('❌ У вас нет прав оператора');
+    return;
+  }
+  
+  // Если пользователь в сцене, выходим из неё
+  if (ctx.scene) {
+    await ctx.scene.leave();
+  }
+  
+  // Входим в панель оператора
+  ctx.scene.state.pool = pool;
+  await ctx.scene.enter('operator');
+});
+
+// Обработчик для inline-кнопки "Главное меню"
+bot.action('main_menu', async (ctx) => {
+  await ctx.answerCbQuery();
+  
+  try {
+    // Если пользователь в сцене, выходим из неё
+    if (ctx.scene) {
+      await ctx.scene.leave();
+    }
+    
+    // Используем специальную клавиатуру для операторов
+    const isUserOperator = isOperator(ctx);
+    const keyboard = inlineWithMainMenuAndOperator(mainInlineMenu(), isUserOperator);
+    await ctx.reply('Выберите действие:', keyboard);
   } catch (error) {
     console.error('Ошибка при возврате в главное меню:', error);
   }
@@ -183,20 +225,20 @@ app.get('/health/simple', (req, res) => {
 
 // Запускаем сервер только если не в тестовом окружении
 if (process.env.NODE_ENV !== 'test') {
-  const PORT = process.env.PORT || 3000;
-  app.listen(PORT, async () => {
-    console.log(`Server running on port ${PORT}`);
-    
-    // Установить webhook для Telegram
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, async () => {
+  console.log(`Server running on port ${PORT}`);
+  
+  // Установить webhook для Telegram
     const webhookUrl = process.env.WEBHOOK_URL;
     if (webhookUrl) {
-      await bot.telegram.setWebhook(webhookUrl);
-      console.log('Webhook set:', webhookUrl);
+  await bot.telegram.setWebhook(webhookUrl);
+  console.log('Webhook set:', webhookUrl);
     } else {
       console.log('WEBHOOK_URL not set, using polling mode');
       bot.launch();
     }
-  });
+});
 }
 
 // Graceful shutdown

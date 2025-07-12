@@ -1,8 +1,9 @@
-import { mainInlineMenu, operatorInlineKb, newsInlineKb, mainMenuButton } from '../keyboards.js';
+import { mainInlineMenu, operatorInlineKb, newsInlineKb, mainMenuButton, inlineWithMainMenuAndOperator } from '../keyboards.js';
 import { OPERATOR_USERNAME, OPERATOR_CHAT_ID, BOT_TOKEN, CURRENCIES } from '../config.js';
 import analytics from '../analytics.js';
 import { addReferral, getReferralCount, getReferralLink } from '../referrals.pg.js';
 import { getCryptoToUsdt } from '../crypto-utils.js';
+import { isOperator } from '../operator-utils.js';
 
 export function registerMenuHandlers(bot, stage) {
   bot.start(async (ctx) => {
@@ -59,7 +60,10 @@ export function registerMenuHandlers(bot, stage) {
       });
     }
     
-    await ctx.reply('Добро пожаловать! Выберите действие:', mainInlineMenu());
+    // Используем специальную клавиатуру для операторов
+    const isUserOperator = isOperator(ctx);
+    const keyboard = inlineWithMainMenuAndOperator(mainInlineMenu(), isUserOperator);
+    await ctx.reply('Добро пожаловать! Выберите действие:', keyboard);
   });
 
   // --- Логика для /my_referrals и кнопок ---
@@ -92,6 +96,11 @@ export function registerMenuHandlers(bot, stage) {
     }
     await ctx.telegram.sendChatAction(ctx.chat.id, 'typing');
     await handleMyReferrals(ctx);
+    
+    // Показываем главное меню с кнопкой панели управления для операторов
+    const isUserOperator = isOperator(ctx);
+    const keyboard = inlineWithMainMenuAndOperator(mainInlineMenu(), isUserOperator);
+    await ctx.reply('Выберите действие:', keyboard);
   });
 
   // Inline-кнопки покупки: сразу переводим в FSM-сцену
@@ -124,6 +133,11 @@ export function registerMenuHandlers(bot, stage) {
     
     await ctx.answerCbQuery();
     await ctx.reply('Связь с оператором:', operatorInlineKb());
+    
+    // Показываем главное меню с кнопкой панели управления для операторов
+    const isUserOperator = isOperator(ctx);
+    const keyboard = inlineWithMainMenuAndOperator(mainInlineMenu(), isUserOperator);
+    await ctx.reply('Выберите действие:', keyboard);
   });
 
   bot.action('rules', async (ctx) => {
@@ -156,7 +170,7 @@ export function registerMenuHandlers(bot, stage) {
 Для борьбы с противоправной деятельностью используется автоматизированная система анализа транзакций и поведения пользователей, блокирующая подозрительные операции.
 
 ⚠️ 5. Отправка криптовалют
-Мы используем сторонние ресурсы для отправки BTC, LTC, XMR. Не рекомендуем пополнять биржевые аккаунты — возможна блокировка из-за высокого AML.
+Мы используем сторонние ресурсы для отправки BTC, LTC. Не рекомендуем пополнять биржевые аккаунты — возможна блокировка из-за высокого AML.
 Рекомендуемые кошельки: Electrum, Exodus, Ledger, Trust Wallet и др.
 Обменник не несёт ответственности за последствия отправки на биржи.
 
@@ -168,6 +182,11 @@ export function registerMenuHandlers(bot, stage) {
 
 🔔 Соблюдение правил — гарантия вашей безопасности и стабильной работы обменника.
 📲 При вопросах — обращайтесь к оператору.`, mainMenuButton());
+    
+    // Показываем главное меню с кнопкой панели управления для операторов
+    const isUserOperator = isOperator(ctx);
+    const keyboard = inlineWithMainMenuAndOperator(mainInlineMenu(), isUserOperator);
+    await ctx.reply('Выберите действие:', keyboard);
   });
 
   bot.action('sell_btc', async (ctx) => {

@@ -1,4 +1,5 @@
 import { Scenes } from 'telegraf';
+import { isOperator } from './operator-utils.js';
 
 /**
  * FSM оператора для панели управления
@@ -8,23 +9,6 @@ import { Scenes } from 'telegraf';
  */
 
 export const operatorScene = new Scenes.BaseScene('operator');
-
-// Проверка прав оператора
-function isOperator(ctx) {
-  const operatorUsername = process.env.OPERATOR_USERNAME;
-  const operatorChatId = process.env.OPERATOR_CHAT_ID;
-  
-  // Список дополнительных операторов (chat_id)
-  const additionalOperators = [
-    '161693997' // Дополнительный оператор
-  ];
-  
-  return (
-    (ctx.from?.username === operatorUsername) ||
-    (ctx.from?.id?.toString() === operatorChatId) ||
-    (additionalOperators.includes(ctx.from?.id?.toString()))
-  );
-}
 
 // Вход в сцену оператора
 operatorScene.enter(async (ctx) => {
