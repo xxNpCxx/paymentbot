@@ -239,7 +239,19 @@ buyScene.action('buy_confirm', async (ctx) => {
 
     await ctx.telegram.sendMessage(
       operatorTarget,
-      `Новая заявка!\nВалюта: ${currency}\nСумма: ${amount}\nКошелек: ${wallet}\nКурс: ${totalRub} RUB\nПользователь: ${userDisplayName}`
+      `Новая заявка!\nВалюта: ${currency}\nСумма: ${amount}\nКошелек: ${wallet}\nКурс: ${totalRub} RUB\nПользователь: ${userDisplayName}`,
+      {
+        reply_markup: {
+          inline_keyboard: [
+            [
+              {
+                text: 'Связаться с клиентом',
+                callback_data: `contact_client_${userId}`
+              }
+            ]
+          ]
+        }
+      }
     );
     sent = true;
   } catch (e) {

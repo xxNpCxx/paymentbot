@@ -216,6 +216,22 @@ operatorScene.on('text', async (ctx) => {
       delete ctx.scene.session.sendingMessage;
       return;
     }
+    // Отправка сообщения выбранному клиенту через contact_client
+    if (ctx.scene.session.sendingMessage && ctx.scene.session.contactClientId) {
+      const clientId = ctx.scene.session.contactClientId;
+      const message = ctx.message.text;
+      try {
+        await ctx.telegram.sendMessage(clientId, `📢 Сообщение от оператора:\n\n${message}`);
+        await ctx.reply(`✅ Сообщение отправлено пользователю ${clientId}`);
+        await ctx.scene.leave();
+        await ctx.reply('🏠 Главное меню.', mainInlineMenu());
+      } catch (e) {
+        await ctx.reply('❌ Ошибка отправки сообщения. Возможно, пользователь заблокировал бота');
+      }
+      delete ctx.scene.session.sendingMessage;
+      delete ctx.scene.session.contactClientId;
+      return;
+    }
     if (text === '🏠 Главное меню') {
       await ctx.scene.leave();
       await ctx.reply('🏠 Главное меню', mainInlineMenu());
@@ -231,6 +247,15 @@ operatorScene.on('text', async (ctx) => {
     await ctx.scene.leave();
     await ctx.reply('Произошла ошибка, вы возвращены в главное меню.', mainInlineMenu());
   }
+});
+
+// Обработка action для contact_client_XYZ
+operatorScene.action(/^contact_client_(\d+)$/, async (ctx) => {
+  const clientId = ctx.match[1];
+  ctx.scene.session.contactClientId = clientId;
+  ctx.scene.session.sendingMessage = true;
+  await ctx.answerCbQuery();
+  await ctx.reply(`Введите сообщение для клиента (ID: ${clientId}):`);
 });
 
 // Возврат в главное меню
