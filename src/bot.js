@@ -193,6 +193,41 @@ bot.catch(async (err, ctx) => {
   }
 });
 
+// Глобальный обработчик выхода в главное меню из любой сцены
+bot.command('mainmenu', async (ctx) => {
+  if (ctx.scene && ctx.scene.current) {
+    await ctx.scene.leave();
+  }
+  await ctx.reply('🏠 Главное меню', mainInlineMenu());
+});
+bot.hears('🏠 Главное меню', async (ctx) => {
+  if (ctx.scene && ctx.scene.current) {
+    await ctx.scene.leave();
+  }
+  await ctx.reply('🏠 Главное меню', mainInlineMenu());
+});
+// Глобальный обработчик перехода в панель управления из любой сцены
+bot.command('operator', async (ctx) => {
+  if (!isOperator(ctx)) {
+    await ctx.reply('❌ У вас нет прав оператора');
+    return;
+  }
+  if (ctx.scene && ctx.scene.current) {
+    await ctx.scene.leave();
+  }
+  await ctx.scene.enter('operator', { pool });
+});
+bot.hears('👨‍💼 Панель управления', async (ctx) => {
+  if (!isOperator(ctx)) {
+    await ctx.reply('❌ У вас нет прав оператора');
+    return;
+  }
+  if (ctx.scene && ctx.scene.current) {
+    await ctx.scene.leave();
+  }
+  await ctx.scene.enter('operator', { pool });
+});
+
 // --- WEBHOOK SETUP ---
 const app = express();
 app.use(express.json());
