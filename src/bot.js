@@ -20,6 +20,7 @@ const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
   ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : false
 });
+console.log('[INIT] pool created:', !!pool);
 
 const bot = new Telegraf(BOT_TOKEN);
 
@@ -98,6 +99,7 @@ bot.hears('👨‍💼 Панель управления', async (ctx) => {
     await ctx.reply('❌ У вас нет прав оператора');
     return;
   }
+  console.log('[FSM] Перед входом в сцену, pool:', !!pool, 'user:', ctx.from?.id, 'username:', ctx.from?.username);
   ctx.scene.state.pool = pool;
   await ctx.scene.enter('operator');
 });
@@ -125,6 +127,7 @@ bot.action('operator_panel', async (ctx) => {
   if (ctx.scene) {
     await ctx.scene.leave();
   }
+  console.log('[FSM] Перед входом в сцену, pool:', !!pool, 'user:', ctx.from?.id, 'username:', ctx.from?.username);
   ctx.scene.state.pool = pool;
   await ctx.scene.enter('operator');
 });
@@ -137,6 +140,7 @@ bot.hears(new RegExp(`^Купить (${Object.keys(CURRENCIES).join('|')})$`, 'i
 
 // Вход в FSM оператора по команде
 bot.command('operator', async (ctx) => {
+  console.log('[FSM] Перед входом в сцену, pool:', !!pool, 'user:', ctx.from?.id, 'username:', ctx.from?.username);
   ctx.scene.state.pool = pool;
   await ctx.scene.enter('operator');
 });
