@@ -3,9 +3,9 @@ services:
   - type: web
     name: tgpaybot
     env: node
-    plan: starter
-    buildCommand: npm ci --only=production
-    startCommand: npm start
+    buildCommand: npm install
+    startCommand: node src/bot.js
+    releaseCommand: node src/migrate.js
     healthCheckPath: /health
     envVars:
       - key: NODE_ENV
