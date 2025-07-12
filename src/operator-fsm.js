@@ -12,6 +12,7 @@ export const operatorScene = new Scenes.BaseScene('operator');
 
 // Вход в сцену оператора
 operatorScene.enter(async (ctx) => {
+  console.log('[FSM] enter, pool:', !!ctx.scene.state.pool, 'user:', ctx.from?.id, 'username:', ctx.from?.username);
   if (!isOperator(ctx)) {
     await ctx.reply('❌ У вас нет прав оператора');
     return ctx.scene.leave();
@@ -34,8 +35,9 @@ operatorScene.enter(async (ctx) => {
 
 // Статистика
 operatorScene.action('operator_stats', async (ctx) => {
+  const pool = ctx.scene.state.pool;
+  console.log('[FSM] operator_stats, pool:', !!pool, 'user:', ctx.from?.id, 'username:', ctx.from?.username);
   try {
-    const pool = ctx.scene.state.pool;
     if (!pool) {
       await ctx.reply('❌ Ошибка: соединение с базой не установлено. Попробуйте выйти и зайти снова.');
       return;
@@ -63,8 +65,9 @@ operatorScene.action('operator_stats', async (ctx) => {
 
 // Список пользователей (последние 10)
 operatorScene.action('operator_users', async (ctx) => {
+  const pool = ctx.scene.state.pool;
+  console.log('[FSM] operator_users, pool:', !!pool, 'user:', ctx.from?.id, 'username:', ctx.from?.username);
   try {
-    const pool = ctx.scene.state.pool;
     if (!pool) {
       await ctx.reply('❌ Ошибка: соединение с базой не установлено. Попробуйте выйти и зайти снова.');
       return;
@@ -114,6 +117,7 @@ operatorScene.action('operator_message', async (ctx) => {
 // Обработка текстовых сообщений
 operatorScene.on('text', async (ctx) => {
   const pool = ctx.scene.state.pool;
+  console.log('[FSM] on_text, pool:', !!pool, 'user:', ctx.from?.id, 'username:', ctx.from?.username);
   if ((ctx.scene.session.blockingUser || ctx.scene.session.unblockingUser) && !pool) {
     await ctx.reply('❌ Ошибка: соединение с базой не установлено. Попробуйте выйти и зайти снова.');
     delete ctx.scene.session.blockingUser;
