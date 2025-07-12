@@ -1,0 +1,179 @@
+import { Scenes } from 'telegraf';
+
+/**
+ * FSM оператора для панели управления
+ * Поддержка: статистика, блокировка/разблокировка, рассылка, отправка сообщений
+ * Используйте: import { operatorScene } from './operator-fsm.js';
+ * и добавьте в Stage: new Scenes.Stage([buyScene, operatorScene])
+ */
+
+export const operatorScene = new Scenes.BaseScene('operator');
+
+// Проверка прав оператора
+function isOperator(ctx) {
+  const operatorUsername = process.env.OPERATOR_USERNAME;
+  const operatorChatId = process.env.OPERATOR_CHAT_ID;
+  return (
+    (ctx.from?.username === operatorUsername) ||
+    (ctx.from?.id?.toString() === operatorChatId)
+  );
+}
+
+// Вход в сцену оператора
+operatorScene.enter(async (ctx) => {
+  if (!isOperator(ctx)) {
+    await ctx.reply('❌ У вас нет прав оператора');
+    return ctx.scene.leave();
+  }
+  await ctx.reply(
+    '👨‍💼 Панель оператора\nВыберите действие:',
+    {
+      reply_markup: {
+        inline_keyboard: [
+          [{ text: '📊 Статистика', callback_data: 'operator_stats' }],
+          [{ text: '👥 Пользователи', callback_data: 'operator_users' }],
+          [{ text: '🔒 Блокировка пользователя', callback_data: 'operator_block' }],
+          [{ text: '🔓 Разблокировка пользователя', callback_data: 'operator_unblock' }],
+          [{ text: '📝 Отправить сообщение', callback_data: 'operator_message' }],
+          [{ text: '🏠 Главное меню', callback_data: 'main_menu' }]
+        ]
+      }
+    }
+  );
+});
+
+// Статистика
+operatorScene.action('operator_stats', async (ctx) => {
+  try {
+    const pool = ctx.scene.state.pool;
+    const client = await pool.connect();
+    const userCount = await client.query('SELECT COUNT(*) FROM users');
+    const newUsersToday = await client.query('SELECT COUNT(*) FROM users WHERE created_at >= CURRENT_DATE');
+    const transactionCount = await client.query('SELECT COUNT(*) FROM transactions');
+    const blockedUsers = await client.query('SELECT COUNT(*) FROM users WHERE is_blocked = true');
+    client.release();
+    const stats = `\n📊 Статистика:\n\n👥 Пользователи: ${userCount.rows[0].count}\n🆕 Новых сегодня: ${newUsersToday.rows[0].count}\n💳 Транзакций: ${transactionCount.rows[0].count}\n🚫 Заблокированных: ${blockedUsers.rows[0].count}`;
+    await ctx.answerCbQuery();
+    await ctx.reply(stats);
+  } catch (e) {
+    await ctx.answerCbQuery('❌ Ошибка статистики');
+  }
+});
+
+// Список пользователей (последние 10)
+operatorScene.action('operator_users', async (ctx) => {
+  try {
+    const pool = ctx.scene.state.pool;
+    const client = await pool.connect();
+    const users = await client.query('SELECT telegram_id, username, first_name, created_at, is_blocked FROM users ORDER BY created_at DESC LIMIT 10');
+    client.release();
+    let text = '👥 Последние 10 пользователей:\n\n';
+    users.rows.forEach((u, i) => {
+      text += `${i + 1}. ${u.is_blocked ? '🚫' : '✅'} @${u.username || '-'} (ID: ${u.telegram_id})\n   ${u.first_name || ''} | ${new Date(u.created_at).toLocaleDateString('ru-RU')}\n`;
+    });
+    await ctx.answerCbQuery();
+    await ctx.reply(text);
+  } catch (e) {
+    await ctx.answerCbQuery('❌ Ошибка пользователей');
+  }
+});
+
+// Блокировка пользователя
+operatorScene.action('operator_block', async (ctx) => {
+  ctx.scene.session.blockingUser = true;
+  await ctx.answerCbQuery();
+  await ctx.reply('🔒 Введите ID пользователя для блокировки:');
+});
+
+// Разблокировка пользователя
+operatorScene.action('operator_unblock', async (ctx) => {
+  ctx.scene.session.unblockingUser = true;
+  await ctx.answerCbQuery();
+  await ctx.reply('🔓 Введите ID пользователя для разблокировки:');
+});
+
+// Отправка сообщения пользователю
+operatorScene.action('operator_message', async (ctx) => {
+  ctx.scene.session.sendingMessage = true;
+  await ctx.answerCbQuery();
+  await ctx.reply('📝 Введите ID пользователя и сообщение в формате:\nID: сообщение');
+});
+
+// Обработка текстовых сообщений
+operatorScene.on('text', async (ctx) => {
+  const pool = ctx.scene.state.pool;
+  const text = ctx.message.text;
+  // Блокировка
+  if (ctx.scene.session.blockingUser) {
+    const userId = parseInt(text);
+    if (isNaN(userId)) {
+      await ctx.reply('❌ Неверный ID пользователя. Попробуйте снова:');
+      return;
+    }
+    try {
+      const client = await pool.connect();
+      await client.query('UPDATE users SET is_blocked = true WHERE telegram_id = $1', [userId]);
+      client.release();
+      await ctx.reply(`✅ Пользователь ${userId} заблокирован`);
+    } catch {
+      await ctx.reply('❌ Ошибка блокировки');
+    }
+    delete ctx.scene.session.blockingUser;
+    return;
+  }
+  // Разблокировка
+  if (ctx.scene.session.unblockingUser) {
+    const userId = parseInt(text);
+    if (isNaN(userId)) {
+      await ctx.reply('❌ Неверный ID пользователя. Попробуйте снова:');
+      return;
+    }
+    try {
+      const client = await pool.connect();
+      await client.query('UPDATE users SET is_blocked = false WHERE telegram_id = $1', [userId]);
+      client.release();
+      await ctx.reply(`✅ Пользователь ${userId} разблокирован`);
+    } catch {
+      await ctx.reply('❌ Ошибка разблокировки');
+    }
+    delete ctx.scene.session.unblockingUser;
+    return;
+  }
+  // Отправка сообщения
+  if (ctx.scene.session.sendingMessage) {
+    const match = text.match(/^(\d+):\s*(.+)$/);
+    if (!match) {
+      await ctx.reply('❌ Неверный формат. Используйте: ID: сообщение');
+      return;
+    }
+    const userId = parseInt(match[1]);
+    const message = match[2];
+    try {
+      await ctx.telegram.sendMessage(userId, `📢 Сообщение от оператора:\n\n${message}`);
+      await ctx.reply(`✅ Сообщение отправлено пользователю ${userId}`);
+    } catch {
+      await ctx.reply('❌ Ошибка отправки сообщения. Возможно, пользователь заблокировал бота');
+    }
+    delete ctx.scene.session.sendingMessage;
+    return;
+  }
+});
+
+// Возврат в главное меню
+operatorScene.action('main_menu', async (ctx) => {
+  await ctx.answerCbQuery();
+  await ctx.scene.leave();
+  await ctx.reply('🏠 Главное меню.');
+});
+
+// Очищаем сессию при выходе
+operatorScene.leave(async (ctx) => {
+  if (ctx.scene.session) {
+    delete ctx.scene.session.blockingUser;
+    delete ctx.scene.session.unblockingUser;
+    delete ctx.scene.session.sendingMessage;
+  }
+});
+
+// Для интеграции: перед входом в сцену operatorScene, делайте
+// ctx.scene.state.pool = pool; // pool — это ваш экземпляр PG Pool 

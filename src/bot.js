@@ -6,16 +6,24 @@ import { buyScene } from './handlers/buy.js';
 import { registerMenuHandlers } from './handlers/menu.js';
 import analytics from './analytics.js';
 import { upsertUser } from './users.pg.js';
+import { operatorScene } from './operator-fsm.js';
+import { Pool } from 'pg';
 
 if (!BOT_TOKEN) {
   console.error('BOT_TOKEN не задан в .env');
   process.exit(1);
 }
 
+// Создаем пул для передачи в FSM оператора
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : false
+});
+
 const bot = new Telegraf(BOT_TOKEN);
 
-// FSM: сцена для покупки
-const stage = new Scenes.Stage([buyScene]);
+// FSM: сцена для покупки и оператора
+const stage = new Scenes.Stage([buyScene, operatorScene]);
 bot.use(session());
 bot.use(stage.middleware());
 
@@ -82,6 +90,7 @@ bot.hears('🏠 Главное меню', async (ctx) => {
     if (ctx.scene) {
       await ctx.scene.leave();
     }
+    
     await ctx.reply('Выберите действие:', mainInlineMenu());
   } catch (error) {
     console.error('Ошибка при возврате в главное меню:', error);
@@ -92,6 +101,12 @@ bot.hears('🏠 Главное меню', async (ctx) => {
 bot.hears(new RegExp(`^Купить (${Object.keys(CURRENCIES).join('|')})$`, 'i'), async (ctx) => {
   await ctx.deleteMessage().catch(() => {});
   await ctx.scene.enter('buy');
+});
+
+// Вход в FSM оператора по команде
+bot.command('operator', async (ctx) => {
+  ctx.scene.state.pool = pool;
+  await ctx.scene.enter('operator');
 });
 
 // Выводим chat_id пользователя в консоль при любом сообщении
@@ -138,20 +153,39 @@ app.use(path, (req, res) => {
   bot.handleUpdate(req.body, res);
 });
 
-// Healthcheck endpoint
+// Healthcheck endpoint для Render.com
 app.get('/health', (req, res) => {
-  res.status(200).send('OK');
+  res.status(200).json({
+    status: 'healthy',
+    timestamp: new Date().toISOString(),
+    uptime: process.uptime(),
+    version: process.env.npm_package_version || '1.0.0',
+    environment: process.env.NODE_ENV || 'development'
+  });
 });
 
-const PORT = process.env.PORT || 3000;
-app.listen(PORT, async () => {
-  console.log(`Server running on port ${PORT}`);
-  
-  // Установить webhook для Telegram
-  const webhookUrl = process.env.WEBHOOK_URL;
-  await bot.telegram.setWebhook(webhookUrl);
-  console.log('Webhook set:', webhookUrl);
+// Простой health check для load balancer
+app.get('/health/simple', (req, res) => {
+  res.status(200).json({ status: 'ok' });
 });
+
+// Запускаем сервер только если не в тестовом окружении
+if (process.env.NODE_ENV !== 'test') {
+  const PORT = process.env.PORT || 3000;
+  app.listen(PORT, async () => {
+    console.log(`Server running on port ${PORT}`);
+    
+    // Установить webhook для Telegram
+    const webhookUrl = process.env.WEBHOOK_URL;
+    if (webhookUrl) {
+      await bot.telegram.setWebhook(webhookUrl);
+      console.log('Webhook set:', webhookUrl);
+    } else {
+      console.log('WEBHOOK_URL not set, using polling mode');
+      bot.launch();
+    }
+  });
+}
 
 // Graceful shutdown
 process.once('SIGINT', () => bot.stop('SIGINT'));

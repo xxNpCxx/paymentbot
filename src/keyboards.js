@@ -1,9 +1,10 @@
 import { Markup } from 'telegraf';
 import { NEWS_CHANNEL, OPERATOR_USERNAME, CURRENCIES } from './config.js';
 
-export function mainMenu() {
-  const buyRows = Object.keys(CURRENCIES).map(cur => [`Купить ${cur}`]);
-  return Markup.keyboard([
+// Чистая функция для формирования массива кнопок главного меню
+export function buildMainMenuRows(currencies = CURRENCIES) {
+  const buyRows = Object.keys(currencies).map(cur => [`Купить ${cur}`]);
+  return [
     ...buyRows,
     ['Рефферальная система'],
     ['Поддержка оператора'],
@@ -11,20 +12,38 @@ export function mainMenu() {
     ['Продать биткойн'],
     ['Новостной канал'],
     ['Отзывы'],
-  ]).resize();
+  ];
+}
+
+// Чистая функция для формирования массива inline-кнопок главного меню
+export function buildMainInlineMenuRows(currencies = CURRENCIES, newsChannel = NEWS_CHANNEL) {
+  const buyRows = Object.keys(currencies).map(cur => [{ text: `Купить ${cur}`, callback_data: `buy_${cur}` }]);
+  return [
+    ...buyRows,
+    [{ text: 'Рефферальная система', callback_data: 'referral_system' }],
+    [{ text: 'Поддержка оператора', callback_data: 'support' }],
+    [{ text: 'Правила', callback_data: 'rules' }],
+    [{ text: 'Продать биткойн', callback_data: 'sell_btc' }],
+    [{ text: 'Новостной канал', url: newsChannel }],
+    [{ text: 'Отзывы', url: '@review413n_obmen' }],
+  ];
+}
+
+export function mainMenu() {
+  return Markup.keyboard(buildMainMenuRows()).resize();
 }
 
 export function mainInlineMenu() {
-  const buyRows = Object.keys(CURRENCIES).map(cur => [Markup.button.callback(`Купить ${cur}`, `buy_${cur}`)]);
-  return Markup.inlineKeyboard([
-    ...buyRows,
-    [Markup.button.callback('Рефферальная система', 'referral_system')],
-    [Markup.button.callback('Поддержка оператора', 'support')],
-    [Markup.button.callback('Правила', 'rules')],
-    [Markup.button.callback('Продать биткойн', 'sell_btc')],
-    [Markup.button.url('Новостной канал', NEWS_CHANNEL)],
-    [Markup.button.url('Отзывы', 'https://t.me/+Z2Mw8R29YIE2Mjky')],
-  ]);
+  const rows = buildMainInlineMenuRows();
+  // Преобразуем в формат Markup.button.callback/url
+  const markupRows = rows.map(row =>
+    row.map(btn =>
+      btn.callback_data
+        ? Markup.button.callback(btn.text, btn.callback_data)
+        : Markup.button.url(btn.text, btn.url)
+    )
+  );
+  return Markup.inlineKeyboard(markupRows);
 }
 
 export function cancelKb() {
