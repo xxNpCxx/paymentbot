@@ -63,7 +63,6 @@ export function registerMenuHandlers(bot, stage) {
     // Используем специальную клавиатуру для операторов
     const isUserOperator = isOperator(ctx);
     await ctx.reply('Добро пожаловать! Выберите действие:', mainInlineMenu());
-    await ctx.reply('Меню управления:', mainReplyMenu(isUserOperator));
   });
 
   // --- Логика для /my_referrals и кнопок ---
@@ -97,7 +96,6 @@ export function registerMenuHandlers(bot, stage) {
     await ctx.telegram.sendChatAction(ctx.chat.id, 'typing');
     await handleMyReferrals(ctx);
     await ctx.reply('Выберите действие:', mainInlineMenu());
-    await ctx.reply('Меню управления:', mainReplyMenu(isOperator(ctx)));
   });
 
   // Inline-кнопки покупки: сразу переводим в FSM-сцену
@@ -131,7 +129,6 @@ export function registerMenuHandlers(bot, stage) {
     await ctx.answerCbQuery();
     await ctx.reply('Связь с оператором:', operatorInlineKb());
     await ctx.reply('Выберите действие:', mainInlineMenu());
-    await ctx.reply('Меню управления:', mainReplyMenu(isOperator(ctx)));
   });
 
   bot.action('rules', async (ctx) => {
@@ -177,7 +174,6 @@ export function registerMenuHandlers(bot, stage) {
 🔔 Соблюдение правил — гарантия вашей безопасности и стабильной работы обменника.
 📲 При вопросах — обращайтесь к оператору.`, { parse_mode: 'Markdown' });
     await ctx.reply('Выберите действие:', mainInlineMenu());
-    await ctx.reply('Меню управления:', mainReplyMenu(isOperator(ctx)));
   });
 
   bot.action('sell_btc', async (ctx) => {
@@ -234,12 +230,7 @@ export function registerMenuHandlers(bot, stage) {
     } catch (e) {
       console.warn('Не удалось отправить заявку оператору (sell_btc):', e.description || e.message);
     }
-    if (sent) {
-      await ctx.reply('Ваша заявка на продажу BTC отправлена оператору. Ожидайте ответа.', mainInlineMenu());
-      await ctx.reply('Меню управления:', mainReplyMenu(isOperator(ctx)));
-    } else {
-      await ctx.reply('Не удалось отправить заявку оператору. Пожалуйста, свяжитесь с поддержкой или попробуйте позже.', mainReplyMenu(isOperator(ctx)));
-    }
+    if (!sent) { await ctx.reply('Не удалось отправить заявку оператору. Пожалуйста, свяжитесь с поддержкой или попробуйте позже.'); }
   });
 
   // Команда для получения chat_id оператора

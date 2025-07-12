@@ -88,7 +88,6 @@ bot.hears('🏠 Главное меню', async (ctx) => {
     }
     const isUserOperator = isOperator(ctx);
     await ctx.reply('Выберите действие:', mainInlineMenu());
-    await ctx.reply('Меню управления:', mainReplyMenu(isUserOperator));
   } catch (error) {
     console.error('Ошибка при возврате в главное меню:', error);
   }
@@ -113,7 +112,6 @@ bot.action('main_menu', async (ctx) => {
     }
     const isUserOperator = isOperator(ctx);
     await ctx.reply('Выберите действие:', mainInlineMenu());
-    await ctx.reply('Меню управления:', mainReplyMenu(isUserOperator));
   } catch (error) {
     console.error('Ошибка при возврате в главное меню:', error);
   }
