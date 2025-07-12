@@ -29,10 +29,6 @@ export function buildMainInlineMenuRows(currencies = CURRENCIES, newsChannel = N
   ];
 }
 
-export function mainMenu() {
-  return Markup.keyboard(buildMainMenuRows()).resize();
-}
-
 export function mainInlineMenu() {
   const rows = buildMainInlineMenuRows();
   // Преобразуем в формат Markup.button.callback/url
@@ -44,26 +40,6 @@ export function mainInlineMenu() {
     )
   );
   return Markup.inlineKeyboard(markupRows);
-}
-
-export function cancelKb() {
-  return Markup.keyboard([['Отмена']]).resize();
-}
-
-export function payKb(amountRub) {
-  return Markup.keyboard([
-    [`Оплатить по СБП (${amountRub} RUB)`, 'Отмена'],
-  ]).resize();
-}
-
-export function confirmKb() {
-  return Markup.keyboard([
-    ['Подтвердить', 'Отмена'],
-  ]).resize();
-}
-
-export function mainMenuButton() {
-  return Markup.keyboard([['🏠 Главное меню']]).resize().persistent();
 }
 
 export function operatorInlineKb() {

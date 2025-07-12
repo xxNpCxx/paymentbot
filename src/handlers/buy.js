@@ -1,5 +1,5 @@
 import { Scenes, Markup } from 'telegraf';
-import { mainInlineMenu, mainMenuButton, inlineWithMainMenu } from '../keyboards.js';
+import { mainInlineMenu, mainReplyMenu, inlineWithMainMenu } from '../keyboards.js';
 import { OPERATOR_USERNAME, OPERATOR_CHAT_ID, BOT_TOKEN } from '../config.js';
 import { getOperatorChatId } from '../operator-utils.js';
 import analytics from '../analytics.js';
@@ -18,7 +18,7 @@ buyScene.enter(async (ctx) => {
     currency = ctx.session.buy.currency;
   }
   if (!currency) {
-    await ctx.reply('Ошибка: не выбрана валюта.', mainMenuButton());
+    await ctx.reply('Ошибка: не выбрана валюта.', mainReplyMenu(ctx.from.id));
     return ctx.scene.leave();
   }
   
@@ -29,7 +29,7 @@ buyScene.enter(async (ctx) => {
   await ctx.editMessageText?.(`Вы выбрали: ${currency}`);
   await ctx.reply(
     `Укажите сумму в ${currency} или же RUB:\nПример: 0.001 или 0,001 или 5030`,
-    mainMenuButton()
+    mainReplyMenu(ctx.from.id)
   );
   ctx.session.buy = { currency };
   ctx.scene.state = { step: 'amount', startTime: Date.now() };
@@ -134,7 +134,7 @@ buyScene.on('text', async (ctx) => {
         amount = validateAmount(input);
       } catch {
         analytics.trackError(userId, new Error('Некорректная сумма'), { step: 'amount', currency, input });
-        await ctx.reply('Введите корректную сумму!', mainMenuButton());
+        await ctx.reply('Введите корректную сумму!', mainReplyMenu(ctx.from.id));
         return;
       }
     }
@@ -153,7 +153,7 @@ buyScene.on('text', async (ctx) => {
       }
     } catch (error) {
       analytics.trackError(userId, error, { step: 'amount', currency, amount });
-      await ctx.reply('Ошибка получения курса. Попробуйте позже.', mainMenuButton());
+      await ctx.reply('Ошибка получения курса. Попробуйте позже.', mainReplyMenu(ctx.from.id));
       await ctx.reply('Вы возвращены в главное меню.', mainInlineMenu());
       return ctx.scene.leave();
     }
@@ -183,7 +183,7 @@ buyScene.on('text', async (ctx) => {
     // Валидация кошелька
     if (!validateWalletAddress(currency, wallet)) {
       analytics.trackError(userId, new Error('Невалидный адрес кошелька'), { step: 'wallet', currency, wallet });
-      await ctx.reply('Введён некорректный адрес кошелька для выбранной валюты. Пожалуйста, проверьте и введите ещё раз.', mainMenuButton());
+      await ctx.reply('Введён некорректный адрес кошелька для выбранной валюты. Пожалуйста, проверьте и введите ещё раз.', mainReplyMenu(ctx.from.id));
       return;
     }
     ctx.session.buy.wallet = wallet;
@@ -218,7 +218,7 @@ buyScene.action('buy_pay', async (ctx) => {
   await ctx.answerCbQuery();
   ctx.scene.state.step = 'wallet';
   await ctx.editMessageText?.('Скопируйте и отправьте боту свой кошелек ' + ctx.session.buy.currency);
-  await ctx.reply('Введите адрес кошелька:', mainMenuButton());
+  await ctx.reply('Введите адрес кошелька:', mainReplyMenu(ctx.from.id));
 });
 
 // Обработка нажатия "Подтвердить"

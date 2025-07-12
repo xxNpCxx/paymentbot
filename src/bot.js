@@ -1,7 +1,7 @@
 import { Telegraf, session, Scenes } from 'telegraf';
 import express from 'express';
 import { BOT_TOKEN, CURRENCIES } from './config.js';
-import { mainInlineMenu, mainMenuButton, mainReplyMenu } from './keyboards.js';
+import { mainInlineMenu, mainReplyMenu } from './keyboards.js';
 import { buyScene } from './handlers/buy.js';
 import { registerMenuHandlers } from './handlers/menu.js';
 import analytics from './analytics.js';
@@ -185,7 +185,7 @@ bot.catch(async (err, ctx) => {
     console.error('Не удалось отправить сообщение об ошибке:', replyError);
     // Если не удалось отправить главное меню, отправляем хотя бы кнопку "Главное меню"
     try {
-      await ctx.reply('Произошла ошибка. Нажмите кнопку ниже для возврата в главное меню.', mainMenuButton());
+      await ctx.reply('Произошла ошибка. Нажмите кнопку ниже для возврата в главное меню.', mainReplyMenu(isOperator(ctx)));
     } catch (finalError) {
       console.error('Не удалось отправить даже кнопку главного меню:', finalError);
     }
