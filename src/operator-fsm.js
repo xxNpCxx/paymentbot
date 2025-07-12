@@ -197,6 +197,8 @@ operatorScene.on('text', async (ctx) => {
       try {
         await ctx.telegram.sendMessage(userId, `📢 Сообщение от оператора:\n\n${message}`);
         await ctx.reply(`✅ Сообщение отправлено пользователю ${userId}`);
+        await ctx.scene.leave();
+        await ctx.reply('🏠 Главное меню.', mainInlineMenu());
       } catch (e) {
         console.error('[FSM] Ошибка отправки сообщения:', {
           error: e.message,
