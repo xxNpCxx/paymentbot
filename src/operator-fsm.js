@@ -216,6 +216,11 @@ operatorScene.on('text', async (ctx) => {
       delete ctx.scene.session.sendingMessage;
       return;
     }
+    if (text === '🏠 Главное меню') {
+      await ctx.scene.leave();
+      await ctx.reply('🏠 Главное меню', mainInlineMenu());
+      return;
+    }
   } catch (e) {
     console.error('[FSM] Ошибка on_text:', {
       error: e.message,
