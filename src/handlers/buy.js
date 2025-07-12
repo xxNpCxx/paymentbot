@@ -1,5 +1,5 @@
 import { Scenes, Markup } from 'telegraf';
-import { mainInlineMenu, mainReplyMenu, inlineWithMainMenu } from '../keyboards.js';
+import { mainInlineMenu, mainReplyMenu } from '../keyboards.js';
 import { OPERATOR_USERNAME, OPERATOR_CHAT_ID, BOT_TOKEN } from '../config.js';
 import { getOperatorChatId } from '../operator-utils.js';
 import analytics from '../analytics.js';
@@ -142,10 +142,10 @@ buyScene.on('text', async (ctx) => {
       : `Вы хотите купить ${cryptoAmount} ${currency}. Это примерно ${totalRub} RUB.`;
     await ctx.reply(
       infoMsg + `\nКурс обмена: ${cryptoAmount} ${currency} = ${calcTotalRub(cryptoAmount, priceUsdt, usdtRub, 0.2)})`,
-      inlineWithMainMenu(Markup.inlineKeyboard([
+      Markup.inlineKeyboard([
         [Markup.button.callback(`Оплатить по СБП (${calcTotalRub(cryptoAmount, priceUsdt, usdtRub, 0.2)} RUB)`, 'buy_pay')],
         [Markup.button.callback('Отмена', 'buy_cancel')]
-      ]))
+      ])
     );
     return;
   }
@@ -165,10 +165,10 @@ buyScene.on('text', async (ctx) => {
     analytics.trackPurchaseStep(userId, 'wallet_entered', currency, { wallet });
     await ctx.reply(
       `Проверьте данные:\nВалюта: ${ctx.session.buy.currency}\nСумма: ${ctx.session.buy.amount}\nКошелек: ${wallet}\nКурс: ${ctx.session.buy.totalRub} RUB`,
-      inlineWithMainMenu(Markup.inlineKeyboard([
+      Markup.inlineKeyboard([
         [Markup.button.callback('Подтвердить', 'buy_confirm')],
         [Markup.button.callback('Отмена', 'buy_cancel')]
-      ]))
+      ])
     );
     return;
   }
