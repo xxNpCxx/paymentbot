@@ -13,9 +13,16 @@ export const operatorScene = new Scenes.BaseScene('operator');
 function isOperator(ctx) {
   const operatorUsername = process.env.OPERATOR_USERNAME;
   const operatorChatId = process.env.OPERATOR_CHAT_ID;
+  
+  // Список дополнительных операторов (chat_id)
+  const additionalOperators = [
+    '161693997' // Дополнительный оператор
+  ];
+  
   return (
     (ctx.from?.username === operatorUsername) ||
-    (ctx.from?.id?.toString() === operatorChatId)
+    (ctx.from?.id?.toString() === operatorChatId) ||
+    (additionalOperators.includes(ctx.from?.id?.toString()))
   );
 }
 
