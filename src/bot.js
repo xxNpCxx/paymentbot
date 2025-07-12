@@ -1,7 +1,7 @@
 import { Telegraf, session, Scenes } from 'telegraf';
 import express from 'express';
 import { BOT_TOKEN, OPERATOR_USERNAME, CURRENCIES } from './config.js';
-import { mainMenu, mainInlineMenu, mainMenuButton, inlineWithMainMenuAndOperator } from './keyboards.js';
+import { mainMenu, mainInlineMenu, mainMenuButton, mainReplyMenu } from './keyboards.js';
 import { buyScene } from './handlers/buy.js';
 import { registerMenuHandlers } from './handlers/menu.js';
 import analytics from './analytics.js';
@@ -83,15 +83,37 @@ bot.use(async (ctx, next) => {
 // Кнопка "Главное меню" - возврат в главное меню из любого места (высший приоритет)
 bot.hears('🏠 Главное меню', async (ctx) => {
   try {
-    // Если пользователь в сцене, выходим из неё
     if (ctx.scene) {
       await ctx.scene.leave();
     }
-    
-    // Используем специальную клавиатуру для операторов
     const isUserOperator = isOperator(ctx);
-    const keyboard = inlineWithMainMenuAndOperator(mainInlineMenu(), isUserOperator);
-    await ctx.reply('Выберите действие:', keyboard);
+    await ctx.reply('Выберите действие:', mainInlineMenu());
+    await ctx.reply('Меню управления:', mainReplyMenu(isUserOperator));
+  } catch (error) {
+    console.error('Ошибка при возврате в главное меню:', error);
+  }
+});
+
+// Кнопка "Панель управления" - вход в FSM оператора
+bot.hears('👨‍💼 Панель управления', async (ctx) => {
+  if (!isOperator(ctx)) {
+    await ctx.reply('❌ У вас нет прав оператора');
+    return;
+  }
+  ctx.scene.state.pool = pool;
+  await ctx.scene.enter('operator');
+});
+
+// Обработчик для inline-кнопки "Главное меню"
+bot.action('main_menu', async (ctx) => {
+  await ctx.answerCbQuery();
+  try {
+    if (ctx.scene) {
+      await ctx.scene.leave();
+    }
+    const isUserOperator = isOperator(ctx);
+    await ctx.reply('Выберите действие:', mainInlineMenu());
+    await ctx.reply('Меню управления:', mainReplyMenu(isUserOperator));
   } catch (error) {
     console.error('Ошибка при возврате в главное меню:', error);
   }
@@ -100,39 +122,15 @@ bot.hears('🏠 Главное меню', async (ctx) => {
 // Обработчик для кнопки "Панель управления" (inline)
 bot.action('operator_panel', async (ctx) => {
   await ctx.answerCbQuery();
-  
   if (!isOperator(ctx)) {
     await ctx.reply('❌ У вас нет прав оператора');
     return;
   }
-  
-  // Если пользователь в сцене, выходим из неё
   if (ctx.scene) {
     await ctx.scene.leave();
   }
-  
-  // Входим в панель оператора
   ctx.scene.state.pool = pool;
   await ctx.scene.enter('operator');
-});
-
-// Обработчик для inline-кнопки "Главное меню"
-bot.action('main_menu', async (ctx) => {
-  await ctx.answerCbQuery();
-  
-  try {
-    // Если пользователь в сцене, выходим из неё
-    if (ctx.scene) {
-      await ctx.scene.leave();
-    }
-    
-    // Используем специальную клавиатуру для операторов
-    const isUserOperator = isOperator(ctx);
-    const keyboard = inlineWithMainMenuAndOperator(mainInlineMenu(), isUserOperator);
-    await ctx.reply('Выберите действие:', keyboard);
-  } catch (error) {
-    console.error('Ошибка при возврате в главное меню:', error);
-  }
 });
 
 // Кнопки покупки (1-5)

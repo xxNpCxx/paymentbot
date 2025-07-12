@@ -1,4 +1,4 @@
-import { mainInlineMenu, operatorInlineKb, newsInlineKb, mainMenuButton, inlineWithMainMenuAndOperator } from '../keyboards.js';
+import { mainInlineMenu, operatorInlineKb, newsInlineKb, mainReplyMenu } from '../keyboards.js';
 import { OPERATOR_USERNAME, OPERATOR_CHAT_ID, BOT_TOKEN, CURRENCIES } from '../config.js';
 import analytics from '../analytics.js';
 import { addReferral, getReferralCount, getReferralLink } from '../referrals.pg.js';
@@ -62,8 +62,8 @@ export function registerMenuHandlers(bot, stage) {
     
     // Используем специальную клавиатуру для операторов
     const isUserOperator = isOperator(ctx);
-    const keyboard = inlineWithMainMenuAndOperator(mainInlineMenu(), isUserOperator);
-    await ctx.reply('Добро пожаловать! Выберите действие:', keyboard);
+    await ctx.reply('Добро пожаловать! Выберите действие:', mainInlineMenu());
+    await ctx.reply('Меню управления:', mainReplyMenu(isUserOperator));
   });
 
   // --- Логика для /my_referrals и кнопок ---
@@ -96,11 +96,8 @@ export function registerMenuHandlers(bot, stage) {
     }
     await ctx.telegram.sendChatAction(ctx.chat.id, 'typing');
     await handleMyReferrals(ctx);
-    
-    // Показываем главное меню с кнопкой панели управления для операторов
-    const isUserOperator = isOperator(ctx);
-    const keyboard = inlineWithMainMenuAndOperator(mainInlineMenu(), isUserOperator);
-    await ctx.reply('Выберите действие:', keyboard);
+    await ctx.reply('Выберите действие:', mainInlineMenu());
+    await ctx.reply('Меню управления:', mainReplyMenu(isOperator(ctx)));
   });
 
   // Inline-кнопки покупки: сразу переводим в FSM-сцену
@@ -133,11 +130,8 @@ export function registerMenuHandlers(bot, stage) {
     
     await ctx.answerCbQuery();
     await ctx.reply('Связь с оператором:', operatorInlineKb());
-    
-    // Показываем главное меню с кнопкой панели управления для операторов
-    const isUserOperator = isOperator(ctx);
-    const keyboard = inlineWithMainMenuAndOperator(mainInlineMenu(), isUserOperator);
-    await ctx.reply('Выберите действие:', keyboard);
+    await ctx.reply('Выберите действие:', mainInlineMenu());
+    await ctx.reply('Меню управления:', mainReplyMenu(isOperator(ctx)));
   });
 
   bot.action('rules', async (ctx) => {
@@ -181,12 +175,9 @@ export function registerMenuHandlers(bot, stage) {
 ⸻
 
 🔔 Соблюдение правил — гарантия вашей безопасности и стабильной работы обменника.
-📲 При вопросах — обращайтесь к оператору.`, mainMenuButton());
-    
-    // Показываем главное меню с кнопкой панели управления для операторов
-    const isUserOperator = isOperator(ctx);
-    const keyboard = inlineWithMainMenuAndOperator(mainInlineMenu(), isUserOperator);
-    await ctx.reply('Выберите действие:', keyboard);
+📲 При вопросах — обращайтесь к оператору.`, { parse_mode: 'Markdown' });
+    await ctx.reply('Выберите действие:', mainInlineMenu());
+    await ctx.reply('Меню управления:', mainReplyMenu(isOperator(ctx)));
   });
 
   bot.action('sell_btc', async (ctx) => {
@@ -245,26 +236,27 @@ export function registerMenuHandlers(bot, stage) {
     }
     if (sent) {
       await ctx.reply('Ваша заявка на продажу BTC отправлена оператору. Ожидайте ответа.', mainInlineMenu());
+      await ctx.reply('Меню управления:', mainReplyMenu(isOperator(ctx)));
     } else {
-      await ctx.reply('Не удалось отправить заявку оператору. Пожалуйста, свяжитесь с поддержкой или попробуйте позже.', mainMenuButton());
+      await ctx.reply('Не удалось отправить заявку оператору. Пожалуйста, свяжитесь с поддержкой или попробуйте позже.', mainReplyMenu(isOperator(ctx)));
     }
   });
 
   // Команда для получения chat_id оператора
   bot.command('getchatid', async (ctx) => {
     if (ctx.from.username === OPERATOR_USERNAME?.replace('@', '') || ctx.from.id.toString() === OPERATOR_CHAT_ID) {
-      await ctx.reply(`Ваш chat_id: ${ctx.from.id}`, mainMenuButton());
+      await ctx.reply(`Ваш chat_id: ${ctx.from.id}`, mainReplyMenu(isOperator(ctx)));
     } else {
       const operatorUsername = OPERATOR_USERNAME;
       if (operatorUsername && operatorUsername !== 'оператора') {
         const chatId = await getOperatorChatId(operatorUsername, BOT_TOKEN);
         if (chatId) {
-          await ctx.reply(`Chat ID для @${operatorUsername.replace('@', '')}: ${chatId}`, mainMenuButton());
+          await ctx.reply(`Chat ID для @${operatorUsername.replace('@', '')}: ${chatId}`, mainReplyMenu(isOperator(ctx)));
         } else {
-          await ctx.reply(`Не удалось получить chat_id для @${operatorUsername.replace('@', '')}`, mainMenuButton());
+          await ctx.reply(`Не удалось получить chat_id для @${operatorUsername.replace('@', '')}`, mainReplyMenu(isOperator(ctx)));
         }
       } else {
-        await ctx.reply('OPERATOR_USERNAME не настроен', mainMenuButton());
+        await ctx.reply('OPERATOR_USERNAME не настроен', mainReplyMenu(isOperator(ctx)));
       }
     }
   });

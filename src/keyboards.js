@@ -86,27 +86,22 @@ export function inlineWithMainMenu(inlineKeyboard) {
   return Markup.inlineKeyboard(keyboard);
 }
 
-// Функция для создания клавиатуры с кнопками "Главное меню" и "Панель управления" для операторов
-export function inlineWithMainMenuAndOperator(inlineKeyboard, isOperator = false) {
-  const keyboard = inlineKeyboard.reply_markup.inline_keyboard;
-  
-  if (isOperator) {
-    // Для операторов: две кнопки в одном ряду
-    keyboard.push([
-      Markup.button.callback('🏠 Главное меню', 'main_menu'),
-      Markup.button.callback('👨‍💼 Панель управления', 'operator_panel')
-    ]);
-  } else {
-    // Для обычных пользователей: только кнопка "Главное меню"
-    keyboard.push([Markup.button.callback('🏠 Главное меню', 'main_menu')]);
-  }
-  
-  return Markup.inlineKeyboard(keyboard);
-}
-
 // Функция для создания клавиатуры с кнопкой "Панель управления" (только для операторов)
 export function operatorPanelButton() {
   return Markup.inlineKeyboard([
     [Markup.button.callback('👨‍💼 Панель управления', 'operator_panel')]
   ]);
+} 
+
+// Функция для формирования reply-клавиатуры с "Главное меню" и "Панель управления" для операторов
+export function mainReplyMenu(isOperator = false) {
+  if (isOperator) {
+    return Markup.keyboard([
+      ['🏠 Главное меню', '👨‍💼 Панель управления']
+    ]).resize().persistent();
+  } else {
+    return Markup.keyboard([
+      ['🏠 Главное меню']
+    ]).resize().persistent();
+  }
 } 
