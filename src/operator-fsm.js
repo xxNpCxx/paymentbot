@@ -44,7 +44,7 @@ operatorScene.action('operator_stats', async (ctx) => {
     }
     const client = await pool.connect();
     const userCount = await client.query('SELECT COUNT(*) FROM users');
-    const newUsersToday = await client.query('SELECT COUNT(*) FROM users WHERE created_at >= CURRENT_DATE');
+    const newUsersToday = await client.query('SELECT COUNT(*) FROM users WHERE first_seen >= CURRENT_DATE');
     const transactionCount = await client.query('SELECT COUNT(*) FROM transactions');
     const blockedUsers = await client.query('SELECT COUNT(*) FROM users WHERE is_blocked = true');
     client.release();
