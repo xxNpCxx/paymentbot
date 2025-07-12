@@ -60,9 +60,11 @@ export function registerMenuHandlers(bot, stage) {
       });
     }
     
-    // Отправляем inline-меню и reply-клавиатуру
-    await ctx.reply('Добро пожаловать! Выберите действие:', mainInlineMenu());
-    await ctx.reply('⌨️ Клавиатура', mainReplyMenu(isOperator(ctx)));
+    // Отправляем inline-меню с reply-клавиатурой
+    await ctx.reply('Добро пожаловать! Выберите действие:', {
+      ...mainInlineMenu(),
+      ...mainReplyMenu(isOperator(ctx))
+    });
   });
 
   // --- Логика для /my_referrals и кнопок ---
