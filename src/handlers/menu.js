@@ -60,8 +60,10 @@ export function registerMenuHandlers(bot, stage) {
       });
     }
     
-    // Отправляем только reply-клавиатуру для главного меню
-    await ctx.reply('🏠 Главное меню', mainReplyMenu(isOperator(ctx)));
+    // Сначала отправляем reply-клавиатуру для быстрого доступа
+    await ctx.reply('Клавиатура активирована', mainReplyMenu(isOperator(ctx)));
+    // Затем отправляем главное меню с inline-клавиатурой
+    await ctx.reply('🏠 Главное меню', mainInlineMenu());
   });
 
   // --- Логика для /my_referrals и кнопок ---
