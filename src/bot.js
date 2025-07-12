@@ -45,12 +45,8 @@ bot.use(async (ctx, next) => {
     });
   }
   // --- Обновление клавиатуры при первом сообщении после деплоя ---
+  // Убрано автоматическое отправление клавиатуры для предотвращения дублирования
   if (ctx.from && !usersWithFreshKeyboard.has(ctx.from.id)) {
-    try {
-      await ctx.reply('Меню обновлено. Выберите действие:', mainMenu());
-    } catch (e) {
-      // Игнорируем ошибку, если не удалось отправить
-    }
     usersWithFreshKeyboard.add(ctx.from.id);
   }
   return next();
