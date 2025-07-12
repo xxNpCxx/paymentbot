@@ -189,33 +189,6 @@ operatorScene.on('text', async (ctx) => {
       delete ctx.scene.session.unblockingUser;
       return;
     }
-    // Отправка сообщения
-    if (ctx.scene.session.sendingMessage) {
-      const match = text.match(/^(\d+):\s*(.+)$/);
-      if (!match) {
-        await ctx.reply('❌ Неверный формат. Используйте: ID: сообщение');
-        return;
-      }
-      const userId = parseInt(match[1]);
-      const message = match[2];
-      try {
-        await ctx.telegram.sendMessage(userId, `📢 Сообщение от оператора:\n\n${message}`);
-        await ctx.reply(`✅ Сообщение отправлено пользователю ${userId}`);
-        await ctx.scene.leave();
-        await ctx.reply('🏠 Главное меню.', mainInlineMenu());
-      } catch (e) {
-        console.error('[FSM] Ошибка отправки сообщения:', {
-          error: e.message,
-          stack: e.stack,
-          user_id: ctx.from?.id,
-          username: ctx.from?.username,
-          action: 'operator_message'
-        });
-        await ctx.reply('❌ Ошибка отправки сообщения. Возможно, пользователь заблокировал бота');
-      }
-      delete ctx.scene.session.sendingMessage;
-      return;
-    }
     // Отправка сообщения выбранному клиенту через contact_client
     if (ctx.scene.session.sendingMessage && ctx.scene.session.contactClientId) {
       const clientId = ctx.scene.session.contactClientId;
@@ -230,6 +203,27 @@ operatorScene.on('text', async (ctx) => {
       }
       delete ctx.scene.session.sendingMessage;
       delete ctx.scene.session.contactClientId;
+      return;
+    }
+    // Старая логика: ручной ввод ID: сообщение
+    if (ctx.scene.session.sendingMessage) {
+      const match = text.match(/^(\d+):\s*(.+)$/);
+      if (!match) {
+        await ctx.reply('❌ Неверный формат. Используйте: ID: сообщение');
+        await ctx.reply('Введите сообщение для клиента (ID: ...):');
+        return;
+      }
+      const userId = parseInt(match[1]);
+      const message = match[2];
+      try {
+        await ctx.telegram.sendMessage(userId, `📢 Сообщение от оператора:\n\n${message}`);
+        await ctx.reply(`✅ Сообщение отправлено пользователю ${userId}`);
+        await ctx.scene.leave();
+        await ctx.reply('🏠 Главное меню.', mainInlineMenu());
+      } catch (e) {
+        await ctx.reply('❌ Ошибка отправки сообщения. Возможно, пользователь заблокировал бота');
+      }
+      delete ctx.scene.session.sendingMessage;
       return;
     }
     if (text === '🏠 Главное меню') {
