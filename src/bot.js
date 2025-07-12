@@ -177,7 +177,7 @@ bot.action('operator_panel', async (ctx) => {
 // Кнопки покупки (1-5)
 bot.hears(new RegExp(`^Купить (${Object.keys(CURRENCIES).join('|')})$`, 'i'), async (ctx) => {
   await ctx.deleteMessage().catch(() => {});
-  await ctx.scene.enter('buy');
+  await ctx.scene.enter('buy', { pool });
 });
 
 // Вход в FSM оператора по команде

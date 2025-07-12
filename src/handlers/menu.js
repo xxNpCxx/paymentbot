@@ -113,7 +113,7 @@ export function registerMenuHandlers(bot, stage) {
     
     await ctx.answerCbQuery();
     ctx.session.buy = { currency };
-    await ctx.scene.enter('buy');
+    await ctx.scene.enter('buy', { pool });
   });
 
   bot.action('support', async (ctx) => {
