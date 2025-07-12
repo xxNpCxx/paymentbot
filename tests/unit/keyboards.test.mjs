@@ -28,7 +28,7 @@ describe('Keyboards business logic (pure functions)', () => {
     assert.ok(flat.some(btn => btn.text === 'Правила' && btn.callback_data === 'rules'));
     assert.ok(flat.some(btn => btn.text === 'Продать биткойн' && btn.callback_data === 'sell_btc'));
     assert.ok(flat.some(btn => btn.text === 'Новостной канал' && btn.url === mockNewsChannel));
-    assert.ok(flat.some(btn => btn.text === 'Отзывы' && btn.url === '@review413n_obmen'));
+    assert.ok(flat.some(btn => btn.text === 'Отзывы' && btn.url === 'https://t.me/review413n_obmen'));
   });
 
   it('buildMainMenuRows использует переданные валюты', () => {

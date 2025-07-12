@@ -25,7 +25,7 @@ export function buildMainInlineMenuRows(currencies = CURRENCIES, newsChannel = N
     [{ text: 'Правила', callback_data: 'rules' }],
     [{ text: 'Продать биткойн', callback_data: 'sell_btc' }],
     [{ text: 'Новостной канал', url: newsChannel }],
-    [{ text: 'Отзывы', url: '@review413n_obmen' }],
+    [{ text: 'Отзывы', url: 'https://t.me/review413n_obmen' }],
   ];
 }
 
