@@ -255,7 +255,7 @@ operatorScene.action(/^contact_client_(\d+)$/, async (ctx) => {
   ctx.scene.session.contactClientId = clientId;
   ctx.scene.session.sendingMessage = true;
   await ctx.answerCbQuery();
-  await ctx.reply(`Введите сообщение для клиента (ID: ${clientId}):`);
+  await ctx.reply(`Введите сообщение для клиента:`);
 });
 
 // Возврат в главное меню
