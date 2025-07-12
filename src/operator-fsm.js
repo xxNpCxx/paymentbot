@@ -126,6 +126,18 @@ operatorScene.on('text', async (ctx) => {
   const pool = ctx.scene.state.pool;
   console.log('[FSM] on_text, pool:', !!pool, 'user:', ctx.from?.id, 'username:', ctx.from?.username);
   try {
+    const text = ctx.message.text;
+    // Глобальный выход по reply-кнопкам
+    if (text === '🏠 Главное меню') {
+      await ctx.scene.leave();
+      await ctx.reply('🏠 Главное меню', mainInlineMenu());
+      return;
+    }
+    if (text === '👨‍💼 Панель управления') {
+      await ctx.scene.leave();
+      await ctx.scene.enter('operator', { pool });
+      return;
+    }
     if ((ctx.scene.session.blockingUser || ctx.scene.session.unblockingUser) && !pool) {
       await ctx.reply('❌ Ошибка: соединение с базой не установлено. Попробуйте выйти и зайти снова.');
       delete ctx.scene.session.blockingUser;
@@ -134,7 +146,6 @@ operatorScene.on('text', async (ctx) => {
       await ctx.reply('🏠 Главное меню.', mainInlineMenu());
       return;
     }
-    const text = ctx.message.text;
     // Блокировка
     if (ctx.scene.session.blockingUser) {
       const userId = parseInt(text);
@@ -224,11 +235,6 @@ operatorScene.on('text', async (ctx) => {
         await ctx.reply('❌ Ошибка отправки сообщения. Возможно, пользователь заблокировал бота');
       }
       delete ctx.scene.session.sendingMessage;
-      return;
-    }
-    if (text === '🏠 Главное меню') {
-      await ctx.scene.leave();
-      await ctx.reply('🏠 Главное меню', mainInlineMenu());
       return;
     }
   } catch (e) {
