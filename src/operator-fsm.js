@@ -1,5 +1,6 @@
 import { Scenes } from 'telegraf';
 import { isOperator } from './operator-utils.js';
+import { mainInlineMenu } from './keyboards.js';
 
 /**
  * FSM оператора для панели управления
