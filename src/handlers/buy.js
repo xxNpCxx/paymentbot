@@ -1,10 +1,9 @@
 import { Scenes, Markup } from 'telegraf';
 import { mainInlineMenu, mainReplyMenu } from '../keyboards.js';
-import { OPERATOR_USERNAME, OPERATOR_CHAT_ID, BOT_TOKEN } from '../config.js';
-import { getOperatorChatId } from '../operator-utils.js';
+import { OPERATOR_USERNAME, OPERATOR_CHAT_ID, BOT_TOKEN, pool } from '../config.js';
+import { getOperatorChatId, isOperator } from '../operator-utils.js';
 import analytics from '../analytics.js';
 import { getCryptoToUsdt, getUsdtToRub, validateAmount, calcTotalRub, validateWalletAddress } from '../crypto-utils.js';
-import { isOperator } from '../operator-utils.js';
 
 export const buyScene = new Scenes.BaseScene('buy');
 
@@ -271,9 +270,10 @@ buyScene.action('buy_confirm', async (ctx) => {
     analytics.trackPurchaseComplete(userId, currency, amount, true);
     // Добавляем запись о транзакции
     try {
-      const pool = ctx.scene.state.pool || ctx.scene.session.pool || ctx.pool;
-      if (pool) {
-        await pool.query(
+      // Используем pool из ctx.scene.state или импортированный
+      const poolToUse = ctx.scene.state.pool || pool;
+      if (poolToUse) {
+        await poolToUse.query(
           'INSERT INTO transactions (user_id, amount, currency) VALUES ($1, $2, $3)',
           [userId, amount, currency]
         );

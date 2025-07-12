@@ -1,6 +1,6 @@
 import { Telegraf, session, Scenes } from 'telegraf';
 import express from 'express';
-import { BOT_TOKEN, CURRENCIES } from './config.js';
+import { BOT_TOKEN, CURRENCIES, pool } from './config.js';
 import { mainInlineMenu, mainReplyMenu } from './keyboards.js';
 import { buyScene } from './handlers/buy.js';
 import { registerMenuHandlers } from './handlers/menu.js';
@@ -8,18 +8,13 @@ import analytics from './analytics.js';
 import { upsertUser } from './users.pg.js';
 import { operatorScene } from './operator-fsm.js';
 import { isOperator } from './operator-utils.js';
-import { Pool } from 'pg';
 
 if (!BOT_TOKEN) {
   console.error('BOT_TOKEN не задан в .env');
   process.exit(1);
 }
 
-// Создаем пул для передачи в FSM оператора
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : false
-});
+// Убираем создание pool здесь, так как он теперь импортируется
 console.log('[INIT] pool created:', !!pool);
 
 const bot = new Telegraf(BOT_TOKEN);
@@ -276,8 +271,8 @@ bot.hears('👨‍💼 Панель управления', async (ctx) => {
 const app = express();
 app.use(express.json());
 
-const path = `/${BOT_TOKEN}`;
-app.use(path, (req, res) => {
+const webhookPath = `/${BOT_TOKEN}`;
+app.use(webhookPath, (req, res) => {
   bot.handleUpdate(req.body, res);
 });
 
@@ -299,22 +294,18 @@ app.get('/health/simple', (req, res) => {
 
 // Запускаем сервер только если не в тестовом окружении
 if (process.env.NODE_ENV !== 'test') {
-const PORT = process.env.PORT || 3000;
-app.listen(PORT, async () => {
-  console.log(`Server running on port ${PORT}`);
-  
-  // Установить webhook для Telegram
+  const PORT = process.env.PORT || 3000;
+  app.listen(PORT, async () => {
+    console.log(`Server running on port ${PORT}`);
+    
+    // Установить webhook для Telegram
     const webhookUrl = process.env.WEBHOOK_URL;
     if (webhookUrl) {
-  await bot.telegram.setWebhook(webhookUrl);
-  console.log('Webhook set:', webhookUrl);
+      await bot.telegram.setWebhook(webhookUrl);
+      console.log('Webhook set:', webhookUrl);
     } else {
       console.log('WEBHOOK_URL not set, using polling mode');
       bot.launch();
     }
-});
-}
-
-// Graceful shutdown
-process.once('SIGINT', () => bot.stop('SIGINT'));
-process.once('SIGTERM', () => bot.stop('SIGTERM')); 
+  });
+} 

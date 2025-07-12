@@ -1,6 +1,7 @@
 import { Scenes } from 'telegraf';
 import { isOperator } from './operator-utils.js';
 import { mainInlineMenu } from './keyboards.js';
+import { pool } from './config.js';
 
 /**
  * FSM оператора для панели управления
@@ -36,16 +37,16 @@ operatorScene.enter(async (ctx) => {
 
 // Статистика
 operatorScene.action('operator_stats', async (ctx) => {
-  const pool = ctx.scene.state.pool;
-  console.log('[FSM] operator_stats, pool:', !!pool, 'user:', ctx.from?.id, 'username:', ctx.from?.username);
+  const poolToUse = ctx.scene.state.pool || pool;
+  console.log('[FSM] operator_stats, pool:', !!poolToUse, 'user:', ctx.from?.id, 'username:', ctx.from?.username);
   try {
-    if (!pool) {
+    if (!poolToUse) {
       await ctx.reply('❌ Ошибка: соединение с базой не установлено. Попробуйте выйти и зайти снова.');
       await ctx.scene.leave();
       await ctx.reply('🏠 Главное меню.', mainInlineMenu());
       return;
     }
-    const client = await pool.connect();
+    const client = await poolToUse.connect();
     const userCount = await client.query('SELECT COUNT(*) FROM users');
     const newUsersToday = await client.query('SELECT COUNT(*) FROM users WHERE first_seen >= CURRENT_DATE');
     const transactionCount = await client.query('SELECT COUNT(*) FROM transactions');
@@ -69,16 +70,16 @@ operatorScene.action('operator_stats', async (ctx) => {
 
 // Список пользователей (последние 10)
 operatorScene.action('operator_users', async (ctx) => {
-  const pool = ctx.scene.state.pool;
-  console.log('[FSM] operator_users, pool:', !!pool, 'user:', ctx.from?.id, 'username:', ctx.from?.username);
+  const poolToUse = ctx.scene.state.pool || pool;
+  console.log('[FSM] operator_users, pool:', !!poolToUse, 'user:', ctx.from?.id, 'username:', ctx.from?.username);
   try {
-    if (!pool) {
+    if (!poolToUse) {
       await ctx.reply('❌ Ошибка: соединение с базой не установлено. Попробуйте выйти и зайти снова.');
       await ctx.scene.leave();
       await ctx.reply('🏠 Главное меню.', mainInlineMenu());
       return;
     }
-    const client = await pool.connect();
+    const client = await poolToUse.connect();
     const users = await client.query('SELECT telegram_id, username, first_name, first_seen, is_blocked FROM users ORDER BY first_seen DESC LIMIT 10');
     client.release();
     let text = '👥 Последние 10 пользователей:\n\n';
@@ -123,8 +124,8 @@ operatorScene.action('operator_message', async (ctx) => {
 
 // Обработка текстовых сообщений
 operatorScene.on('text', async (ctx) => {
-  const pool = ctx.scene.state.pool;
-  console.log('[FSM] on_text, pool:', !!pool, 'user:', ctx.from?.id, 'username:', ctx.from?.username);
+  const poolToUse = ctx.scene.state.pool || pool;
+  console.log('[FSM] on_text, pool:', !!poolToUse, 'user:', ctx.from?.id, 'username:', ctx.from?.username);
   try {
     const text = ctx.message.text;
     // Глобальный выход по reply-кнопкам
@@ -135,10 +136,10 @@ operatorScene.on('text', async (ctx) => {
     }
     if (text === '👨‍💼 Панель управления') {
       await ctx.scene.leave();
-      await ctx.scene.enter('operator', { pool });
+      await ctx.scene.enter('operator', { pool: poolToUse });
       return;
     }
-    if ((ctx.scene.session.blockingUser || ctx.scene.session.unblockingUser) && !pool) {
+    if ((ctx.scene.session.blockingUser || ctx.scene.session.unblockingUser) && !poolToUse) {
       await ctx.reply('❌ Ошибка: соединение с базой не установлено. Попробуйте выйти и зайти снова.');
       delete ctx.scene.session.blockingUser;
       delete ctx.scene.session.unblockingUser;
@@ -154,7 +155,7 @@ operatorScene.on('text', async (ctx) => {
         return;
       }
       try {
-        const client = await pool.connect();
+        const client = await poolToUse.connect();
         await client.query('UPDATE users SET is_blocked = true WHERE telegram_id = $1', [userId]);
         client.release();
         await ctx.reply(`✅ Пользователь ${userId} заблокирован`);
@@ -181,7 +182,7 @@ operatorScene.on('text', async (ctx) => {
         return;
       }
       try {
-        const client = await pool.connect();
+        const client = await poolToUse.connect();
         await client.query('UPDATE users SET is_blocked = false WHERE telegram_id = $1', [userId]);
         client.release();
         await ctx.reply(`✅ Пользователь ${userId} разблокирован`);

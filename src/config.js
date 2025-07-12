@@ -1,4 +1,5 @@
 import dotenv from 'dotenv';
+import { Pool } from 'pg';
 dotenv.config();
 
 export const BOT_TOKEN = process.env.BOT_TOKEN;
@@ -15,3 +16,9 @@ export const CURRENCIES = {
 };
 
 export const PERCENT = 0.2; // 20% 
+
+// Создаем и экспортируем pool для использования в других модулях
+export const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : false
+}); 
