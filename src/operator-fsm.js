@@ -40,6 +40,8 @@ operatorScene.action('operator_stats', async (ctx) => {
   try {
     if (!pool) {
       await ctx.reply('❌ Ошибка: соединение с базой не установлено. Попробуйте выйти и зайти снова.');
+      await ctx.scene.leave();
+      await ctx.reply('🏠 Главное меню.', mainInlineMenu());
       return;
     }
     const client = await pool.connect();
@@ -59,7 +61,8 @@ operatorScene.action('operator_stats', async (ctx) => {
       username: ctx.from?.username,
       action: 'operator_stats'
     });
-    await ctx.answerCbQuery('❌ Ошибка статистики');
+    await ctx.scene.leave();
+    await ctx.reply('Произошла ошибка, вы возвращены в главное меню.', mainInlineMenu());
   }
 });
 
@@ -70,14 +73,16 @@ operatorScene.action('operator_users', async (ctx) => {
   try {
     if (!pool) {
       await ctx.reply('❌ Ошибка: соединение с базой не установлено. Попробуйте выйти и зайти снова.');
+      await ctx.scene.leave();
+      await ctx.reply('🏠 Главное меню.', mainInlineMenu());
       return;
     }
     const client = await pool.connect();
-    const users = await client.query('SELECT telegram_id, username, first_name, created_at, is_blocked FROM users ORDER BY created_at DESC LIMIT 10');
+    const users = await client.query('SELECT telegram_id, username, first_name, first_seen, is_blocked FROM users ORDER BY first_seen DESC LIMIT 10');
     client.release();
     let text = '👥 Последние 10 пользователей:\n\n';
     users.rows.forEach((u, i) => {
-      text += `${i + 1}. ${u.is_blocked ? '🚫' : '✅'} @${u.username || '-'} (ID: ${u.telegram_id})\n   ${u.first_name || ''} | ${new Date(u.created_at).toLocaleDateString('ru-RU')}\n`;
+      text += `${i + 1}. ${u.is_blocked ? '🚫' : '✅'} @${u.username || '-'} (ID: ${u.telegram_id})\n   ${u.first_name || ''} | ${new Date(u.first_seen).toLocaleDateString('ru-RU')}\n`;
     });
     await ctx.answerCbQuery();
     await ctx.reply(text);
@@ -89,7 +94,8 @@ operatorScene.action('operator_users', async (ctx) => {
       username: ctx.from?.username,
       action: 'operator_users'
     });
-    await ctx.answerCbQuery('❌ Ошибка пользователей');
+    await ctx.scene.leave();
+    await ctx.reply('Произошла ошибка, вы возвращены в главное меню.', mainInlineMenu());
   }
 });
 
@@ -118,87 +124,100 @@ operatorScene.action('operator_message', async (ctx) => {
 operatorScene.on('text', async (ctx) => {
   const pool = ctx.scene.state.pool;
   console.log('[FSM] on_text, pool:', !!pool, 'user:', ctx.from?.id, 'username:', ctx.from?.username);
-  if ((ctx.scene.session.blockingUser || ctx.scene.session.unblockingUser) && !pool) {
-    await ctx.reply('❌ Ошибка: соединение с базой не установлено. Попробуйте выйти и зайти снова.');
-    delete ctx.scene.session.blockingUser;
-    delete ctx.scene.session.unblockingUser;
-    return;
-  }
-  const text = ctx.message.text;
-  // Блокировка
-  if (ctx.scene.session.blockingUser) {
-    const userId = parseInt(text);
-    if (isNaN(userId)) {
-      await ctx.reply('❌ Неверный ID пользователя. Попробуйте снова:');
+  try {
+    if ((ctx.scene.session.blockingUser || ctx.scene.session.unblockingUser) && !pool) {
+      await ctx.reply('❌ Ошибка: соединение с базой не установлено. Попробуйте выйти и зайти снова.');
+      delete ctx.scene.session.blockingUser;
+      delete ctx.scene.session.unblockingUser;
+      await ctx.scene.leave();
+      await ctx.reply('🏠 Главное меню.', mainInlineMenu());
       return;
     }
-    try {
-      const client = await pool.connect();
-      await client.query('UPDATE users SET is_blocked = true WHERE telegram_id = $1', [userId]);
-      client.release();
-      await ctx.reply(`✅ Пользователь ${userId} заблокирован`);
-    } catch (e) {
-      console.error('[FSM] Ошибка блокировки:', {
-        error: e.message,
-        stack: e.stack,
-        user_id: ctx.from?.id,
-        username: ctx.from?.username,
-        action: 'operator_block'
-      });
-      await ctx.reply('❌ Ошибка блокировки');
-    }
-    delete ctx.scene.session.blockingUser;
-    return;
-  }
-  // Разблокировка
-  if (ctx.scene.session.unblockingUser) {
-    const userId = parseInt(text);
-    if (isNaN(userId)) {
-      await ctx.reply('❌ Неверный ID пользователя. Попробуйте снова:');
+    const text = ctx.message.text;
+    // Блокировка
+    if (ctx.scene.session.blockingUser) {
+      const userId = parseInt(text);
+      if (isNaN(userId)) {
+        await ctx.reply('❌ Неверный ID пользователя. Попробуйте снова:');
+        return;
+      }
+      try {
+        const client = await pool.connect();
+        await client.query('UPDATE users SET is_blocked = true WHERE telegram_id = $1', [userId]);
+        client.release();
+        await ctx.reply(`✅ Пользователь ${userId} заблокирован`);
+      } catch (e) {
+        console.error('[FSM] Ошибка блокировки:', {
+          error: e.message,
+          stack: e.stack,
+          user_id: ctx.from?.id,
+          username: ctx.from?.username,
+          action: 'operator_block'
+        });
+        await ctx.reply('❌ Ошибка блокировки');
+      }
+      delete ctx.scene.session.blockingUser;
       return;
     }
-    try {
-      const client = await pool.connect();
-      await client.query('UPDATE users SET is_blocked = false WHERE telegram_id = $1', [userId]);
-      client.release();
-      await ctx.reply(`✅ Пользователь ${userId} разблокирован`);
-    } catch (e) {
-      console.error('[FSM] Ошибка разблокировки:', {
-        error: e.message,
-        stack: e.stack,
-        user_id: ctx.from?.id,
-        username: ctx.from?.username,
-        action: 'operator_unblock'
-      });
-      await ctx.reply('❌ Ошибка разблокировки');
-    }
-    delete ctx.scene.session.unblockingUser;
-    return;
-  }
-  // Отправка сообщения
-  if (ctx.scene.session.sendingMessage) {
-    const match = text.match(/^(\d+):\s*(.+)$/);
-    if (!match) {
-      await ctx.reply('❌ Неверный формат. Используйте: ID: сообщение');
+    // Разблокировка
+    if (ctx.scene.session.unblockingUser) {
+      const userId = parseInt(text);
+      if (isNaN(userId)) {
+        await ctx.reply('❌ Неверный ID пользователя. Попробуйте снова:');
+        return;
+      }
+      try {
+        const client = await pool.connect();
+        await client.query('UPDATE users SET is_blocked = false WHERE telegram_id = $1', [userId]);
+        client.release();
+        await ctx.reply(`✅ Пользователь ${userId} разблокирован`);
+      } catch (e) {
+        console.error('[FSM] Ошибка разблокировки:', {
+          error: e.message,
+          stack: e.stack,
+          user_id: ctx.from?.id,
+          username: ctx.from?.username,
+          action: 'operator_unblock'
+        });
+        await ctx.reply('❌ Ошибка разблокировки');
+      }
+      delete ctx.scene.session.unblockingUser;
       return;
     }
-    const userId = parseInt(match[1]);
-    const message = match[2];
-    try {
-      await ctx.telegram.sendMessage(userId, `📢 Сообщение от оператора:\n\n${message}`);
-      await ctx.reply(`✅ Сообщение отправлено пользователю ${userId}`);
-    } catch (e) {
-      console.error('[FSM] Ошибка отправки сообщения:', {
-        error: e.message,
-        stack: e.stack,
-        user_id: ctx.from?.id,
-        username: ctx.from?.username,
-        action: 'operator_message'
-      });
-      await ctx.reply('❌ Ошибка отправки сообщения. Возможно, пользователь заблокировал бота');
+    // Отправка сообщения
+    if (ctx.scene.session.sendingMessage) {
+      const match = text.match(/^(\d+):\s*(.+)$/);
+      if (!match) {
+        await ctx.reply('❌ Неверный формат. Используйте: ID: сообщение');
+        return;
+      }
+      const userId = parseInt(match[1]);
+      const message = match[2];
+      try {
+        await ctx.telegram.sendMessage(userId, `📢 Сообщение от оператора:\n\n${message}`);
+        await ctx.reply(`✅ Сообщение отправлено пользователю ${userId}`);
+      } catch (e) {
+        console.error('[FSM] Ошибка отправки сообщения:', {
+          error: e.message,
+          stack: e.stack,
+          user_id: ctx.from?.id,
+          username: ctx.from?.username,
+          action: 'operator_message'
+        });
+        await ctx.reply('❌ Ошибка отправки сообщения. Возможно, пользователь заблокировал бота');
+      }
+      delete ctx.scene.session.sendingMessage;
+      return;
     }
-    delete ctx.scene.session.sendingMessage;
-    return;
+  } catch (e) {
+    console.error('[FSM] Ошибка on_text:', {
+      error: e.message,
+      stack: e.stack,
+      user_id: ctx.from?.id,
+      username: ctx.from?.username
+    });
+    await ctx.scene.leave();
+    await ctx.reply('Произошла ошибка, вы возвращены в главное меню.', mainInlineMenu());
   }
 });
 
