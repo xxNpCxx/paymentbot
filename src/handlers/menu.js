@@ -95,7 +95,7 @@ export function registerMenuHandlers(bot, stage) {
     }
     await ctx.telegram.sendChatAction(ctx.chat.id, 'typing');
     await handleMyReferrals(ctx);
-    await ctx.reply('', mainInlineMenu());
+    await ctx.reply('🏠 Главное меню', mainInlineMenu());
   });
 
   // Inline-кнопки покупки: сразу переводим в FSM-сцену
@@ -128,7 +128,7 @@ export function registerMenuHandlers(bot, stage) {
     
     await ctx.answerCbQuery();
     await ctx.reply('Связь с оператором:', operatorInlineKb());
-    await ctx.reply(' ', mainInlineMenu());
+    await ctx.reply('🏠 Главное меню', mainInlineMenu());
   });
 
   bot.action('rules', async (ctx) => {
@@ -173,7 +173,7 @@ export function registerMenuHandlers(bot, stage) {
 
 🔔 Соблюдение правил — гарантия вашей безопасности и стабильной работы обменника.
 📲 При вопросах — обращайтесь к оператору.`, { parse_mode: 'Markdown' });
-    await ctx.reply('', mainInlineMenu());
+    await ctx.reply('🏠 Главное меню', mainInlineMenu());
   });
 
   bot.action('sell_btc', async (ctx) => {
