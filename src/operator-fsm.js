@@ -47,6 +47,13 @@ operatorScene.action('operator_stats', async (ctx) => {
     await ctx.answerCbQuery();
     await ctx.reply(stats);
   } catch (e) {
+    console.error('[FSM] Ошибка статистики:', {
+      error: e.message,
+      stack: e.stack,
+      user_id: ctx.from?.id,
+      username: ctx.from?.username,
+      action: 'operator_stats'
+    });
     await ctx.answerCbQuery('❌ Ошибка статистики');
   }
 });
@@ -65,6 +72,13 @@ operatorScene.action('operator_users', async (ctx) => {
     await ctx.answerCbQuery();
     await ctx.reply(text);
   } catch (e) {
+    console.error('[FSM] Ошибка пользователей:', {
+      error: e.message,
+      stack: e.stack,
+      user_id: ctx.from?.id,
+      username: ctx.from?.username,
+      action: 'operator_users'
+    });
     await ctx.answerCbQuery('❌ Ошибка пользователей');
   }
 });
@@ -106,7 +120,14 @@ operatorScene.on('text', async (ctx) => {
       await client.query('UPDATE users SET is_blocked = true WHERE telegram_id = $1', [userId]);
       client.release();
       await ctx.reply(`✅ Пользователь ${userId} заблокирован`);
-    } catch {
+    } catch (e) {
+      console.error('[FSM] Ошибка блокировки:', {
+        error: e.message,
+        stack: e.stack,
+        user_id: ctx.from?.id,
+        username: ctx.from?.username,
+        action: 'operator_block'
+      });
       await ctx.reply('❌ Ошибка блокировки');
     }
     delete ctx.scene.session.blockingUser;
@@ -124,7 +145,14 @@ operatorScene.on('text', async (ctx) => {
       await client.query('UPDATE users SET is_blocked = false WHERE telegram_id = $1', [userId]);
       client.release();
       await ctx.reply(`✅ Пользователь ${userId} разблокирован`);
-    } catch {
+    } catch (e) {
+      console.error('[FSM] Ошибка разблокировки:', {
+        error: e.message,
+        stack: e.stack,
+        user_id: ctx.from?.id,
+        username: ctx.from?.username,
+        action: 'operator_unblock'
+      });
       await ctx.reply('❌ Ошибка разблокировки');
     }
     delete ctx.scene.session.unblockingUser;
@@ -142,7 +170,14 @@ operatorScene.on('text', async (ctx) => {
     try {
       await ctx.telegram.sendMessage(userId, `📢 Сообщение от оператора:\n\n${message}`);
       await ctx.reply(`✅ Сообщение отправлено пользователю ${userId}`);
-    } catch {
+    } catch (e) {
+      console.error('[FSM] Ошибка отправки сообщения:', {
+        error: e.message,
+        stack: e.stack,
+        user_id: ctx.from?.id,
+        username: ctx.from?.username,
+        action: 'operator_message'
+      });
       await ctx.reply('❌ Ошибка отправки сообщения. Возможно, пользователь заблокировал бота');
     }
     delete ctx.scene.session.sendingMessage;
