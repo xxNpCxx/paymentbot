@@ -284,6 +284,20 @@ buyScene.action('buy_confirm', async (ctx) => {
   if (sent) {
     // Отслеживаем успешное завершение
     analytics.trackPurchaseComplete(userId, currency, amount, true);
+    // Добавляем запись о транзакции
+    try {
+      const pool = ctx.scene.state.pool || ctx.scene.session.pool || ctx.pool;
+      if (pool) {
+        await pool.query(
+          'INSERT INTO transactions (user_id, amount, currency) VALUES ($1, $2, $3)',
+          [userId, amount, currency]
+        );
+      } else {
+        console.warn('[transactions] Не удалось получить pool для записи транзакции');
+      }
+    } catch (e) {
+      console.error('[transactions] Ошибка при добавлении транзакции:', e);
+    }
     // Сообщаем пользователю, не удаляя предыдущее сообщение и не вызывая главное меню
     await ctx.reply(`Ваша заявка отправлена оператору. Ожидайте ответа от @${operatorUsername}.`);
   } else {
