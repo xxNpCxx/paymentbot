@@ -1,7 +1,7 @@
 import { Telegraf, session, Scenes } from 'telegraf';
 import express from 'express';
-import { BOT_TOKEN, OPERATOR_USERNAME, CURRENCIES } from './config.js';
-import { mainMenu, mainInlineMenu, mainMenuButton, mainReplyMenu } from './keyboards.js';
+import { BOT_TOKEN, CURRENCIES } from './config.js';
+import { mainInlineMenu, mainMenuButton } from './keyboards.js';
 import { buyScene } from './handlers/buy.js';
 import { registerMenuHandlers } from './handlers/menu.js';
 import analytics from './analytics.js';
@@ -86,7 +86,6 @@ bot.hears('🏠 Главное меню', async (ctx) => {
     if (ctx.scene) {
       await ctx.scene.leave();
     }
-    const isUserOperator = isOperator(ctx);
     await ctx.reply('🏠 Главное меню', mainInlineMenu());
   } catch (error) {
     console.error('Ошибка при возврате в главное меню:', error);
@@ -110,7 +109,6 @@ bot.action('main_menu', async (ctx) => {
     if (ctx.scene) {
       await ctx.scene.leave();
     }
-    const isUserOperator = isOperator(ctx);
     await ctx.reply('🏠 Главное меню', mainInlineMenu());
   } catch (error) {
     console.error('Ошибка при возврате в главное меню:', error);

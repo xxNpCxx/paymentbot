@@ -1,9 +1,9 @@
-import { mainInlineMenu, operatorInlineKb, newsInlineKb, mainReplyMenu } from '../keyboards.js';
+import { mainInlineMenu, operatorInlineKb, mainReplyMenu } from '../keyboards.js';
 import { OPERATOR_USERNAME, OPERATOR_CHAT_ID, BOT_TOKEN, CURRENCIES } from '../config.js';
 import analytics from '../analytics.js';
 import { addReferral, getReferralCount, getReferralLink } from '../referrals.pg.js';
 import { getCryptoToUsdt } from '../crypto-utils.js';
-import { isOperator } from '../operator-utils.js';
+import { isOperator, getOperatorChatId } from '../operator-utils.js';
 
 export function registerMenuHandlers(bot, stage) {
   bot.start(async (ctx) => {
@@ -61,7 +61,6 @@ export function registerMenuHandlers(bot, stage) {
     }
     
     // Используем специальную клавиатуру для операторов
-    const isUserOperator = isOperator(ctx);
     await ctx.reply('Добро пожаловать! Выберите действие:', mainInlineMenu());
   });
 

@@ -1,6 +1,7 @@
 import { Scenes, Markup } from 'telegraf';
 import { mainInlineMenu, mainMenuButton, inlineWithMainMenu } from '../keyboards.js';
 import { OPERATOR_USERNAME, OPERATOR_CHAT_ID, BOT_TOKEN } from '../config.js';
+import { getOperatorChatId } from '../operator-utils.js';
 import analytics from '../analytics.js';
 import { getCryptoToUsdt, getUsdtToRub, validateAmount, calcTotalRub, validateWalletAddress } from '../crypto-utils.js';
 

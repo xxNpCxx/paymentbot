@@ -45,4 +45,33 @@ export function getOperatorsList() {
   });
   
   return operators;
+}
+
+// Получение chat_id оператора по username через Telegram API
+export async function getOperatorChatId(username, botToken) {
+  try {
+    if (!username || !botToken) {
+      console.warn('getOperatorChatId: отсутствуют username или botToken');
+      return null;
+    }
+    
+    // Убираем @ если есть
+    const cleanUsername = username.replace('@', '');
+    
+    // Используем Telegram Bot API для получения информации о пользователе
+    const response = await fetch(`https://api.telegram.org/bot${botToken}/getChat?chat_id=@${cleanUsername}`);
+    const data = await response.json();
+    
+    if (data.ok && data.result) {
+      const chatId = data.result.id;
+      console.log(`✅ Получен chat_id для @${cleanUsername}: ${chatId}`);
+      return chatId;
+    } else {
+      console.warn(`❌ Не удалось получить chat_id для @${cleanUsername}:`, data.description);
+      return null;
+    }
+  } catch (error) {
+    console.error('Ошибка при получении chat_id оператора:', error);
+    return null;
+  }
 } 
