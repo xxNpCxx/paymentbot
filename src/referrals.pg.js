@@ -1,10 +1,4 @@
-import pkg from 'pg';
-const { Pool } = pkg;
-
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : false
-});
+import { pool } from './config.js';
 
 export async function addReferral(referrerId, referredId) {
   if (referrerId === referredId) return false;

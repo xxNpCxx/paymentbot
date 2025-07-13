@@ -14,7 +14,6 @@ if (!BOT_TOKEN) {
   process.exit(1);
 }
 
-// Убираем создание pool здесь, так как он теперь импортируется
 console.log('[INIT] pool created:', !!pool);
 
 const bot = new Telegraf(BOT_TOKEN);

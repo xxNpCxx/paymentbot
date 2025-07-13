@@ -1,9 +1,15 @@
 import { mainInlineMenu, operatorInlineKb, mainReplyMenu } from '../keyboards.js';
-import { OPERATOR_USERNAME, OPERATOR_CHAT_ID, BOT_TOKEN, CURRENCIES } from '../config.js';
+import { OPERATOR_USERNAME, OPERATOR_CHAT_ID, BOT_TOKEN, CURRENCIES, pool } from '../config.js';
 import analytics from '../analytics.js';
 import { addReferral, getReferralCount, getReferralLink } from '../referrals.pg.js';
 import { getCryptoToUsdt } from '../crypto-utils.js';
 import { isOperator, getOperatorChatId } from '../operator-utils.js';
+
+// Проверяем, что pool импортирован корректно
+if (!pool) {
+  console.error('[menu.js] pool не импортирован из config.js');
+  throw new Error('pool is not defined - импорт из config.js не работает');
+}
 
 export function registerMenuHandlers(bot, stage) {
   bot.start(async (ctx) => {

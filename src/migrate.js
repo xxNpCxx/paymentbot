@@ -1,12 +1,6 @@
-import pkg from 'pg';
 import fs from 'fs';
 import path from 'path';
-const { Pool } = pkg;
-
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : false,
-});
+import { pool } from './config.js';
 
 async function ensureMigrationsTable() {
   await pool.query(`
