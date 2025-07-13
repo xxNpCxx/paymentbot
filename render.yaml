@@ -36,4 +36,3 @@ databases:
     databaseName: tgpaybot
     user: tgpaybot_user
     plan: basic-1gb
-    storageGB: 5 
