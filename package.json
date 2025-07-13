@@ -1,6 +1,6 @@
 {
   "name": "tgpaybot",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Telegram bot for crypto exchange with referral system, earnings tracking, and operator panel",
   "main": "src/bot.js",
   "type": "module",

@@ -81,24 +81,15 @@ export function registerMenuHandlers(bot, stage) {
       const count = await getReferralCount(userId);
       const botUsername = ctx.botInfo?.username || (ctx.telegram && ctx.telegram.botInfo && ctx.telegram.botInfo.username);
       const link = botUsername ? getReferralLink(botUsername, userId) : '—';
-      await ctx.reply(`👥 Вы пригласили: ${count} чел.\nВаша реферальная ссылка:\n${link}`);
-    } catch (err) {
-      console.error('[referrals] Ошибка получения статистики:', err);
-      await ctx.reply('Ошибка получения статистики рефералов. Попробуйте позже.');
-    }
-  }
-
-  // --- Логика для /my_earnings и кнопок ---
-  async function handleMyEarnings(ctx) {
-    try {
-      const userId = ctx.from.id;
-      const username = ctx.from.username;
+      // Сначала ссылка
+      await ctx.reply(
+        `👥 Вы пригласили: ${count} чел.\nВаша реферальная ссылка:\n${link}`,
+        { disable_web_page_preview: true }
+      );
+      // Затем начисления
       const stats = await getReferralEarningsStats(userId);
       const earnings = await getReferralEarnings(userId, null, 10);
-      
-      // Отслеживаем просмотр начислений
-      analytics.trackReferralEarningsViewed(userId, username, stats.total_earnings, stats.pending_amount || 0);
-      
+      analytics.trackReferralEarningsViewed(userId, ctx.from.username, stats.total_earnings, stats.pending_amount || 0);
       let text = '💰 Ваши реферальные начисления:\n\n';
       text += `📊 Статистика:\n`;
       text += `• Всего начислений: ${stats.total_earnings}\n`;
@@ -106,7 +97,6 @@ export function registerMenuHandlers(bot, stage) {
       text += `• Выплачено: ${stats.paid_earnings}\n`;
       text += `• Сумма к выплате: ${stats.pending_amount || 0} RUB\n`;
       text += `• Общая сумма: ${stats.total_amount || 0} RUB\n\n`;
-      
       if (earnings.length > 0) {
         text += `📋 Последние начисления:\n`;
         earnings.forEach((earning, i) => {
@@ -115,7 +105,6 @@ export function registerMenuHandlers(bot, stage) {
             'PAID': '✅',
             'CANCELLED': '❌'
           }[earning.status] || '❓';
-          
           text += `${i + 1}. ${statusEmoji} ${earning.commission_amount} RUB\n`;
           text += `   Сделка #${earning.deal_id} | ${earning.currency}\n`;
           text += `   Дата: ${new Date(earning.created_at).toLocaleDateString('ru-RU')}\n\n`;
@@ -123,22 +112,17 @@ export function registerMenuHandlers(bot, stage) {
       } else {
         text += `У вас пока нет начислений. Приглашайте друзей!`;
       }
-      
-      // Добавляем кнопку для запроса выплаты
-      const keyboard = {
-        inline_keyboard: []
-      };
-      
+      // Кнопка для запроса выплаты
+      const keyboard = { inline_keyboard: [] };
       if (stats.pending_amount && stats.pending_amount >= 100) {
         keyboard.inline_keyboard.push([
           { text: '💸 Запросить выплату', callback_data: 'request_withdrawal' }
         ]);
       }
-      
       await ctx.reply(text, keyboard.inline_keyboard.length > 0 ? keyboard : undefined);
     } catch (err) {
-      console.error('[earnings] Ошибка получения начислений:', err);
-      await ctx.reply('Ошибка получения начислений. Попробуйте позже.');
+      console.error('[referrals] Ошибка получения статистики:', err);
+      await ctx.reply('Ошибка получения статистики рефералов. Попробуйте позже.');
     }
   }
 
@@ -158,24 +142,6 @@ export function registerMenuHandlers(bot, stage) {
     }
     await ctx.telegram.sendChatAction(ctx.chat.id, 'typing');
     await handleMyReferrals(ctx);
-  });
-
-  // Кнопка "Мои начисления" (reply-клавиатура)
-  bot.hears('Мои начисления', async (ctx) => {
-    if (ctx.scene) {
-      await ctx.scene.leave();
-    }
-    await handleMyEarnings(ctx);
-  });
-
-  // Кнопка "Мои начисления" (inline-клавиатура)
-  bot.action('my_earnings', async (ctx) => {
-    await ctx.answerCbQuery();
-    if (ctx.scene) {
-      await ctx.scene.leave();
-    }
-    await ctx.telegram.sendChatAction(ctx.chat.id, 'typing');
-    await handleMyEarnings(ctx);
   });
 
   // Inline-кнопки покупки: переводим в новую FSM-сцену сделок
