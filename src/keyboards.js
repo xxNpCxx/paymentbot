@@ -3,29 +3,29 @@ import { NEWS_CHANNEL, OPERATOR_USERNAME, CURRENCIES } from './config.js';
 
 // Чистая функция для формирования массива кнопок главного меню
 export function buildMainMenuRows(currencies = CURRENCIES) {
-  const buyRows = Object.keys(currencies).map(cur => [`Купить ${cur}`]);
+  const buyRows = Object.keys(currencies).map(cur => [`💸 Купить ${cur}`]);
   return [
     ...buyRows,
-    ['Рефферальная система'],
-    ['Поддержка оператора'],
-    ['Правила'],
-    ['Продать биткойн'],
-    ['Новостной канал'],
-    ['Отзывы'],
+    ['👥 Рефферальная система'],
+    ['🆘 Поддержка оператора'],
+    ['📜 Правила'],
+    ['💰 Продать биткойн'],
+    ['📰 Новостной канал'],
+    ['⭐️ Отзывы'],
   ];
 }
 
 // Чистая функция для формирования массива inline-кнопок главного меню
 export function buildMainInlineMenuRows(currencies = CURRENCIES, newsChannel = NEWS_CHANNEL) {
-  const buyRows = Object.keys(currencies).map(cur => [{ text: `Купить ${cur}`, callback_data: `buy_${cur}` }]);
+  const buyRows = Object.keys(currencies).map(cur => [{ text: `💸 Купить ${cur}`, callback_data: `buy_${cur}` }]);
   return [
     ...buyRows,
-    [{ text: 'Рефферальная система', callback_data: 'referral_system' }],
-    [{ text: 'Поддержка оператора', callback_data: 'support' }],
-    [{ text: 'Правила', callback_data: 'rules' }],
-    [{ text: 'Продать биткойн', callback_data: 'sell_btc' }],
-    [{ text: 'Новостной канал', url: newsChannel }],
-    [{ text: 'Отзывы', url: 'https://t.me/review413n_obmen' }],
+    [{ text: '👥 Рефферальная система', callback_data: 'referral_system' }],
+    [{ text: '🆘 Поддержка оператора', callback_data: 'support' }],
+    [{ text: '📜 Правила', callback_data: 'rules' }],
+    [{ text: '💰 Продать биткойн', callback_data: 'sell_btc' }],
+    [{ text: '📰 Новостной канал', url: newsChannel }],
+    [{ text: '⭐️ Отзывы', url: 'https://t.me/review413n_obmen' }],
   ];
 }
 
