@@ -35,4 +35,4 @@ databases:
   - name: tgpaybot-db
     databaseName: tgpaybot
     user: tgpaybot_user
-    plan: starter 
+    plan: standard 
