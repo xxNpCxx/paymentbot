@@ -424,6 +424,61 @@ class Analytics {
       event_type: 'processing_time'
     });
   }
+
+  // Отслеживание создания реферального начисления
+  trackReferralEarningCreated(referrerId, username, dealId, dealAmount, commissionAmount, currency) {
+    this.trackUserEventWithDetails('referral_earning_created', referrerId, username, {
+      deal_id: dealId,
+      deal_amount: dealAmount,
+      commission_amount: commissionAmount,
+      commission_rate: 0.25,
+      currency: currency.toUpperCase(),
+      event_category: 'referral',
+      event_type: 'earning_created'
+    });
+  }
+
+  // Отслеживание запроса выплаты реферальных начислений
+  trackReferralWithdrawalRequested(userId, username, pendingAmount, pendingCount) {
+    this.trackUserEventWithDetails('referral_withdrawal_requested', userId, username, {
+      pending_amount: pendingAmount,
+      pending_count: pendingCount,
+      event_category: 'referral',
+      event_type: 'withdrawal_requested'
+    });
+  }
+
+  // Отслеживание выплаты реферального начисления
+  trackReferralEarningPaid(referrerId, username, earningId, commissionAmount, dealId) {
+    this.trackUserEventWithDetails('referral_earning_paid', referrerId, username, {
+      earning_id: earningId,
+      commission_amount: commissionAmount,
+      deal_id: dealId,
+      event_category: 'referral',
+      event_type: 'earning_paid'
+    });
+  }
+
+  // Отслеживание отмены реферального начисления
+  trackReferralEarningCancelled(referrerId, username, earningId, dealId, reason) {
+    this.trackUserEventWithDetails('referral_earning_cancelled', referrerId, username, {
+      earning_id: earningId,
+      deal_id: dealId,
+      cancellation_reason: reason,
+      event_category: 'referral',
+      event_type: 'earning_cancelled'
+    });
+  }
+
+  // Отслеживание просмотра реферальных начислений
+  trackReferralEarningsViewed(userId, username, totalEarnings, pendingAmount) {
+    this.trackUserEventWithDetails('referral_earnings_viewed', userId, username, {
+      total_earnings: totalEarnings,
+      pending_amount: pendingAmount,
+      event_category: 'referral',
+      event_type: 'earnings_viewed'
+    });
+  }
 }
 
 // Создаём и экспортируем экземпляр

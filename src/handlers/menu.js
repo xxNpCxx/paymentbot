@@ -2,6 +2,7 @@ import { mainInlineMenu, operatorInlineKb, mainReplyMenu } from '../keyboards.js
 import { OPERATOR_USERNAME, OPERATOR_CHAT_ID, BOT_TOKEN, CURRENCIES, pool } from '../config.js';
 import analytics from '../analytics.js';
 import { addReferral, getReferralCount, getReferralLink } from '../referrals.pg.js';
+import { getReferralEarnings, getReferralEarningsStats } from '../referral-earnings.pg.js';
 import { getCryptoToUsdt } from '../crypto-utils.js';
 import { isOperator, getOperatorChatId } from '../operator-utils.js';
 import { getUserDeals } from '../deals.pg.js';
@@ -87,6 +88,60 @@ export function registerMenuHandlers(bot, stage) {
     }
   }
 
+  // --- Логика для /my_earnings и кнопок ---
+  async function handleMyEarnings(ctx) {
+    try {
+      const userId = ctx.from.id;
+      const username = ctx.from.username;
+      const stats = await getReferralEarningsStats(userId);
+      const earnings = await getReferralEarnings(userId, null, 10);
+      
+      // Отслеживаем просмотр начислений
+      analytics.trackReferralEarningsViewed(userId, username, stats.total_earnings, stats.pending_amount || 0);
+      
+      let text = '💰 Ваши реферальные начисления:\n\n';
+      text += `📊 Статистика:\n`;
+      text += `• Всего начислений: ${stats.total_earnings}\n`;
+      text += `• Ожидает выплаты: ${stats.pending_earnings}\n`;
+      text += `• Выплачено: ${stats.paid_earnings}\n`;
+      text += `• Сумма к выплате: ${stats.pending_amount || 0} RUB\n`;
+      text += `• Общая сумма: ${stats.total_amount || 0} RUB\n\n`;
+      
+      if (earnings.length > 0) {
+        text += `📋 Последние начисления:\n`;
+        earnings.forEach((earning, i) => {
+          const statusEmoji = {
+            'PENDING': '⏳',
+            'PAID': '✅',
+            'CANCELLED': '❌'
+          }[earning.status] || '❓';
+          
+          text += `${i + 1}. ${statusEmoji} ${earning.commission_amount} RUB\n`;
+          text += `   Сделка #${earning.deal_id} | ${earning.currency}\n`;
+          text += `   Дата: ${new Date(earning.created_at).toLocaleDateString('ru-RU')}\n\n`;
+        });
+      } else {
+        text += `У вас пока нет начислений. Приглашайте друзей!`;
+      }
+      
+      // Добавляем кнопку для запроса выплаты
+      const keyboard = {
+        inline_keyboard: []
+      };
+      
+      if (stats.pending_amount && stats.pending_amount >= 100) {
+        keyboard.inline_keyboard.push([
+          { text: '💸 Запросить выплату', callback_data: 'request_withdrawal' }
+        ]);
+      }
+      
+      await ctx.reply(text, keyboard.inline_keyboard.length > 0 ? keyboard : undefined);
+    } catch (err) {
+      console.error('[earnings] Ошибка получения начислений:', err);
+      await ctx.reply('Ошибка получения начислений. Попробуйте позже.');
+    }
+  }
+
   // Кнопка "Рефферальная система" (reply-клавиатура)
   bot.hears('Рефферальная система', async (ctx) => {
     if (ctx.scene) {
@@ -103,6 +158,24 @@ export function registerMenuHandlers(bot, stage) {
     }
     await ctx.telegram.sendChatAction(ctx.chat.id, 'typing');
     await handleMyReferrals(ctx);
+  });
+
+  // Кнопка "Мои начисления" (reply-клавиатура)
+  bot.hears('Мои начисления', async (ctx) => {
+    if (ctx.scene) {
+      await ctx.scene.leave();
+    }
+    await handleMyEarnings(ctx);
+  });
+
+  // Кнопка "Мои начисления" (inline-клавиатура)
+  bot.action('my_earnings', async (ctx) => {
+    await ctx.answerCbQuery();
+    if (ctx.scene) {
+      await ctx.scene.leave();
+    }
+    await ctx.telegram.sendChatAction(ctx.chat.id, 'typing');
+    await handleMyEarnings(ctx);
   });
 
   // Inline-кнопки покупки: переводим в новую FSM-сцену сделок
@@ -293,6 +366,135 @@ export function registerMenuHandlers(bot, stage) {
     } catch (err) {
       console.error('[menu] Ошибка получения сделок пользователя:', err);
       await ctx.reply('Ошибка получения сделок. Попробуйте позже.');
+    }
+  });
+
+  // Команда для просмотра реферальных начислений
+  bot.command('my_earnings', async (ctx) => {
+    const userId = ctx.from.id;
+    try {
+      const stats = await getReferralEarningsStats(userId);
+      const earnings = await getReferralEarnings(userId, null, 10);
+      
+      let text = '💰 Ваши реферальные начисления:\n\n';
+      text += `📊 Статистика:\n`;
+      text += `• Всего начислений: ${stats.total_earnings}\n`;
+      text += `• Ожидает выплаты: ${stats.pending_earnings}\n`;
+      text += `• Выплачено: ${stats.paid_earnings}\n`;
+      text += `• Сумма к выплате: ${stats.pending_amount || 0} RUB\n`;
+      text += `• Общая сумма: ${stats.total_amount || 0} RUB\n\n`;
+      
+      if (earnings.length > 0) {
+        text += `📋 Последние начисления:\n`;
+        earnings.forEach((earning, i) => {
+          const statusEmoji = {
+            'PENDING': '⏳',
+            'PAID': '✅',
+            'CANCELLED': '❌'
+          }[earning.status] || '❓';
+          
+          text += `${i + 1}. ${statusEmoji} ${earning.commission_amount} RUB\n`;
+          text += `   Сделка #${earning.deal_id} | ${earning.currency}\n`;
+          text += `   Дата: ${new Date(earning.created_at).toLocaleDateString('ru-RU')}\n\n`;
+        });
+      } else {
+        text += `У вас пока нет начислений. Приглашайте друзей!`;
+      }
+      
+      await ctx.reply(text);
+    } catch (err) {
+      console.error('[menu] Ошибка получения начислений:', err);
+      await ctx.reply('Ошибка получения начислений. Попробуйте позже.');
+    }
+  });
+
+  // Команда для запроса выплаты
+  bot.command('withdraw_earnings', async (ctx) => {
+    const userId = ctx.from.id;
+    try {
+      const stats = await getReferralEarningsStats(userId);
+      
+      if (!stats.pending_amount || stats.pending_amount < 100) {
+        await ctx.reply('❌ Минимальная сумма для выплаты: 100 RUB\n\n' +
+                       `Ваш баланс: ${stats.pending_amount || 0} RUB`);
+        return;
+      }
+      
+      // Здесь будет логика для создания заявки на выплату
+      // Пока просто уведомляем оператора
+      const operatorUsername = OPERATOR_USERNAME ? OPERATOR_USERNAME.replace('@', '') : 'оператора';
+      const userDisplayName = ctx.from?.username ? `@${ctx.from.username}` : (ctx.from?.id ? `tg://user?id=${ctx.from.id}` : 'неизвестно');
+      
+      let operatorTarget;
+      if (OPERATOR_CHAT_ID) {
+        operatorTarget = OPERATOR_CHAT_ID;
+      } else {
+        const operatorChatId = await getOperatorChatId(operatorUsername, BOT_TOKEN);
+        operatorTarget = operatorChatId || `@${operatorUsername}`;
+      }
+      
+      await ctx.telegram.sendMessage(
+        operatorTarget,
+        `💰 Запрос на выплату реферальных начислений!\n\n` +
+        `Пользователь: ${userDisplayName}\n` +
+        `Сумма к выплате: ${stats.pending_amount} RUB\n` +
+        `Количество начислений: ${stats.pending_earnings}\n\n` +
+        `Для обработки используйте команду /pay_earnings ${userId}`
+      );
+      
+      await ctx.reply(`✅ Заявка на выплату ${stats.pending_amount} RUB отправлена оператору.\n\n` +
+                      `Ожидайте обработки в течение 24 часов.`);
+      
+    } catch (err) {
+      console.error('[menu] Ошибка запроса выплаты:', err);
+      await ctx.reply('Ошибка создания заявки на выплату. Попробуйте позже.');
+    }
+  });
+
+  // Обработчик кнопки "Запросить выплату"
+  bot.action('request_withdrawal', async (ctx) => {
+    const userId = ctx.from.id;
+    const username = ctx.from.username;
+    try {
+      const stats = await getReferralEarningsStats(userId);
+      
+      if (!stats.pending_amount || stats.pending_amount < 100) {
+        await ctx.answerCbQuery('❌ Минимальная сумма для выплаты: 100 RUB');
+        return;
+      }
+      
+      // Отслеживаем запрос на выплату
+      analytics.trackReferralWithdrawalRequested(userId, username, stats.pending_amount, stats.pending_earnings);
+      
+      // Уведомляем оператора
+      const operatorUsername = OPERATOR_USERNAME ? OPERATOR_USERNAME.replace('@', '') : 'оператора';
+      const userDisplayName = ctx.from?.username ? `@${ctx.from.username}` : (ctx.from?.id ? `tg://user?id=${ctx.from.id}` : 'неизвестно');
+      
+      let operatorTarget;
+      if (OPERATOR_CHAT_ID) {
+        operatorTarget = OPERATOR_CHAT_ID;
+      } else {
+        const operatorChatId = await getOperatorChatId(operatorUsername, BOT_TOKEN);
+        operatorTarget = operatorChatId || `@${operatorUsername}`;
+      }
+      
+      await ctx.telegram.sendMessage(
+        operatorTarget,
+        `💰 Запрос на выплату реферальных начислений!\n\n` +
+        `Пользователь: ${userDisplayName}\n` +
+        `Сумма к выплате: ${stats.pending_amount} RUB\n` +
+        `Количество начислений: ${stats.pending_earnings}\n\n` +
+        `Для обработки используйте команду /pay_earnings ${userId}`
+      );
+      
+      await ctx.answerCbQuery('✅ Заявка отправлена оператору');
+      await ctx.editMessageText(
+        ctx.callbackQuery.message.text + '\n\n✅ Заявка на выплату отправлена оператору. Ожидайте обработки в течение 24 часов.'
+      );
+      
+    } catch (err) {
+      console.error('[menu] Ошибка запроса выплаты:', err);
+      await ctx.answerCbQuery('❌ Ошибка создания заявки');
     }
   });
 } 

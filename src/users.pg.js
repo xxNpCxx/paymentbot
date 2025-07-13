@@ -32,4 +32,18 @@ export async function upsertUser(ctx) {
     console.error('[users][pg] Ошибка upsert:', err);
     return false;
   }
+}
+
+// Получение пользователя по telegram_id
+export async function getUserByTelegramId(telegramId) {
+  try {
+    const result = await pool.query(
+      'SELECT * FROM users WHERE telegram_id = $1',
+      [telegramId]
+    );
+    return result.rows[0] || null;
+  } catch (err) {
+    console.error('[users][pg] Ошибка получения пользователя:', err);
+    return null;
+  }
 } 

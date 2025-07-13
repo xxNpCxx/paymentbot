@@ -7,6 +7,7 @@ export function buildMainMenuRows(currencies = CURRENCIES) {
   return [
     ...buyRows,
     ['Рефферальная система'],
+    ['Мои начисления'],
     ['Поддержка оператора'],
     ['Правила'],
     ['Продать биткойн'],
@@ -21,6 +22,7 @@ export function buildMainInlineMenuRows(currencies = CURRENCIES, newsChannel = N
   return [
     ...buyRows,
     [{ text: 'Рефферальная система', callback_data: 'referral_system' }],
+    [{ text: '💰 Мои начисления', callback_data: 'my_earnings' }],
     [{ text: 'Поддержка оператора', callback_data: 'support' }],
     [{ text: 'Правила', callback_data: 'rules' }],
     [{ text: 'Продать биткойн', callback_data: 'sell_btc' }],

@@ -11,6 +11,11 @@ import {
   getDealsStats,
   DEAL_STATUS 
 } from './deals.pg.js';
+import { 
+  getPendingEarnings, 
+  markEarningAsPaid, 
+  getReferralEarningsStats 
+} from './referral-earnings.pg.js';
 
 /**
  * FSM оператора для панели управления
@@ -36,6 +41,7 @@ operatorScene.enter(async (ctx) => {
           [{ text: '📊 Статистика', callback_data: 'operator_stats' }],
           [{ text: '💰 Сделки', callback_data: 'operator_deals' }],
           [{ text: '👥 Пользователи', callback_data: 'operator_users' }],
+          [{ text: '💸 Реферальные выплаты', callback_data: 'operator_earnings' }],
           [{ text: '🔒 Блокировка пользователя', callback_data: 'operator_block' }],
           [{ text: '🔓 Разблокировка пользователя', callback_data: 'operator_unblock' }],
           [{ text: '📝 Отправить сообщение', callback_data: 'operator_message' }],
@@ -363,6 +369,38 @@ operatorScene.action('operator_deals', async (ctx) => {
   } catch (e) {
     console.error('[FSM] Ошибка получения сделок:', e);
     await ctx.reply('Ошибка получения сделок.');
+  }
+});
+
+// Реферальные выплаты
+operatorScene.action('operator_earnings', async (ctx) => {
+  try {
+    const pendingEarnings = await getPendingEarnings(20);
+    
+    if (pendingEarnings.length === 0) {
+      await ctx.answerCbQuery();
+      await ctx.reply('💸 Нет ожидающих выплат реферальных начислений.');
+      return;
+    }
+    
+    let text = '💸 Ожидающие реферальные выплаты:\n\n';
+    let totalAmount = 0;
+    
+    pendingEarnings.forEach((earning, i) => {
+      totalAmount += parseFloat(earning.commission_amount);
+      text += `${i + 1}. @${earning.username || 'unknown'} (ID: ${earning.referrer_id})\n`;
+      text += `   💰 ${earning.commission_amount} RUB за сделку #${earning.deal_id}\n`;
+      text += `   📅 ${new Date(earning.created_at).toLocaleDateString('ru-RU')}\n`;
+      text += `   🔗 /pay_earning_${earning.id}\n\n`;
+    });
+    
+    text += `\n💰 Общая сумма к выплате: ${totalAmount.toFixed(2)} RUB`;
+    
+    await ctx.answerCbQuery();
+    await ctx.reply(text);
+  } catch (e) {
+    console.error('[FSM] Ошибка получения реферальных выплат:', e);
+    await ctx.reply('Ошибка получения реферальных выплат.');
   }
 });
 

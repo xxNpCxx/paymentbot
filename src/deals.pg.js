@@ -107,6 +107,23 @@ export async function cancelDeal(dealId, cancelledBy, reason = null) {
        RETURNING *`,
       [dealId, status, cancelledBy, reason]
     );
+    
+    // Отменяем реферальное начисление при отмене сделки
+    if (result.rows[0]) {
+      try {
+        const { getEarningByDealId, cancelEarning } = await import('./referral-earnings.pg.js');
+        const earning = await getEarningByDealId(dealId);
+        
+        if (earning && earning.status === 'PENDING') {
+          await cancelEarning(earning.id, earning.referrer_id);
+          console.log(`[deals] Реферальное начисление ${earning.id} отменено при отмене сделки ${dealId}`);
+        }
+      } catch (earningError) {
+        console.error('[deals] Ошибка отмены реферального начисления:', earningError);
+        // Не прерываем отмену сделки из-за ошибки начисления
+      }
+    }
+    
     return result.rows[0];
   } catch (err) {
     console.error('[deals] Ошибка отмены сделки:', err);
@@ -124,6 +141,18 @@ export async function completeDeal(dealId, transactionUrl = null) {
        RETURNING *`,
       [dealId, DEAL_STATUS.SUCCESS, transactionUrl]
     );
+    
+    // Создаём реферальное начисление при успешном завершении сделки
+    if (result.rows[0]) {
+      try {
+        const { createReferralEarning } = await import('./referral-earnings.pg.js');
+        await createReferralEarning(dealId, result.rows[0].fiat_amount, result.rows[0].currency);
+      } catch (earningError) {
+        console.error('[deals] Ошибка создания реферального начисления:', earningError);
+        // Не прерываем завершение сделки из-за ошибки начисления
+      }
+    }
+    
     return result.rows[0];
   } catch (err) {
     console.error('[deals] Ошибка завершения сделки:', err);

@@ -10,6 +10,7 @@ import { upsertUser } from './users.pg.js';
 import { operatorScene } from './operator-fsm.js';
 import { isOperator } from './operator-utils.js';
 import { startAutoCancelScheduler } from './deal-auto-cancel.js';
+import { markEarningAsPaid, getReferralEarningsStats } from './referral-earnings.pg.js';
 
 if (!BOT_TOKEN) {
   console.error('BOT_TOKEN не задан в .env');
@@ -196,6 +197,103 @@ bot.command('myid', async (ctx) => {
     `💡 Для копирования Chat ID выделите число выше`;
   
   await ctx.reply(message, { parse_mode: 'Markdown' });
+});
+
+// Команда для выплаты реферального начисления (только для операторов)
+bot.command(/^pay_earning_(\d+)$/, async (ctx) => {
+  if (!isOperator(ctx)) {
+    await ctx.reply('❌ У вас нет прав оператора');
+    return;
+  }
+  
+  const earningId = parseInt(ctx.match[1]);
+  
+  try {
+    // Получаем статистику пользователя для проверки
+    const stats = await getReferralEarningsStats(ctx.from.id);
+    
+    // Отмечаем начисление как выплаченное
+    const earning = await markEarningAsPaid(earningId, ctx.from.id);
+    
+    await ctx.reply(`✅ Реферальное начисление #${earningId} отмечено как выплаченное.\n\n` +
+                    `💰 Сумма: ${earning.commission_amount} RUB\n` +
+                    `👤 Реферер: ${earning.referrer_id}\n` +
+                    `📅 Дата: ${new Date(earning.paid_at).toLocaleDateString('ru-RU')}`);
+    
+    // Уведомляем реферера о выплате
+    try {
+      await ctx.telegram.sendMessage(
+        earning.referrer_id,
+        `💰 Ваше реферальное начисление выплачено!\n\n` +
+        `💵 Сумма: ${earning.commission_amount} RUB\n` +
+        `📋 Сделка: #${earning.deal_id}\n` +
+        `📅 Дата выплаты: ${new Date(earning.paid_at).toLocaleDateString('ru-RU')}\n\n` +
+        `Спасибо за приглашение друзей!`
+      );
+    } catch (notifyError) {
+      console.warn(`Не удалось уведомить пользователя ${earning.referrer_id} о выплате:`, notifyError.message);
+    }
+    
+  } catch (err) {
+    console.error('[bot] Ошибка выплаты начисления:', err);
+    await ctx.reply(`❌ Ошибка выплаты начисления: ${err.message}`);
+  }
+});
+
+// Команда для массовой выплаты всех начислений пользователя
+bot.command(/^pay_earnings_(\d+)$/, async (ctx) => {
+  if (!isOperator(ctx)) {
+    await ctx.reply('❌ У вас нет прав оператора');
+    return;
+  }
+  
+  const userId = parseInt(ctx.match[1]);
+  
+  try {
+    const stats = await getReferralEarningsStats(userId);
+    
+    if (!stats.pending_amount || stats.pending_amount <= 0) {
+      await ctx.reply(`❌ У пользователя ${userId} нет невыплаченных начислений.`);
+      return;
+    }
+    
+    // Получаем все невыплаченные начисления пользователя
+    const { getReferralEarnings } = await import('./referral-earnings.pg.js');
+    const pendingEarnings = await getReferralEarnings(userId, 'PENDING');
+    
+    let paidCount = 0;
+    let totalAmount = 0;
+    
+    for (const earning of pendingEarnings) {
+      try {
+        await markEarningAsPaid(earning.id, earning.referrer_id);
+        paidCount++;
+        totalAmount += parseFloat(earning.commission_amount);
+      } catch (err) {
+        console.error(`Ошибка выплаты начисления ${earning.id}:`, err);
+      }
+    }
+    
+    await ctx.reply(`✅ Выплачено ${paidCount} начислений на сумму ${totalAmount.toFixed(2)} RUB пользователю ${userId}.`);
+    
+    // Уведомляем пользователя
+    try {
+      await ctx.telegram.sendMessage(
+        userId,
+        `💰 Все ваши реферальные начисления выплачены!\n\n` +
+        `💵 Сумма: ${totalAmount.toFixed(2)} RUB\n` +
+        `📋 Количество: ${paidCount} начислений\n` +
+        `📅 Дата: ${new Date().toLocaleDateString('ru-RU')}\n\n` +
+        `Спасибо за приглашение друзей!`
+      );
+    } catch (notifyError) {
+      console.warn(`Не удалось уведомить пользователя ${userId} о выплате:`, notifyError.message);
+    }
+    
+  } catch (err) {
+    console.error('[bot] Ошибка массовой выплаты:', err);
+    await ctx.reply(`❌ Ошибка массовой выплаты: ${err.message}`);
+  }
 });
 
 // Выводим chat_id пользователя в консоль при любом сообщении
