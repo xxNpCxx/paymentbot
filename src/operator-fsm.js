@@ -2,6 +2,15 @@ import { Scenes } from 'telegraf';
 import { isOperator } from './operator-utils.js';
 import { mainInlineMenu } from './keyboards.js';
 import { pool } from './config.js';
+import { 
+  getDeal, 
+  updateDealStatus, 
+  cancelDeal, 
+  completeDeal, 
+  getOperatorDeals, 
+  getDealsStats,
+  DEAL_STATUS 
+} from './deals.pg.js';
 
 /**
  * FSM оператора для панели управления
@@ -25,6 +34,7 @@ operatorScene.enter(async (ctx) => {
       reply_markup: {
         inline_keyboard: [
           [{ text: '📊 Статистика', callback_data: 'operator_stats' }],
+          [{ text: '💰 Сделки', callback_data: 'operator_deals' }],
           [{ text: '👥 Пользователи', callback_data: 'operator_users' }],
           [{ text: '🔒 Блокировка пользователя', callback_data: 'operator_block' }],
           [{ text: '🔓 Разблокировка пользователя', callback_data: 'operator_unblock' }],
@@ -52,7 +62,11 @@ operatorScene.action('operator_stats', async (ctx) => {
     const transactionCount = await client.query('SELECT COUNT(*) FROM transactions');
     const blockedUsers = await client.query('SELECT COUNT(*) FROM users WHERE is_blocked = true');
     client.release();
-    const stats = `\n📊 Статистика:\n\n👥 Пользователи: ${userCount.rows[0].count}\n🆕 Новых сегодня: ${newUsersToday.rows[0].count}\n💳 Транзакций: ${transactionCount.rows[0].count}\n🚫 Заблокированных: ${blockedUsers.rows[0].count}`;
+    
+    // Получаем статистику сделок
+    const dealsStats = await getDealsStats();
+    
+    const stats = `\n📊 Статистика:\n\n👥 Пользователи: ${userCount.rows[0].count}\n🆕 Новых сегодня: ${newUsersToday.rows[0].count}\n💳 Транзакций: ${transactionCount.rows[0].count}\n🚫 Заблокированных: ${blockedUsers.rows[0].count}\n\n💰 Сделки:\n📈 Всего сделок: ${dealsStats.total_deals}\n✅ Завершённых: ${dealsStats.completed_deals}\n❌ Отменённых: ${dealsStats.cancelled_deals}\n🔄 Активных: ${dealsStats.active_deals}\n💵 Общий объём: ${dealsStats.total_volume || 0} RUB`;
     await ctx.answerCbQuery();
     await ctx.reply(stats);
   } catch (e) {
@@ -217,6 +231,61 @@ operatorScene.on('text', async (ctx) => {
       delete ctx.scene.session.contactClientId;
       return;
     }
+    // Отправка инструкций по оплате для сделки
+    if (ctx.scene.session.sendingInstructions && ctx.scene.session.dealId) {
+      const dealId = ctx.scene.session.dealId;
+      const instructions = ctx.message.text;
+      
+      try {
+        // Обновляем сделку с инструкциями
+        await updateDealStatus(dealId, DEAL_STATUS.OPEN, {
+          operator_id: ctx.from.id,
+          payment_instructions: instructions
+        });
+        
+        // Получаем информацию о сделке
+        const deal = await getDeal(dealId);
+        
+        // Отправляем инструкции клиенту
+        await ctx.telegram.sendMessage(
+          deal.user_id,
+          `📝 Инструкции по оплате для сделки #${dealId}:\n\n${instructions}\n\n` +
+          `💰 Сумма к оплате: ${deal.fiat_amount} RUB\n` +
+          `💎 Вы получите: ${deal.crypto_amount} ${deal.currency}`,
+          {
+            reply_markup: {
+              inline_keyboard: [
+                [
+                  {
+                    text: '✅ Я оплатил',
+                    callback_data: 'deal_user_paid'
+                  }
+                ],
+                [
+                  {
+                    text: '❌ Отменить сделку',
+                    callback_data: 'deal_user_cancel'
+                  }
+                ]
+              ]
+            }
+          }
+        );
+        
+        await ctx.reply(`✅ Инструкции отправлены клиенту для сделки #${dealId}`);
+        await ctx.scene.leave();
+        await ctx.reply('🏠 Главное меню.', mainInlineMenu());
+        
+      } catch (e) {
+        console.error('[FSM] Ошибка отправки инструкций:', e);
+        await ctx.reply('❌ Ошибка отправки инструкций.');
+      }
+      
+      delete ctx.scene.session.sendingInstructions;
+      delete ctx.scene.session.dealId;
+      return;
+    }
+    
     // Старая логика: ручной ввод ID: сообщение
     if (ctx.scene.session.sendingMessage) {
       const match = text.match(/^(\d+):\s*(.+)$/);
@@ -257,6 +326,121 @@ operatorScene.action(/^contact_client_(\d+)$/, async (ctx) => {
   ctx.scene.session.sendingMessage = true;
   await ctx.answerCbQuery();
   await ctx.reply(`Введите сообщение для клиента:`);
+});
+
+// Список сделок оператора
+operatorScene.action('operator_deals', async (ctx) => {
+  const operatorId = ctx.from.id;
+  try {
+    const deals = await getOperatorDeals(operatorId);
+    if (deals.length === 0) {
+      await ctx.answerCbQuery();
+      await ctx.reply('У вас пока нет сделок.');
+      return;
+    }
+    
+    let text = '💰 Ваши сделки:\n\n';
+    deals.slice(0, 10).forEach((deal, i) => {
+      const statusEmoji = {
+        'STATUS_NEW': '🆕',
+        'STATUS_OPEN': '🔄',
+        'STATUS_USER_CONFIRM_PAYMENT': '💰',
+        'STATUS_SUCCESS': '✅',
+        'STATUS_OPERATOR_CANCEL_PAYMENT': '❌',
+        'STATUS_USER_CANCEL_PAYMENT': '❌',
+        'STATUS_PENDING_CHECK': '⏰'
+      }[deal.status] || '❓';
+      
+      text += `${i + 1}. ${statusEmoji} Сделка #${deal.id}\n`;
+      text += `   ${deal.currency}: ${deal.crypto_amount}\n`;
+      text += `   RUB: ${deal.fiat_amount}\n`;
+      text += `   Статус: ${deal.status}\n`;
+      text += `   Дата: ${new Date(deal.created_at).toLocaleDateString('ru-RU')}\n\n`;
+    });
+    
+    await ctx.answerCbQuery();
+    await ctx.reply(text);
+  } catch (e) {
+    console.error('[FSM] Ошибка получения сделок:', e);
+    await ctx.reply('Ошибка получения сделок.');
+  }
+});
+
+// Отправка инструкций по оплате
+operatorScene.action(/^deal_send_instructions_(\d+)$/, async (ctx) => {
+  const dealId = parseInt(ctx.match[1]);
+  ctx.scene.session.sendingInstructions = true;
+  ctx.scene.session.dealId = dealId;
+  await ctx.answerCbQuery();
+  await ctx.reply('Введите инструкции по оплате для клиента:');
+});
+
+// Завершение сделки оператором
+operatorScene.action(/^deal_complete_(\d+)$/, async (ctx) => {
+  const dealId = parseInt(ctx.match[1]);
+  const operatorId = ctx.from.id;
+  
+  try {
+    const deal = await getDeal(dealId);
+    if (!deal) {
+      await ctx.answerCbQuery();
+      await ctx.reply('Сделка не найдена.');
+      return;
+    }
+    
+    // Завершаем сделку
+    await completeDeal(dealId, 'https://blockchain.info/tx/example'); // Здесь будет реальная ссылка на транзакцию
+    
+    // Уведомляем клиента
+    await ctx.telegram.sendMessage(
+      deal.user_id,
+      `✅ Сделка #${dealId} завершена!\n\n` +
+      `💰 Ваша криптовалюта отправлена на кошелек.\n` +
+      `🔗 Ссылка на транзакцию: https://blockchain.info/tx/example\n\n` +
+      `Спасибо за использование нашего сервиса!`
+    );
+    
+    await ctx.answerCbQuery();
+    await ctx.editMessageText(`✅ Сделка #${dealId} успешно завершена!`);
+    
+  } catch (e) {
+    console.error('[FSM] Ошибка завершения сделки:', e);
+    await ctx.answerCbQuery();
+    await ctx.reply('Ошибка завершения сделки.');
+  }
+});
+
+// Отмена сделки оператором
+operatorScene.action(/^deal_operator_cancel_(\d+)$/, async (ctx) => {
+  const dealId = parseInt(ctx.match[1]);
+  const operatorId = ctx.from.id;
+  
+  try {
+    const deal = await getDeal(dealId);
+    if (!deal) {
+      await ctx.answerCbQuery();
+      await ctx.reply('Сделка не найдена.');
+      return;
+    }
+    
+    // Отменяем сделку
+    await cancelDeal(dealId, 'operator', 'Отменено оператором');
+    
+    // Уведомляем клиента
+    await ctx.telegram.sendMessage(
+      deal.user_id,
+      `❌ Сделка #${dealId} отменена оператором.\n\n` +
+      `Если у вас есть вопросы, обратитесь в поддержку.`
+    );
+    
+    await ctx.answerCbQuery();
+    await ctx.editMessageText(`❌ Сделка #${dealId} отменена.`);
+    
+  } catch (e) {
+    console.error('[FSM] Ошибка отмены сделки:', e);
+    await ctx.answerCbQuery();
+    await ctx.reply('Ошибка отмены сделки.');
+  }
 });
 
 // Возврат в главное меню

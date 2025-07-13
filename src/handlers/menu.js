@@ -4,6 +4,7 @@ import analytics from '../analytics.js';
 import { addReferral, getReferralCount, getReferralLink } from '../referrals.pg.js';
 import { getCryptoToUsdt } from '../crypto-utils.js';
 import { isOperator, getOperatorChatId } from '../operator-utils.js';
+import { getUserDeals } from '../deals.pg.js';
 
 // Проверяем, что pool импортирован корректно
 if (!pool) {
@@ -104,7 +105,7 @@ export function registerMenuHandlers(bot, stage) {
     await handleMyReferrals(ctx);
   });
 
-  // Inline-кнопки покупки: сразу переводим в FSM-сцену
+  // Inline-кнопки покупки: переводим в новую FSM-сцену сделок
   bot.action(new RegExp(`^buy_(${Object.keys(CURRENCIES).join('|')})$`), async (ctx) => {
     const currency = ctx.match[1];
     const userId = ctx.from.id;
@@ -118,8 +119,8 @@ export function registerMenuHandlers(bot, stage) {
     });
     
     await ctx.answerCbQuery();
-    ctx.session.buy = { currency };
-    await ctx.scene.enter('buy', { pool });
+    ctx.session.deal = { currency };
+    await ctx.scene.enter('deal', { pool });
   });
 
   bot.action('support', async (ctx) => {
@@ -258,4 +259,40 @@ export function registerMenuHandlers(bot, stage) {
 
   // Команда /my_referrals
   bot.command('my_referrals', handleMyReferrals);
+  
+  // Команда для просмотра сделок пользователя
+  bot.command('my_deals', async (ctx) => {
+    const userId = ctx.from.id;
+    try {
+      const deals = await getUserDeals(userId, 5);
+      if (deals.length === 0) {
+        await ctx.reply('У вас пока нет сделок.');
+        return;
+      }
+      
+      let text = '💰 Ваши последние сделки:\n\n';
+      deals.forEach((deal, i) => {
+        const statusEmoji = {
+          'STATUS_NEW': '🆕',
+          'STATUS_OPEN': '🔄',
+          'STATUS_USER_CONFIRM_PAYMENT': '💰',
+          'STATUS_SUCCESS': '✅',
+          'STATUS_OPERATOR_CANCEL_PAYMENT': '❌',
+          'STATUS_USER_CANCEL_PAYMENT': '❌',
+          'STATUS_PENDING_CHECK': '⏰'
+        }[deal.status] || '❓';
+        
+        text += `${i + 1}. ${statusEmoji} Сделка #${deal.id}\n`;
+        text += `   ${deal.currency}: ${deal.crypto_amount}\n`;
+        text += `   RUB: ${deal.fiat_amount}\n`;
+        text += `   Статус: ${deal.status}\n`;
+        text += `   Дата: ${new Date(deal.created_at).toLocaleDateString('ru-RU')}\n\n`;
+      });
+      
+      await ctx.reply(text);
+    } catch (err) {
+      console.error('[menu] Ошибка получения сделок пользователя:', err);
+      await ctx.reply('Ошибка получения сделок. Попробуйте позже.');
+    }
+  });
 } 

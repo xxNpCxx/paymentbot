@@ -3,11 +3,13 @@ import express from 'express';
 import { BOT_TOKEN, CURRENCIES, pool } from './config.js';
 import { mainInlineMenu, mainReplyMenu } from './keyboards.js';
 import { buyScene } from './handlers/buy.js';
+import { dealScene } from './handlers/deal-fsm.js';
 import { registerMenuHandlers } from './handlers/menu.js';
 import analytics from './analytics.js';
 import { upsertUser } from './users.pg.js';
 import { operatorScene } from './operator-fsm.js';
 import { isOperator } from './operator-utils.js';
+import { startAutoCancelScheduler } from './deal-auto-cancel.js';
 
 if (!BOT_TOKEN) {
   console.error('BOT_TOKEN не задан в .env');
@@ -18,8 +20,8 @@ console.log('[INIT] pool created:', !!pool);
 
 const bot = new Telegraf(BOT_TOKEN);
 
-// FSM: сцена для покупки и оператора
-const stage = new Scenes.Stage([buyScene, operatorScene]);
+// FSM: сцена для покупки, сделок и оператора
+const stage = new Scenes.Stage([buyScene, dealScene, operatorScene]);
 bot.use(session());
 bot.use(stage.middleware());
 
@@ -296,6 +298,9 @@ if (process.env.NODE_ENV !== 'test') {
   const PORT = process.env.PORT || 3000;
   app.listen(PORT, async () => {
     console.log(`Server running on port ${PORT}`);
+    
+    // Запускаем планировщик автоотмены сделок
+    startAutoCancelScheduler();
     
     // Установить webhook для Telegram
     const webhookUrl = process.env.WEBHOOK_URL;
