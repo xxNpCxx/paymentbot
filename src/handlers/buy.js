@@ -137,8 +137,8 @@ buyScene.on('text', async (ctx) => {
     ctx.scene.state.step = 'pay';
     analytics.trackPurchaseStep(userId, 'amount_entered', currency, { amount: cryptoAmount, totalRub });
     let infoMsg = isRub
-      ? `Вы хотите купить на ${totalRub} RUB. Это примерно ${cryptoAmount} ${currency}.`
-      : `Вы хотите купить ${cryptoAmount} ${currency}. Это примерно ${totalRub} RUB.`;
+      ? `Вы хотите купить на ${totalRub} RUB. Это ${cryptoAmount} ${currency}.`
+      : `Вы хотите купить ${cryptoAmount} ${currency}. Это ${totalRub} RUB.`;
     await ctx.reply(
       infoMsg + `\nКурс обмена: ${cryptoAmount} ${currency} = ${calcTotalRub(cryptoAmount, priceUsdt, usdtRub, 0.2)})`,
       Markup.inlineKeyboard([
