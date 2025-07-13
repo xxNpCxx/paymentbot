@@ -4,8 +4,7 @@ services:
     name: tgpaybot
     env: node
     buildCommand: npm install
-    startCommand: node src/bot.js
-    releaseCommand: node src/migrate.js
+    startCommand: npm run migrate && node src/bot.js
     healthCheckPath: /health
     envVars:
       - key: NODE_ENV
