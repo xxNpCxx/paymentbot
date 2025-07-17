@@ -41,7 +41,7 @@ userDealsScene.enter(async (ctx) => {
 userDealsScene.action(/^user_deals_list(_page_(\d+))?$/, async (ctx) => {
   const userId = ctx.from.id;
   const username = ctx.from.username;
-  const pageSize = 3;
+  const pageSize = 1;
   const pageMatch = ctx.match && ctx.match[2];
   const page = pageMatch ? parseInt(pageMatch) : 1;
   
