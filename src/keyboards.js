@@ -6,6 +6,7 @@ export function buildMainMenuRows(currencies = CURRENCIES) {
   const buyRows = Object.keys(currencies).map(cur => [`💸 Купить ${cur}`]);
   return [
     ...buyRows,
+    ['💰 Мои сделки'],
     ['👥 Рефферальная система'],
     ['🆘 Поддержка оператора'],
     ['📜 Правила'],
@@ -20,6 +21,7 @@ export function buildMainInlineMenuRows(currencies = CURRENCIES, newsChannel = N
   const buyRows = Object.keys(currencies).map(cur => [{ text: `💸 Купить ${cur}`, callback_data: `buy_${cur}` }]);
   return [
     ...buyRows,
+    [{ text: '💰 Мои сделки', callback_data: 'user_deals_panel' }],
     [{ text: '👥 Рефферальная система', callback_data: 'referral_system' }],
     [{ text: '🆘 Поддержка оператора', callback_data: 'support' }],
     [{ text: '📜 Правила', callback_data: 'rules' }],
@@ -66,11 +68,13 @@ export function operatorPanelButton() {
 export function mainReplyMenu(isOperator = false) {
   if (isOperator) {
     return Markup.keyboard([
-      ['🏠 Главное меню', '👨‍💼 Панель управления']
+      ['🏠 Главное меню', '👨‍💼 Панель управления'],
+      ['💰 Мои сделки']
     ]).resize().persistent();
   } else {
     return Markup.keyboard([
-      ['🏠 Главное меню']
+      ['🏠 Главное меню'],
+      ['💰 Мои сделки']
     ]).resize().persistent();
   }
 } 

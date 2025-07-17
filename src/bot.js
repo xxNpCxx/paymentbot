@@ -4,6 +4,7 @@ import { BOT_TOKEN, CURRENCIES, pool } from './config.js';
 import { mainInlineMenu, mainReplyMenu } from './keyboards.js';
 import { buyScene } from './handlers/buy.js';
 import { dealScene } from './handlers/deal-fsm.js';
+import { userDealsScene } from './handlers/user-deals.js';
 import { registerMenuHandlers } from './handlers/menu.js';
 import analytics from './analytics.js';
 import { upsertUser } from './users.pg.js';
@@ -21,8 +22,8 @@ console.log('[INIT] pool created:', !!pool);
 
 const bot = new Telegraf(BOT_TOKEN);
 
-// FSM: сцена для покупки, сделок и оператора
-const stage = new Scenes.Stage([buyScene, dealScene, operatorScene]);
+// FSM: сцена для покупки, сделок, пользователей и оператора
+const stage = new Scenes.Stage([buyScene, dealScene, userDealsScene, operatorScene]);
 bot.use(session());
 bot.use(stage.middleware());
 
@@ -134,6 +135,12 @@ bot.hears('🏠 Главное меню', async (ctx) => {
   }
 });
 
+// Кнопка "Мои сделки" - вход в FSM пользовательских сделок
+bot.hears('💰 Мои сделки', async (ctx) => {
+  console.log('[FSM] Вход в user_deals, user:', ctx.from?.id, 'username:', ctx.from?.username);
+  await ctx.scene.enter('user_deals');
+});
+
 // Кнопка "Панель управления" - вход в FSM оператора
 bot.hears('👨‍💼 Панель управления', async (ctx) => {
   if (!isOperator(ctx)) {
@@ -155,6 +162,16 @@ bot.action('main_menu', async (ctx) => {
   } catch (error) {
     console.error('Ошибка при возврате в главное меню:', error);
   }
+});
+
+// Обработчик для кнопки "Мои сделки" (inline)
+bot.action('user_deals_panel', async (ctx) => {
+  await ctx.answerCbQuery();
+  if (ctx.scene) {
+    await ctx.scene.leave();
+  }
+  console.log('[FSM] Вход в user_deals через inline, user:', ctx.from?.id, 'username:', ctx.from?.username);
+  await ctx.scene.enter('user_deals');
 });
 
 // Обработчик для кнопки "Панель управления" (inline)
