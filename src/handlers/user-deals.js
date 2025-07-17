@@ -214,7 +214,7 @@ userDealsScene.action(/^user_deal_view_(\d+)$/, async (ctx) => {
     }
     
     // Проверяем, что сделка принадлежит пользователю
-    if (deal.user_id !== userId) {
+    if (parseInt(deal.user_id) !== parseInt(userId)) {
       await ctx.answerCbQuery();
       await ctx.reply('❌ У вас нет доступа к этой сделке.');
       return;
@@ -305,7 +305,7 @@ userDealsScene.action(/^user_deal_paid_(\d+)$/, async (ctx) => {
     }
     
     // Проверяем, что сделка принадлежит пользователю
-    if (deal.user_id !== userId) {
+    if (parseInt(deal.user_id) !== parseInt(userId)) {
       await ctx.answerCbQuery();
       await ctx.reply('❌ У вас нет доступа к этой сделке.');
       return;
@@ -366,7 +366,7 @@ userDealsScene.action(/^user_deal_cancel_(\d+)$/, async (ctx) => {
     }
     
     // Проверяем, что сделка принадлежит пользователю
-    if (deal.user_id !== userId) {
+    if (parseInt(deal.user_id) !== parseInt(userId)) {
       await ctx.answerCbQuery();
       await ctx.reply('❌ У вас нет доступа к этой сделке.');
       return;
