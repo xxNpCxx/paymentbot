@@ -62,19 +62,17 @@ export function operatorPanelButton() {
   return Markup.inlineKeyboard([
     [Markup.button.callback('👨‍💼 Панель управления', 'operator_panel')]
   ]);
-} 
+}
 
 // Функция для формирования reply-клавиатуры с "Главное меню" и "Панель управления" для операторов
 export function mainReplyMenu(isOperator = false) {
   if (isOperator) {
     return Markup.keyboard([
-      ['🏠 Главное меню', '👨‍💼 Панель управления'],
-      ['💰 Мои сделки']
+      ['🏠 Главное меню', '👨‍💼 Панель управления']
     ]).resize().persistent();
   } else {
     return Markup.keyboard([
-      ['🏠 Главное меню'],
-      ['💰 Мои сделки']
+      ['🏠 Главное меню']
     ]).resize().persistent();
   }
 } 
