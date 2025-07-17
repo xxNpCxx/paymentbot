@@ -313,6 +313,24 @@ operatorScene.on('text', async (ctx) => {
       delete ctx.scene.session.sendingMessage;
       return;
     }
+    // Если есть replyDealId, отправлять сообщение клиенту этой сделки
+    if (ctx.scene.session.sendingMessage && ctx.scene.session.replyDealId) {
+      const dealId = ctx.scene.session.replyDealId;
+      try {
+        const deal = await getDeal(dealId);
+        if (!deal) {
+          await ctx.reply('Сделка не найдена.');
+        } else {
+          await ctx.telegram.sendMessage(deal.user_id, `📢 Сообщение от оператора по сделке #${dealId}:\n\n${ctx.message.text}`);
+          await ctx.reply(`✅ Сообщение отправлено пользователю ${deal.user_id} по сделке #${dealId}`);
+        }
+      } catch (e) {
+        await ctx.reply('❌ Ошибка отправки сообщения.');
+      }
+      delete ctx.scene.session.sendingMessage;
+      delete ctx.scene.session.replyDealId;
+      return;
+    }
   } catch (e) {
     console.error('[FSM] Ошибка on_text:', {
       error: e.message,
@@ -334,9 +352,12 @@ operatorScene.action(/^contact_client_(\d+)$/, async (ctx) => {
   await ctx.reply(`Введите сообщение для клиента:`);
 });
 
-// Список сделок оператора
-operatorScene.action('operator_deals', async (ctx) => {
+// Список сделок оператора с пагинацией
+operatorScene.action(/^operator_deals(_page_(\d+))?$/, async (ctx) => {
   const operatorId = ctx.from.id;
+  const pageSize = 3;
+  const pageMatch = ctx.match && ctx.match[2];
+  const page = pageMatch ? parseInt(pageMatch) : 1;
   try {
     const deals = await getOperatorDeals(operatorId);
     if (deals.length === 0) {
@@ -344,9 +365,15 @@ operatorScene.action('operator_deals', async (ctx) => {
       await ctx.reply('У вас пока нет сделок.');
       return;
     }
-    
-    let text = '💰 Ваши сделки:\n\n';
-    deals.slice(0, 10).forEach((deal, i) => {
+    // Сортировка по дате создания (старые сверху, свежие снизу)
+    deals.sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+    const totalPages = Math.ceil(deals.length / pageSize);
+    const start = (page - 1) * pageSize;
+    const end = start + pageSize;
+    const pageDeals = deals.slice(start, end);
+    let text = `💰 Ваши сделки (стр. ${page}/${totalPages}):\n\n`;
+    const inline_keyboard = [];
+    pageDeals.forEach((deal, i) => {
       const statusEmoji = {
         'STATUS_NEW': '🆕',
         'STATUS_OPEN': '🔄',
@@ -356,20 +383,50 @@ operatorScene.action('operator_deals', async (ctx) => {
         'STATUS_USER_CANCEL_PAYMENT': '❌',
         'STATUS_PENDING_CHECK': '⏰'
       }[deal.status] || '❓';
-      
-      text += `${i + 1}. ${statusEmoji} Сделка #${deal.id}\n`;
+      text += `${i + 1 + start}. ${statusEmoji} Сделка #${deal.id}\n`;
       text += `   ${deal.currency}: ${deal.crypto_amount}\n`;
       text += `   RUB: ${deal.fiat_amount}\n`;
       text += `   Статус: ${deal.status}\n`;
-      text += `   Дата: ${new Date(deal.created_at).toLocaleDateString('ru-RU')}\n\n`;
+      text += `   Дата: ${new Date(deal.created_at).toLocaleDateString('ru-RU')}\n`;
+      // Кнопки для каждой сделки
+      inline_keyboard.push([
+        { text: '✉️ Ответить', callback_data: `reply_deal_${deal.id}` },
+        { text: '❌ Отмена', callback_data: `cancel_reply_deal_${deal.id}` }
+      ]);
     });
-    
+    // Кнопки пагинации
+    const navRow = [];
+    if (page > 1) navRow.push({ text: '⬅️ Назад', callback_data: `operator_deals_page_${page - 1}` });
+    if (page < totalPages) navRow.push({ text: 'Вперёд ➡️', callback_data: `operator_deals_page_${page + 1}` });
+    if (navRow.length) inline_keyboard.push(navRow);
     await ctx.answerCbQuery();
-    await ctx.reply(text);
+    if (ctx.updateType === 'callback_query' && ctx.callbackQuery.message) {
+      await ctx.editMessageText(text, { reply_markup: { inline_keyboard } });
+    } else {
+      await ctx.reply(text, { reply_markup: { inline_keyboard } });
+    }
   } catch (e) {
     console.error('[FSM] Ошибка получения сделок:', e);
     await ctx.reply('Ошибка получения сделок.');
   }
+});
+
+// Обработка reply/cancel для сделки
+operatorScene.action(/^reply_deal_(\d+)$/, async (ctx) => {
+  const dealId = ctx.match[1];
+  ctx.scene.session.replyDealId = dealId;
+  ctx.scene.session.sendingMessage = true;
+  await ctx.answerCbQuery();
+  await ctx.reply(`Введите сообщение для клиента по сделке #${dealId}:`);
+});
+operatorScene.action(/^cancel_reply_deal_(\d+)$/, async (ctx) => {
+  const dealId = ctx.match[1];
+  if (ctx.scene.session.replyDealId === dealId) {
+    delete ctx.scene.session.replyDealId;
+    delete ctx.scene.session.sendingMessage;
+  }
+  await ctx.answerCbQuery('Режим ответа отменён');
+  await ctx.reply(`Режим ответа для сделки #${dealId} отменён.`);
 });
 
 // Реферальные выплаты
