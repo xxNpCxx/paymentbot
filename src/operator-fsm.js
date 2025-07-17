@@ -45,6 +45,7 @@ operatorScene.enter(async (ctx) => {
           [{ text: '🔒 Блокировка пользователя', callback_data: 'operator_block' }],
           [{ text: '🔓 Разблокировка пользователя', callback_data: 'operator_unblock' }],
           [{ text: '📝 Отправить сообщение', callback_data: 'operator_message' }],
+          [{ text: '🏠 Главное меню', callback_data: 'main_menu' }],
         ]
       }
     }
@@ -312,6 +313,44 @@ operatorScene.on('text', async (ctx) => {
       delete ctx.scene.session.replyDealId;
       return;
     }
+
+    // Завершение сделки с ссылкой на транзакцию
+    if (ctx.scene.session.completingDeal) {
+      const dealId = ctx.scene.session.completingDeal;
+      const transactionUrl = ctx.message.text.trim();
+      
+      try {
+        const deal = await getDeal(dealId);
+        if (!deal) {
+          await ctx.reply('Сделка не найдена.');
+          delete ctx.scene.session.completingDeal;
+          return;
+        }
+        
+        // Завершаем сделку
+        await completeDeal(dealId, transactionUrl);
+        
+        // Уведомляем клиента
+        await ctx.telegram.sendMessage(
+          deal.user_id,
+          `✅ Сделка #${dealId} завершена!\n\n` +
+          `💰 Ваша криптовалюта отправлена на кошелек.\n` +
+          `🔗 Ссылка на транзакцию: ${transactionUrl}\n\n` +
+          `Спасибо за использование нашего сервиса!`
+        );
+        
+        await ctx.reply(`✅ Сделка #${dealId} успешно завершена с ссылкой на транзакцию!`);
+        await ctx.scene.leave();
+        await ctx.reply('🏠 Главное меню.', mainInlineMenu());
+        
+      } catch (e) {
+        console.error('[FSM] Ошибка завершения сделки:', e);
+        await ctx.reply('❌ Ошибка завершения сделки. Попробуйте снова.');
+      }
+      
+      delete ctx.scene.session.completingDeal;
+      return;
+    }
   } catch (e) {
     console.error('[FSM] Ошибка on_text:', {
       error: e.message,
@@ -369,11 +408,50 @@ operatorScene.action(/^operator_deals(_page_(\d+))?$/, async (ctx) => {
       text += `   RUB: ${deal.fiat_amount}\n`;
       text += `   Статус: ${deal.status}\n`;
       text += `   Дата: ${new Date(deal.created_at).toLocaleDateString('ru-RU')}\n`;
-      // Кнопки для каждой сделки
-      inline_keyboard.push([
-        { text: '✉️ Ответить', callback_data: `reply_deal_${deal.id}` },
-        { text: '❌ Отмена', callback_data: `cancel_reply_deal_${deal.id}` }
-      ]);
+      // Кнопки для каждой сделки в зависимости от статуса
+      const dealButtons = [];
+      
+      // Кнопка "Ответить" всегда доступна
+      dealButtons.push({ text: '✉️ Ответить', callback_data: `reply_deal_${deal.id}` });
+      
+      // Кнопки в зависимости от статуса
+      switch (deal.status) {
+        case 'STATUS_NEW':
+          // Новая сделка - можно отправить инструкции
+          dealButtons.push({ text: '📝 Инструкции', callback_data: `deal_send_instructions_${deal.id}` });
+          break;
+          
+        case 'STATUS_OPEN':
+          // Открытая сделка - можно отправить инструкции или отменить
+          dealButtons.push({ text: '📝 Инструкции', callback_data: `deal_send_instructions_${deal.id}` });
+          dealButtons.push({ text: '❌ Отменить', callback_data: `deal_operator_cancel_${deal.id}` });
+          break;
+          
+        case 'STATUS_USER_CONFIRM_PAYMENT':
+          // Пользователь подтвердил оплату - можно завершить или отменить
+          dealButtons.push({ text: '✅ Завершить', callback_data: `deal_complete_${deal.id}` });
+          dealButtons.push({ text: '❌ Отменить', callback_data: `deal_operator_cancel_${deal.id}` });
+          break;
+          
+        case 'STATUS_PENDING_CHECK':
+          // Ожидает проверки - можно завершить или отменить
+          dealButtons.push({ text: '✅ Завершить', callback_data: `deal_complete_${deal.id}` });
+          dealButtons.push({ text: '❌ Отменить', callback_data: `deal_operator_cancel_${deal.id}` });
+          break;
+          
+        case 'STATUS_SUCCESS':
+          // Завершённая сделка - только просмотр
+          dealButtons.push({ text: '✅ Завершена', callback_data: `deal_view_${deal.id}` });
+          break;
+          
+        case 'STATUS_OPERATOR_CANCEL_PAYMENT':
+        case 'STATUS_USER_CANCEL_PAYMENT':
+          // Отменённая сделка - только просмотр
+          dealButtons.push({ text: '❌ Отменена', callback_data: `deal_view_${deal.id}` });
+          break;
+      }
+      
+      inline_keyboard.push(dealButtons);
     });
     // Кнопки пагинации
     const navRow = [];
@@ -464,25 +542,70 @@ operatorScene.action(/^deal_complete_(\d+)$/, async (ctx) => {
       return;
     }
     
-    // Завершаем сделку
-    await completeDeal(dealId, 'https://blockchain.info/tx/example'); // Здесь будет реальная ссылка на транзакцию
-    
-    // Уведомляем клиента
-    await ctx.telegram.sendMessage(
-      deal.user_id,
-      `✅ Сделка #${dealId} завершена!\n\n` +
-      `💰 Ваша криптовалюта отправлена на кошелек.\n` +
-      `🔗 Ссылка на транзакцию: https://blockchain.info/tx/example\n\n` +
-      `Спасибо за использование нашего сервиса!`
-    );
-    
+    // Запрашиваем ссылку на транзакцию
+    ctx.scene.session.completingDeal = dealId;
     await ctx.answerCbQuery();
-    await ctx.editMessageText(`✅ Сделка #${dealId} успешно завершена!`);
+    await ctx.reply(`Введите ссылку на транзакцию для завершения сделки #${dealId}:\n\nПример: https://blockchain.info/tx/abc123...`);
     
   } catch (e) {
-    console.error('[FSM] Ошибка завершения сделки:', e);
+    console.error('[FSM] Ошибка подготовки завершения сделки:', e);
     await ctx.answerCbQuery();
-    await ctx.reply('Ошибка завершения сделки.');
+    await ctx.reply('Ошибка подготовки завершения сделки.');
+  }
+});
+
+// Просмотр деталей сделки
+operatorScene.action(/^deal_view_(\d+)$/, async (ctx) => {
+  const dealId = parseInt(ctx.match[1]);
+  
+  try {
+    const deal = await getDeal(dealId);
+    if (!deal) {
+      await ctx.answerCbQuery();
+      await ctx.reply('Сделка не найдена.');
+      return;
+    }
+    
+    const statusText = {
+      'STATUS_NEW': '🆕 Новая',
+      'STATUS_OPEN': '🔄 Открытая',
+      'STATUS_USER_CONFIRM_PAYMENT': '💰 Ожидает проверки',
+      'STATUS_SUCCESS': '✅ Завершена',
+      'STATUS_OPERATOR_CANCEL_PAYMENT': '❌ Отменена оператором',
+      'STATUS_USER_CANCEL_PAYMENT': '❌ Отменена пользователем',
+      'STATUS_PENDING_CHECK': '⏰ Ожидает проверки'
+    }[deal.status] || '❓ Неизвестный статус';
+    
+    let details = `📋 Детали сделки #${dealId}\n\n`;
+    details += `💰 Валюта: ${deal.currency}\n`;
+    details += `💎 Сумма: ${deal.crypto_amount} ${deal.currency}\n`;
+    details += `💵 Сумма в RUB: ${deal.fiat_amount} RUB\n`;
+    details += `👛 Кошелек: ${deal.wallet_address}\n`;
+    details += `📊 Статус: ${statusText}\n`;
+    details += `📅 Создана: ${new Date(deal.created_at).toLocaleString('ru-RU')}\n`;
+    
+    if (deal.updated_at && deal.updated_at !== deal.created_at) {
+      details += `🔄 Обновлена: ${new Date(deal.updated_at).toLocaleString('ru-RU')}\n`;
+    }
+    
+    if (deal.cancelled_at) {
+      details += `❌ Отменена: ${new Date(deal.cancelled_at).toLocaleString('ru-RU')}\n`;
+      if (deal.cancelled_reason) {
+        details += `📝 Причина: ${deal.cancelled_reason}\n`;
+      }
+    }
+    
+    if (deal.payment_instructions) {
+      details += `\n📝 Инструкции по оплате:\n${deal.payment_instructions}\n`;
+    }
+    
+    await ctx.answerCbQuery();
+    await ctx.reply(details);
+    
+  } catch (e) {
+    console.error('[FSM] Ошибка просмотра сделки:', e);
+    await ctx.answerCbQuery();
+    await ctx.reply('Ошибка получения деталей сделки.');
   }
 });
 
@@ -532,6 +655,11 @@ operatorScene.leave(async (ctx) => {
     delete ctx.scene.session.blockingUser;
     delete ctx.scene.session.unblockingUser;
     delete ctx.scene.session.sendingMessage;
+    delete ctx.scene.session.replyDealId;
+    delete ctx.scene.session.contactClientId;
+    delete ctx.scene.session.sendingInstructions;
+    delete ctx.scene.session.dealId;
+    delete ctx.scene.session.completingDeal;
   }
 });
 
