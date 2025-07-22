@@ -1,7 +1,6 @@
 import { Scenes, Markup } from 'telegraf';
 import { mainInlineMenu, mainReplyMenu } from '../keyboards.js';
-import { OPERATOR_USERNAME, OPERATOR_CHAT_ID, BOT_TOKEN } from '../config.js';
-import { getOperatorChatId, isOperator } from '../operator-utils.js';
+import { isOperator } from '../operator-utils.js';
 import analytics from '../analytics.js';
 import { 
   createDeal, 
@@ -221,44 +220,39 @@ dealScene.action('deal_create', async (ctx) => {
     await updateDealStatus(deal.id, DEAL_STATUS.OPEN);
     
     // Получаем список всех операторов
-    // Отправляем уведомление оператору
+    const { getOperatorIds } = await import('../utils/settings.pg.js');
+    const operatorIds = await getOperatorIds();
     const userDisplayName = username ? `@${username}` : (userId ? `tg://user?id=${userId}` : 'неизвестно');
-    
-    let operatorTarget;
-    if (OPERATOR_CHAT_ID) {
-      operatorTarget = OPERATOR_CHAT_ID;
-    } else {
-      const operatorChatId = await getOperatorChatId(OPERATOR_USERNAME, BOT_TOKEN);
-      operatorTarget = operatorChatId || `@${OPERATOR_USERNAME}`;
-    }
-    
-    await ctx.telegram.sendMessage(
-      operatorTarget,
+    const notifyText =
       `🆕 Новая сделка #${deal.id}!\n\n` +
       `💰 Валюта: ${currency}\n` +
       `💎 Сумма: ${amount} ${currency}\n` +
       `💵 Сумма в RUB: ${totalRub} RUB\n` +
       `👛 Кошелек: ${wallet}\n` +
-      `👤 Пользователь: ${userDisplayName}`,
-      {
-        reply_markup: {
-          inline_keyboard: [
-            [
-              {
-                text: '📝 Отправить инструкции',
-                callback_data: `deal_send_instructions_${deal.id}`
-              }
-            ],
-            [
-              {
-                text: '❌ Отменить сделку',
-                callback_data: `deal_operator_cancel_${deal.id}`
-              }
-            ]
+      `👤 Пользователь: ${userDisplayName}`;
+    const notifyMarkup = {
+      reply_markup: {
+        inline_keyboard: [
+          [
+            { text: '📝 Отправить инструкции', callback_data: `deal_send_instructions_${deal.id}` }
+          ],
+          [
+            { text: '❌ Отменить сделку', callback_data: `deal_operator_cancel_${deal.id}` }
           ]
-        }
+        ]
       }
-    );
+    };
+    // Явное логирование
+    console.log('[deal-fsm] [DEBUG] Создание сделки: userId =', userId, 'operatorIds =', operatorIds);
+    console.log('[deal-fsm] [DEBUG] notifyText =', notifyText);
+    for (const opId of operatorIds) {
+      try {
+        await ctx.telegram.sendMessage(opId, notifyText, notifyMarkup);
+        console.log(`[deal-fsm] [DEBUG] Уведомление о создании сделки отправлено оператору ${opId}`);
+      } catch (e) {
+        console.error(`[deal-fsm] [DEBUG] Не удалось отправить уведомление оператору ${opId}:`, e.message, e);
+      }
+    }
     
     await ctx.reply(
       `✅ Сделка #${deal.id} создана!\n\n` +
@@ -329,7 +323,7 @@ dealScene.action('deal_user_paid', async (ctx) => {
             { text: '✅ Закрыть сделку', callback_data: `deal_complete_${dealId}` }
           ],
           [
-            { text: '❌ Отменить сделку', callback_data: `deal_operator_cancel_${dealId}` }
+            { text: '❌ Отменить сделку', callback_data: `deal_operator_cancel_${deal.id}` }
           ]
         ]
       }
