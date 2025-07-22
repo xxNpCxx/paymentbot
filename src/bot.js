@@ -527,6 +527,9 @@ bot.command('adminmenu', async (ctx) => {
     await ctx.reply('❌ Нет доступа');
     return;
   }
+  // Удаляем старую клавиатуру
+  await ctx.reply(' ', { reply_markup: { remove_keyboard: true } });
+  // Отправляем новую клавиатуру
   await ctx.reply('Тестовая клавиатура:', {
     reply_markup: {
       keyboard: [['⚙️ Настройки']],
