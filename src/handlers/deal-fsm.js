@@ -220,6 +220,7 @@ dealScene.action('deal_create', async (ctx) => {
     // Обновляем статус на OPEN и отправляем оператору
     await updateDealStatus(deal.id, DEAL_STATUS.OPEN);
     
+    // Получаем список всех операторов
     // Отправляем уведомление оператору
     const operatorUsername = OPERATOR_USERNAME ? OPERATOR_USERNAME.replace('@', '') : 'оператора';
     const userDisplayName = username ? `@${username}` : (userId ? `tg://user?id=${userId}` : 'неизвестно');
@@ -314,40 +315,34 @@ dealScene.action('deal_user_paid', async (ctx) => {
     const operatorUsername = OPERATOR_USERNAME ? OPERATOR_USERNAME.replace('@', '') : 'оператора';
     const userDisplayName = username ? `@${username}` : (userId ? `tg://user?id=${userId}` : 'неизвестно');
     
-    let operatorTarget;
-    if (OPERATOR_CHAT_ID) {
-      operatorTarget = OPERATOR_CHAT_ID;
-    } else {
-      const operatorChatId = await getOperatorChatId(operatorUsername, BOT_TOKEN);
-      operatorTarget = operatorChatId || `@${operatorUsername}`;
-    }
-    
-    await ctx.telegram.sendMessage(
-      operatorTarget,
+    // Уведомляем всех операторов о подтверждении оплаты
+    const { getOperatorIds } = await import('../utils/settings.pg.js');
+    const operatorIds = await getOperatorIds();
+    const paidText =
       `💰 Пользователь подтвердил оплату!\n\n` +
       `Сделка #${dealId}\n` +
       `Пользователь: ${userDisplayName}\n` +
       `Сумма: ${deal.crypto_amount} ${deal.currency}\n` +
-      `⏰ Время на проверку: 15 минут`,
-      {
-        reply_markup: {
-          inline_keyboard: [
-            [
-              {
-                text: '✅ Закрыть сделку',
-                callback_data: `deal_complete_${dealId}`
-              }
-            ],
-            [
-              {
-                text: '❌ Отменить сделку',
-                callback_data: `deal_operator_cancel_${dealId}`
-              }
-            ]
+      `⏰ Время на проверку: 15 минут`;
+    const paidMarkup = {
+      reply_markup: {
+        inline_keyboard: [
+          [
+            { text: '✅ Закрыть сделку', callback_data: `deal_complete_${dealId}` }
+          ],
+          [
+            { text: '❌ Отменить сделку', callback_data: `deal_operator_cancel_${dealId}` }
           ]
-        }
+        ]
       }
-    );
+    };
+    for (const opId of operatorIds) {
+      try {
+        await ctx.telegram.sendMessage(opId, paidText, paidMarkup);
+      } catch (e) {
+        console.error(`[deal-fsm] Не удалось отправить уведомление оператору ${opId}:`, e.message);
+      }
+    }
     
     await ctx.editMessageText?.(
       `✅ Оплата подтверждена!\n\n` +
@@ -390,20 +385,20 @@ dealScene.action('deal_user_cancel', async (ctx) => {
     const operatorUsername = OPERATOR_USERNAME ? OPERATOR_USERNAME.replace('@', '') : 'оператора';
     const userDisplayName = username ? `@${username}` : (userId ? `tg://user?id=${userId}` : 'неизвестно');
     
-    let operatorTarget;
-    if (OPERATOR_CHAT_ID) {
-      operatorTarget = OPERATOR_CHAT_ID;
-    } else {
-      const operatorChatId = await getOperatorChatId(operatorUsername, BOT_TOKEN);
-      operatorTarget = operatorChatId || `@${operatorUsername}`;
-    }
-    
-    await ctx.telegram.sendMessage(
-      operatorTarget,
+    // Уведомляем всех операторов об отмене сделки
+    const { getOperatorIds: getOperatorIdsCancel } = await import('../utils/settings.pg.js');
+    const operatorIdsCancel = await getOperatorIdsCancel();
+    const cancelText =
       `❌ Сделка отменена пользователем!\n\n` +
       `Сделка #${dealId}\n` +
-      `Пользователь: ${userDisplayName}`
-    );
+      `Пользователь: ${userDisplayName}`;
+    for (const opId of operatorIdsCancel) {
+      try {
+        await ctx.telegram.sendMessage(opId, cancelText);
+      } catch (e) {
+        console.error(`[deal-fsm] Не удалось отправить уведомление оператору ${opId}:`, e.message);
+      }
+    }
     
     await ctx.editMessageText?.('❌ Сделка отменена.');
     await ctx.reply('Выберите действие:', mainInlineMenu());
