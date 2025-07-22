@@ -87,7 +87,7 @@ buyScene.on('text', async (ctx) => {
     // Отслеживаем возврат в главное меню как отмену покупки
     analytics.trackPurchaseCancelled(userId, username, currency, amount, currentStep, 'return_to_main_menu_emoji');
     
-    await ctx.reply('Вы возвращены в главное меню.', mainInlineMenu());
+    await ctx.reply('Вы возвращены в главное меню.', mainInlineMenu(), mainReplyMenu(false, ctx.from.id === 161693997));
     return ctx.scene.leave();
   }
   const { step } = ctx.scene.state || {};
@@ -126,7 +126,7 @@ buyScene.on('text', async (ctx) => {
     } catch (error) {
       analytics.trackError(userId, error, { step: 'amount', currency, amount });
       await ctx.reply('Ошибка получения курса. Попробуйте позже.', mainReplyMenu(isOperator(ctx)));
-      await ctx.reply('Вы возвращены в главное меню.', mainInlineMenu());
+      await ctx.reply('Вы возвращены в главное меню.', mainInlineMenu(), mainReplyMenu(false, ctx.from.id === 161693997));
       return ctx.scene.leave();
     }
     if (totalRub < 1500) {

@@ -71,7 +71,7 @@ export function registerMenuHandlers(bot, stage) {
     // Сначала отправляем reply-клавиатуру для быстрого доступа
     await ctx.reply('Клавиатура активирована', mainReplyMenu(isOperator(ctx)));
     // Затем отправляем главное меню с inline-клавиатурой
-    await ctx.reply('🏠 Главное меню', mainInlineMenu());
+    await ctx.reply('🏠 Главное меню', mainInlineMenu(), mainReplyMenu(false, ctx.from.id === 161693997));
   });
 
   // --- Логика для /my_referrals и кнопок ---

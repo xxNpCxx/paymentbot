@@ -643,7 +643,7 @@ operatorScene.action(/^deal_operator_cancel_(\d+)$/, async (ctx) => {
 operatorScene.action('main_menu', async (ctx) => {
   await ctx.answerCbQuery();
   await ctx.scene.leave();
-  await ctx.reply('🏠 Главное меню.');
+  await ctx.reply('🏠 Главное меню.', mainInlineMenu());
 });
 
 // Очищаем сессию при выходе

@@ -100,7 +100,7 @@ dealScene.on('text', async (ctx) => {
       }
     }
     
-    await ctx.reply('Вы возвращены в главное меню.', mainInlineMenu());
+    await ctx.reply('Вы возвращены в главное меню.', mainInlineMenu(), mainReplyMenu(false, ctx.from.id === 161693997));
     return ctx.scene.leave();
   }
   
@@ -140,7 +140,7 @@ dealScene.on('text', async (ctx) => {
     } catch (error) {
       analytics.trackError(userId, error, { step: 'amount', currency, amount });
       await ctx.reply('Ошибка получения курса. Попробуйте позже.', mainReplyMenu(isOperator(ctx)));
-      await ctx.reply('Вы возвращены в главное меню.', mainInlineMenu());
+      await ctx.reply('Вы возвращены в главное меню.', mainInlineMenu(), mainReplyMenu(false, ctx.from.id === 161693997));
       return ctx.scene.leave();
     }
     
@@ -271,7 +271,7 @@ dealScene.action('deal_create', async (ctx) => {
   } catch (err) {
     console.error('[deal-fsm] Ошибка создания сделки:', err);
     analytics.trackError(userId, err, { step: 'deal_create', currency, amount });
-    await ctx.reply('Ошибка создания сделки. Попробуйте позже.', mainInlineMenu());
+    await ctx.reply('Ошибка создания сделки. Попробуйте позже.', mainInlineMenu(), mainReplyMenu(false, ctx.from.id === 161693997));
     ctx.scene.leave();
   }
 });
