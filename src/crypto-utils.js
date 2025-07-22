@@ -2,7 +2,6 @@ import axios from 'axios';
 import { COINGECKO_API, RAPIRA_API, CURRENCIES, COINGECKO_API_KEY } from './config.js';
 
 // --- Кэш и блокировки для CoinGecko ---
-const coingeckoCache = {};
 let coingeckoAllCache = null;
 let coingeckoAllCacheTs = 0;
 let coingeckoAllLock = null;

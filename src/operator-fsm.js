@@ -12,9 +12,7 @@ import {
   DEAL_STATUS 
 } from './deals.pg.js';
 import { 
-  getPendingEarnings, 
-  markEarningAsPaid, 
-  getReferralEarningsStats 
+  getPendingEarnings 
 } from './referral-earnings.pg.js';
 
 /**

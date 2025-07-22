@@ -12,7 +12,7 @@ import { operatorScene } from './operator-fsm.js';
 import { isOperator } from './operator-utils.js';
 import { startAutoCancelScheduler } from './deal-auto-cancel.js';
 import { markEarningAsPaid, getReferralEarningsStats } from './referral-earnings.pg.js';
-import { setCommissionPercent, getCommissionPercent } from './utils/settings.pg.js';
+import { setCommissionPercent, getCommissionPercent, getReferralCommissionPercent, setReferralCommissionPercent } from './utils/settings.pg.js';
 
 if (!BOT_TOKEN) {
   console.error('BOT_TOKEN не задан в .env');
@@ -227,9 +227,7 @@ bot.command(/^pay_earning_(\d+)$/, async (ctx) => {
   const earningId = parseInt(ctx.match[1]);
   
   try {
-    // Получаем статистику пользователя для проверки
-    const stats = await getReferralEarningsStats(ctx.from.id);
-    
+
     // Отмечаем начисление как выплаченное
     const earning = await markEarningAsPaid(earningId, ctx.from.id);
     
@@ -434,12 +432,17 @@ bot.action('admin_settings', async (ctx) => {
     await ctx.answerCbQuery('Нет доступа');
     return;
   }
-  const percent = await getCommissionPercent();
   await ctx.editMessageText(
-    `⚙️ Настройки комиссии\n\nТекущая комиссия: ${(percent * 100).toFixed(2)}%\n\nВведите новую комиссию (от 0 до 1, например 0.15 для 15%):`,
+    '⚙️ Что вы хотите изменить?\n\nВыберите тип комиссии:',
     {
       reply_markup: {
         inline_keyboard: [
+          [
+            { text: 'Комиссия за покупку', callback_data: 'admin_settings_commission' }
+          ],
+          [
+            { text: 'Реферальная комиссия', callback_data: 'admin_settings_referral' }
+          ],
           [
             { text: '⬅️ Назад', callback_data: 'admin_settings_back' }
           ]
@@ -447,12 +450,44 @@ bot.action('admin_settings', async (ctx) => {
       }
     }
   );
-  ctx.session.awaitingCommissionInput = true;
+  ctx.session.awaitingCommissionInput = false;
+  ctx.session.awaitingReferralCommissionInput = false;
 });
 
-bot.action('admin_settings_back', async (ctx) => {
-  await ctx.editMessageText('Вы вернулись в главное меню.');
+bot.action('admin_settings_commission', async (ctx) => {
+  const percent = await getCommissionPercent();
+  await ctx.editMessageText(
+    `⚙️ Настройки комиссии за покупку\n\nТекущая комиссия: ${(percent * 100).toFixed(2)}%\n\nВведите новую комиссию (от 0 до 1, например 0.15 для 15%):`,
+    {
+      reply_markup: {
+        inline_keyboard: [
+          [
+            { text: '⬅️ Назад', callback_data: 'admin_settings' }
+          ]
+        ]
+      }
+    }
+  );
+  ctx.session.awaitingCommissionInput = true;
+  ctx.session.awaitingReferralCommissionInput = false;
+});
+
+bot.action('admin_settings_referral', async (ctx) => {
+  const percent = await getReferralCommissionPercent();
+  await ctx.editMessageText(
+    `⚙️ Настройки реферальной комиссии\n\nТекущая реферальная комиссия: ${(percent * 100).toFixed(2)}%\n\nВведите новую реферальную комиссию (от 0 до 1, например 0.25 для 25%):`,
+    {
+      reply_markup: {
+        inline_keyboard: [
+          [
+            { text: '⬅️ Назад', callback_data: 'admin_settings' }
+          ]
+        ]
+      }
+    }
+  );
   ctx.session.awaitingCommissionInput = false;
+  ctx.session.awaitingReferralCommissionInput = true;
 });
 
 bot.on('text', async (ctx, next) => {
@@ -464,8 +499,20 @@ bot.on('text', async (ctx, next) => {
       return;
     }
     await setCommissionPercent(percent);
-    await ctx.reply(`✅ Комиссия успешно обновлена: ${(percent * 100).toFixed(2)}%`);
+    await ctx.reply(`✅ Комиссия за покупку успешно обновлена: ${(percent * 100).toFixed(2)}%`);
     ctx.session.awaitingCommissionInput = false;
+    return;
+  }
+  if (ctx.from.id === 161693997 && ctx.session.awaitingReferralCommissionInput) {
+    const input = ctx.message.text.trim();
+    const percent = parseFloat(input);
+    if (isNaN(percent) || percent < 0 || percent > 1) {
+      await ctx.reply('Ошибка: процент должен быть числом от 0 до 1. Например: 0.25 для 25%.');
+      return;
+    }
+    await setReferralCommissionPercent(percent);
+    await ctx.reply(`✅ Реферальная комиссия успешно обновлена: ${(percent * 100).toFixed(2)}%`);
+    ctx.session.awaitingReferralCommissionInput = false;
     return;
   }
   await next();

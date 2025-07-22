@@ -1,6 +1,12 @@
 import { pool } from './config.js';
-import { EARNING_STATUS } from './referrals.pg.js';
-import { getCommissionPercent } from './utils/settings.pg.js';
+import { getReferralCommissionPercent } from './utils/settings.pg.js';
+import analytics from './analytics.js';
+
+const EARNING_STATUS = {
+  PENDING: 'PENDING',
+  PAID: 'PAID',
+  CANCELLED: 'CANCELLED'
+};
 
 /**
  * Создание реферального начисления при успешной сделке
@@ -26,8 +32,8 @@ export async function createReferralEarning(dealId, dealAmount, currency) {
       return null; // Нет реферера
     }
     const referrerId = referralResult.rows[0].referrer_id;
-    // Получаем актуальную комиссию
-    const commissionRate = await getCommissionPercent();
+    // Получаем актуальную комиссию для рефералов
+    const commissionRate = await getReferralCommissionPercent();
     // Рассчитываем комиссию
     const commissionAmount = Math.round(dealAmount * commissionRate * 100) / 100;
     // Создаём запись о начислении

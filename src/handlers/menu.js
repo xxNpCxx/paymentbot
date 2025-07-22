@@ -238,7 +238,8 @@ export function registerMenuHandlers(bot, stage) {
     let btcPrice = null;
     try {
       btcPrice = await getCryptoToUsdt('BTC');
-    } catch {
+    } catch (e) {
+      console.error(e);
       btcPrice = 'Ошибка получения курса';
     }
     // Формируем и отправляем заявку оператору
@@ -272,6 +273,7 @@ export function registerMenuHandlers(bot, stage) {
       );
       sent = true;
     } catch (e) {
+      console.error(e);
       console.warn('Не удалось отправить заявку оператору (sell_btc):', e.description || e.message);
     }
     if (!sent) { await ctx.reply('Не удалось отправить заявку оператору. Пожалуйста, свяжитесь с поддержкой или попробуйте позже.'); }

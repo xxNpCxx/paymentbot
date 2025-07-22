@@ -2,7 +2,6 @@ import axios from 'axios';
 import { Telegraf } from 'telegraf';
 import { BOT_TOKEN } from './config.js';
 
-const MIXPANEL_API_SECRET = process.env.MIXPANEL_API_SECRET;
 const CHANNEL = process.env.REPORT_CHANNEL; // пример: @your_channel
 const MIXPANEL_PROJECT_ID = process.env.MIXPANEL_PROJECT_ID;
 

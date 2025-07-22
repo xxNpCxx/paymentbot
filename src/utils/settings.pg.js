@@ -22,4 +22,16 @@ export async function getCommissionPercent() {
 export async function setCommissionPercent(percent) {
   if (typeof percent !== 'number' || percent < 0 || percent > 1) throw new Error('Процент должен быть от 0 до 1');
   await setSetting('commission_percent', percent.toString());
+}
+
+export async function getReferralCommissionPercent() {
+  const value = await getSetting('referral_commission_percent');
+  const percent = parseFloat(value);
+  if (isNaN(percent) || percent < 0 || percent > 1) return 0.25;
+  return percent;
+}
+
+export async function setReferralCommissionPercent(percent) {
+  if (typeof percent !== 'number' || percent < 0 || percent > 1) throw new Error('Процент должен быть от 0 до 1');
+  await setSetting('referral_commission_percent', percent.toString());
 } 

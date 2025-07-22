@@ -1,6 +1,6 @@
 import { Scenes, Markup } from 'telegraf';
 import { mainInlineMenu, mainReplyMenu } from '../keyboards.js';
-import { OPERATOR_USERNAME, OPERATOR_CHAT_ID, BOT_TOKEN, pool } from '../config.js';
+import { OPERATOR_USERNAME, OPERATOR_CHAT_ID, BOT_TOKEN } from '../config.js';
 import { getOperatorChatId, isOperator } from '../operator-utils.js';
 import analytics from '../analytics.js';
 import { 
@@ -8,7 +8,6 @@ import {
   getDeal, 
   updateDealStatus, 
   cancelDeal, 
-  completeDeal, 
   setDealExpiration,
   DEAL_STATUS 
 } from '../deals.pg.js';

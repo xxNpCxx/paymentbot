@@ -94,7 +94,6 @@ buyScene.on('text', async (ctx) => {
   const { currency } = ctx.session.buy || {};
   if (step === 'amount') {
     const userId = ctx.from.id;
-    const { currency } = ctx.session.buy || {};
     let input = ctx.message.text.trim().replace(',', '.');
     let isRub = false;
     let amount;

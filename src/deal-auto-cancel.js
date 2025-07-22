@@ -1,4 +1,4 @@
-import { getExpiredDeals, cancelDeal, DEAL_STATUS } from './deals.pg.js';
+import { getExpiredDeals, cancelDeal } from './deals.pg.js';
 import { BOT_TOKEN } from './config.js';
 import { Telegraf } from 'telegraf';
 

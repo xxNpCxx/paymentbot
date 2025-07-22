@@ -1,6 +1,5 @@
-import { Scenes, Markup } from 'telegraf';
-import { mainInlineMenu, mainReplyMenu } from '../keyboards.js';
-import { isOperator } from '../operator-utils.js';
+import { Scenes } from 'telegraf';
+import { mainInlineMenu } from '../keyboards.js';
 import analytics from '../analytics.js';
 import { 
   getDeal, 
