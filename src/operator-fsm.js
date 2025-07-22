@@ -309,6 +309,7 @@ operatorScene.on('text', async (ctx) => {
         await ctx.reply('🏠 Главное меню.', mainInlineMenu(isOp, isAdmin));
       } catch (e) {
         await ctx.reply('❌ Ошибка отправки сообщения. Возможно, пользователь заблокировал бота');
+        console.error('[FSM] Ошибка отправки сообщения:', e);
       }
       delete ctx.scene.session.sendingMessage;
       delete ctx.scene.session.contactClientId;
@@ -328,6 +329,7 @@ operatorScene.on('text', async (ctx) => {
         }
       } catch (e) {
         await ctx.reply('❌ Ошибка отправки сообщения.');
+        console.error('[FSM] Ошибка отправки сообщения:', e);
       }
       delete ctx.scene.session.sendingMessage;
       delete ctx.scene.session.replyDealId;
@@ -556,7 +558,6 @@ operatorScene.action(/^deal_send_instructions_(\d+)$/, async (ctx) => {
 // Завершение сделки оператором
 operatorScene.action(/^deal_complete_(\d+)$/, async (ctx) => {
   const dealId = parseInt(ctx.match[1]);
-  const operatorId = ctx.from.id;
   
   try {
     const deal = await getDeal(dealId);
@@ -636,7 +637,6 @@ operatorScene.action(/^deal_view_(\d+)$/, async (ctx) => {
 // Отмена сделки оператором
 operatorScene.action(/^deal_operator_cancel_(\d+)$/, async (ctx) => {
   const dealId = parseInt(ctx.match[1]);
-  const operatorId = ctx.from.id;
   
   try {
     const deal = await getDeal(dealId);

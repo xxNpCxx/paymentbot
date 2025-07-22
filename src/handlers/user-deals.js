@@ -1,5 +1,5 @@
 import { Scenes } from 'telegraf';
-import { mainInlineMenu } from '../keyboards.js';
+import { mainInlineMenu, mainReplyMenu } from '../keyboards.js';
 import analytics from '../analytics.js';
 import { 
   getDeal, 
@@ -8,6 +8,7 @@ import {
   getUserDeals,
   DEAL_STATUS 
 } from '../deals.pg.js';
+import { isOperator } from '../operator-utils.js';
 
 export const userDealsScene = new Scenes.BaseScene('user_deals');
 
@@ -39,7 +40,6 @@ userDealsScene.enter(async (ctx) => {
 // Список сделок пользователя с пагинацией
 userDealsScene.action(/^user_deals_list(_page_(\d+))?$/, async (ctx) => {
   const userId = ctx.from.id;
-  const username = ctx.from.username;
   const pageSize = 1;
   const pageMatch = ctx.match && ctx.match[2];
   const page = pageMatch ? parseInt(pageMatch) : 1;
@@ -151,7 +151,6 @@ userDealsScene.action(/^user_deals_list(_page_(\d+))?$/, async (ctx) => {
 // Статистика сделок пользователя
 userDealsScene.action('user_deals_stats', async (ctx) => {
   const userId = ctx.from.id;
-  const username = ctx.from.username;
   
   try {
     const deals = await getUserDeals(userId, 100);
@@ -202,7 +201,6 @@ userDealsScene.action('user_deals_stats', async (ctx) => {
 userDealsScene.action(/^user_deal_view_(\d+)$/, async (ctx) => {
   const dealId = parseInt(ctx.match[1]);
   const userId = ctx.from.id;
-  const username = ctx.from.username;
   
   try {
     const deal = await getDeal(dealId);

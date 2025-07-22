@@ -1,7 +1,7 @@
 import { Telegraf, session, Scenes } from 'telegraf';
 import express from 'express';
 import { BOT_TOKEN, CURRENCIES, pool } from './config.js';
-import { mainInlineMenu, mainReplyMenu, adminSettingsButton } from './keyboards.js';
+import { mainInlineMenu, mainReplyMenu } from './keyboards.js';
 import { buyScene } from './handlers/buy.js';
 import { dealScene } from './handlers/deal-fsm.js';
 import { userDealsScene } from './handlers/user-deals.js';
@@ -12,9 +12,9 @@ import { operatorScene } from './operator-fsm.js';
 import { isOperator } from './operator-utils.js';
 import { startAutoCancelScheduler } from './deal-auto-cancel.js';
 import { markEarningAsPaid, getReferralEarningsStats } from './referral-earnings.pg.js';
-import { setCommissionPercent, getCommissionPercent, getReferralCommissionPercent, setReferralCommissionPercent } from './utils/settings.pg.js';
+import { setCommissionPercent, getCommissionPercent, setReferralCommissionPercent } from './utils/settings.pg.js';
 import { checkRole } from './utils/settings.pg.js';
-import { getOperatorIds, setSetting, getSetting } from './utils/settings.pg.js';
+import { getOperatorIds, setSetting } from './utils/settings.pg.js';
 
 const manageOperatorsScene = new Scenes.BaseScene('manage_operators');
 

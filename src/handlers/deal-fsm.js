@@ -222,15 +222,14 @@ dealScene.action('deal_create', async (ctx) => {
     
     // Получаем список всех операторов
     // Отправляем уведомление оператору
-    const operatorUsername = OPERATOR_USERNAME ? OPERATOR_USERNAME.replace('@', '') : 'оператора';
     const userDisplayName = username ? `@${username}` : (userId ? `tg://user?id=${userId}` : 'неизвестно');
     
     let operatorTarget;
     if (OPERATOR_CHAT_ID) {
       operatorTarget = OPERATOR_CHAT_ID;
     } else {
-      const operatorChatId = await getOperatorChatId(operatorUsername, BOT_TOKEN);
-      operatorTarget = operatorChatId || `@${operatorUsername}`;
+      const operatorChatId = await getOperatorChatId(OPERATOR_USERNAME, BOT_TOKEN);
+      operatorTarget = operatorChatId || `@${OPERATOR_USERNAME}`;
     }
     
     await ctx.telegram.sendMessage(
@@ -312,7 +311,6 @@ dealScene.action('deal_user_paid', async (ctx) => {
     
     // Уведомляем оператора
     const deal = await getDeal(dealId);
-    const operatorUsername = OPERATOR_USERNAME ? OPERATOR_USERNAME.replace('@', '') : 'оператора';
     const userDisplayName = username ? `@${username}` : (userId ? `tg://user?id=${userId}` : 'неизвестно');
     
     // Уведомляем всех операторов о подтверждении оплаты
@@ -336,9 +334,12 @@ dealScene.action('deal_user_paid', async (ctx) => {
         ]
       }
     };
+    // Подробное логирование операторов
+    console.log('[deal-fsm] Операторы для рассылки (подтверждение оплаты):', operatorIds);
     for (const opId of operatorIds) {
       try {
         await ctx.telegram.sendMessage(opId, paidText, paidMarkup);
+        console.log(`[deal-fsm] Уведомление о подтверждении оплаты отправлено оператору ${opId}`);
       } catch (e) {
         console.error(`[deal-fsm] Не удалось отправить уведомление оператору ${opId}:`, e.message);
       }
@@ -382,7 +383,6 @@ dealScene.action('deal_user_cancel', async (ctx) => {
     await cancelDeal(dealId, 'user', 'Пользователь отменил сделку');
     
     // Уведомляем оператора
-    const operatorUsername = OPERATOR_USERNAME ? OPERATOR_USERNAME.replace('@', '') : 'оператора';
     const userDisplayName = username ? `@${username}` : (userId ? `tg://user?id=${userId}` : 'неизвестно');
     
     // Уведомляем всех операторов об отмене сделки
@@ -392,9 +392,12 @@ dealScene.action('deal_user_cancel', async (ctx) => {
       `❌ Сделка отменена пользователем!\n\n` +
       `Сделка #${dealId}\n` +
       `Пользователь: ${userDisplayName}`;
+    // Подробное логирование операторов
+    console.log('[deal-fsm] Операторы для рассылки (отмена):', operatorIdsCancel);
     for (const opId of operatorIdsCancel) {
       try {
         await ctx.telegram.sendMessage(opId, cancelText);
+        console.log(`[deal-fsm] Уведомление об отмене сделки отправлено оператору ${opId}`);
       } catch (e) {
         console.error(`[deal-fsm] Не удалось отправить уведомление оператору ${opId}:`, e.message);
       }

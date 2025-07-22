@@ -15,7 +15,7 @@ if (!pool) {
 
 export function registerMenuHandlers(bot, stage) {
   bot.start(async (ctx) => {
-    try { await ctx.deleteMessage(); } catch (e) {}
+    try { await ctx.deleteMessage(); } catch { }
     
     // --- Реферальная система ---
     try {
