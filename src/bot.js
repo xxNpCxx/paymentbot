@@ -417,13 +417,13 @@ bot.hears('👨‍💼 Панель управления', async (ctx) => {
 
 bot.start(async (ctx) => {
   if (ctx.from.id === 161693997) {
-    await ctx.reply('⚙️ Панель администратора:', adminSettingsButton(ctx.from.id));
+    await ctx.reply('⚙️ Настройки:', adminSettingsButton(ctx.from.id));
   }
 });
 
 bot.hears('🏠 Главное меню', async (ctx) => {
   if (ctx.from.id === 161693997) {
-    await ctx.reply('⚙️ Панель администратора:', adminSettingsButton(ctx.from.id));
+    await ctx.reply('⚙️ Настройки:', adminSettingsButton(ctx.from.id));
   }
 });
 
