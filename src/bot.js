@@ -522,6 +522,21 @@ bot.on('text', async (ctx, next) => {
   await next();
 });
 
+bot.command('adminmenu', async (ctx) => {
+  if (ctx.from.id !== 161693997) {
+    await ctx.reply('❌ Нет доступа');
+    return;
+  }
+  await ctx.reply('Тестовая клавиатура:', {
+    reply_markup: {
+      keyboard: [['⚙️ Настройки']],
+      resize_keyboard: true,
+      one_time_keyboard: false,
+      persistent: true
+    }
+  });
+});
+
 // --- WEBHOOK SETUP ---
 const app = express();
 app.use(express.json());
