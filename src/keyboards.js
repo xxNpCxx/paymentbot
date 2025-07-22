@@ -66,20 +66,19 @@ export function operatorPanelButton() {
 
 // Функция для формирования reply-клавиатуры с "Главное меню" и "Панель управления" для операторов
 export function mainReplyMenu(isOperator = false, isAdmin = false) {
-  console.log('[mainReplyMenu] isOperator:', isOperator, 'isAdmin:', isAdmin);
   if (isAdmin) {
-    const kb = [['🏠 Главное меню', '⚙️ Настройки', '👨‍💼 Панель управления']];
-    console.log('[mainReplyMenu] admin keyboard:', kb);
-    return Markup.keyboard(kb).resize().persistent();
+    return Markup.keyboard([
+      ['🏠 Главное меню', '👨‍💼 Панель управления']
+    ]).resize().persistent();
   }
   if (isOperator) {
-    const kb = [['🏠 Главное меню', '👨‍💼 Панель управления']];
-    console.log('[mainReplyMenu] operator keyboard:', kb);
-    return Markup.keyboard(kb).resize().persistent();
+    return Markup.keyboard([
+      ['🏠 Главное меню', '👨‍💼 Панель управления']
+    ]).resize().persistent();
   } else {
-    const kb = [['🏠 Главное меню']];
-    console.log('[mainReplyMenu] user keyboard:', kb);
-    return Markup.keyboard(kb).resize().persistent();
+    return Markup.keyboard([
+      ['🏠 Главное меню']
+    ]).resize().persistent();
   }
 }
 
