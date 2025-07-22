@@ -65,7 +65,12 @@ export function operatorPanelButton() {
 }
 
 // Функция для формирования reply-клавиатуры с "Главное меню" и "Панель управления" для операторов
-export function mainReplyMenu(isOperator = false) {
+export function mainReplyMenu(isOperator = false, isAdmin = false) {
+  if (isAdmin) {
+    return Markup.keyboard([
+      ['🏠 Главное меню', '⚙️ Настройки', '👨‍💼 Панель управления']
+    ]).resize().persistent();
+  }
   if (isOperator) {
     return Markup.keyboard([
       ['🏠 Главное меню', '👨‍💼 Панель управления']

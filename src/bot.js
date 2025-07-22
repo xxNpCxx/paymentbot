@@ -416,15 +416,16 @@ bot.hears('👨‍💼 Панель управления', async (ctx) => {
 });
 
 bot.start(async (ctx) => {
-  if (ctx.from.id === 161693997) {
-    await ctx.reply('⚙️ Настройки:', adminSettingsButton(ctx.from.id));
-  }
+  const isAdmin = ctx.from.id === 161693997;
+  await ctx.reply('🏠 Главное меню', mainInlineMenu(), mainReplyMenu(false, isAdmin));
 });
 
 bot.hears('🏠 Главное меню', async (ctx) => {
-  if (ctx.from.id === 161693997) {
-    await ctx.reply('⚙️ Настройки:', adminSettingsButton(ctx.from.id));
+  const isAdmin = ctx.from.id === 161693997;
+  if (ctx.scene) {
+    await ctx.scene.leave();
   }
+  await ctx.reply('🏠 Главное меню', mainInlineMenu(), mainReplyMenu(false, isAdmin));
 });
 
 bot.action('admin_settings', async (ctx) => {

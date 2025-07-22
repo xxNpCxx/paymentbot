@@ -42,8 +42,7 @@ operatorScene.enter(async (ctx) => {
           [{ text: '💸 Реферальные выплаты', callback_data: 'operator_earnings' }],
           [{ text: '🔒 Блокировка пользователя', callback_data: 'operator_block' }],
           [{ text: '🔓 Разблокировка пользователя', callback_data: 'operator_unblock' }],
-          [{ text: '📝 Отправить сообщение', callback_data: 'operator_message' }],
-          [{ text: '🏠 Главное меню', callback_data: 'main_menu' }],
+          [{ text: '📝 Отправить сообщение', callback_data: 'operator_message' }]
         ]
       }
     }
