@@ -13,6 +13,7 @@ import {
   DEAL_STATUS 
 } from '../deals.pg.js';
 import { getCryptoToUsdt, getUsdtToRub, validateAmount, calcTotalRub, validateWalletAddress } from '../crypto-utils.js';
+import { getCommissionPercent } from '../utils/settings.pg.js';
 
 export const dealScene = new Scenes.BaseScene('deal');
 
@@ -157,8 +158,9 @@ dealScene.on('text', async (ctx) => {
       ? `Вы хотите купить на ${totalRub} RUB. Это ${cryptoAmount} ${currency}.`
       : `Вы хотите купить ${cryptoAmount} ${currency}. Это ${totalRub} RUB.`;
     
+    const commissionPercent = await getCommissionPercent();
     await ctx.reply(
-      infoMsg + `\nКурс обмена: ${cryptoAmount} ${currency} = ${calcTotalRub(cryptoAmount, priceUsdt, usdtRub, 0.2)} RUB`,
+      infoMsg + `\nКурс обмена: ${cryptoAmount} ${currency} = ${calcTotalRub(cryptoAmount, priceUsdt, usdtRub, commissionPercent)} RUB`,
       Markup.inlineKeyboard([
         [Markup.button.callback('Продолжить', 'deal_continue')],
         [Markup.button.callback('Отмена', 'deal_cancel')]

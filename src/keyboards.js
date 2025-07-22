@@ -75,4 +75,13 @@ export function mainReplyMenu(isOperator = false) {
       ['🏠 Главное меню']
     ]).resize().persistent();
   }
+}
+
+export function adminSettingsButton(userId) {
+  if (userId === 161693997) {
+    return Markup.inlineKeyboard([
+      [Markup.button.callback('⚙️ Настройки', 'admin_settings')]
+    ]);
+  }
+  return null;
 } 

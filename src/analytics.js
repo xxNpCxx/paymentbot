@@ -1,4 +1,5 @@
 import mixpanel from 'mixpanel';
+import { getCommissionPercent } from './utils/settings.pg.js';
 
 // Класс для работы с аналитикой
 class Analytics {
@@ -426,12 +427,13 @@ class Analytics {
   }
 
   // Отслеживание создания реферального начисления
-  trackReferralEarningCreated(referrerId, username, dealId, dealAmount, commissionAmount, currency) {
+  async trackReferralEarningCreated(referrerId, username, dealId, dealAmount, commissionAmount, currency) {
+    const commission_rate = await getCommissionPercent();
     this.trackUserEventWithDetails('referral_earning_created', referrerId, username, {
       deal_id: dealId,
       deal_amount: dealAmount,
       commission_amount: commissionAmount,
-      commission_rate: 0.25,
+      commission_rate,
       currency: currency.toUpperCase(),
       event_category: 'referral',
       event_type: 'earning_created'

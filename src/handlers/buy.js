@@ -4,6 +4,7 @@ import { OPERATOR_USERNAME, OPERATOR_CHAT_ID, BOT_TOKEN, pool } from '../config.
 import { getOperatorChatId, isOperator } from '../operator-utils.js';
 import analytics from '../analytics.js';
 import { getCryptoToUsdt, getUsdtToRub, validateAmount, calcTotalRub, validateWalletAddress } from '../crypto-utils.js';
+import { getCommissionPercent } from '../utils/settings.pg.js';
 
 export const buyScene = new Scenes.BaseScene('buy');
 
@@ -139,10 +140,11 @@ buyScene.on('text', async (ctx) => {
     let infoMsg = isRub
       ? `Вы хотите купить на ${totalRub} RUB. Это ${cryptoAmount} ${currency}.`
       : `Вы хотите купить ${cryptoAmount} ${currency}. Это ${totalRub} RUB.`;
+    const commissionPercent = await getCommissionPercent();
     await ctx.reply(
-      infoMsg + `\nКурс обмена: ${cryptoAmount} ${currency} = ${calcTotalRub(cryptoAmount, priceUsdt, usdtRub, 0.2)})`,
+      infoMsg + `\nКурс обмена: ${cryptoAmount} ${currency} = ${calcTotalRub(cryptoAmount, priceUsdt, usdtRub, commissionPercent)})`,
       Markup.inlineKeyboard([
-        [Markup.button.callback(`Оплатить по СБП (${calcTotalRub(cryptoAmount, priceUsdt, usdtRub, 0.2)} RUB)`, 'buy_pay')],
+        [Markup.button.callback(`Оплатить по СБП (${calcTotalRub(cryptoAmount, priceUsdt, usdtRub, commissionPercent)} RUB)`, 'buy_pay')],
         [Markup.button.callback('Отмена', 'buy_cancel')]
       ])
     );

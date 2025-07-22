@@ -1,7 +1,7 @@
 import { Telegraf, session, Scenes } from 'telegraf';
 import express from 'express';
 import { BOT_TOKEN, CURRENCIES, pool } from './config.js';
-import { mainInlineMenu, mainReplyMenu } from './keyboards.js';
+import { mainInlineMenu, mainReplyMenu, adminSettingsButton } from './keyboards.js';
 import { buyScene } from './handlers/buy.js';
 import { dealScene } from './handlers/deal-fsm.js';
 import { userDealsScene } from './handlers/user-deals.js';
@@ -12,6 +12,7 @@ import { operatorScene } from './operator-fsm.js';
 import { isOperator } from './operator-utils.js';
 import { startAutoCancelScheduler } from './deal-auto-cancel.js';
 import { markEarningAsPaid, getReferralEarningsStats } from './referral-earnings.pg.js';
+import { setCommissionPercent, getCommissionPercent } from './utils/settings.pg.js';
 
 if (!BOT_TOKEN) {
   console.error('BOT_TOKEN не задан в .env');
@@ -313,6 +314,39 @@ bot.command(/^pay_earnings_(\d+)$/, async (ctx) => {
   }
 });
 
+// Команда для установки комиссии (только для пользователя с id 161693997)
+bot.command('set_commission', async (ctx) => {
+  if (ctx.from.id !== 161693997) {
+    await ctx.reply('❌ У вас нет прав для изменения комиссии.');
+    return;
+  }
+  const args = ctx.message.text.split(' ');
+  if (args.length !== 2) {
+    await ctx.reply('Использование: /set_commission <доля>\nНапример: /set_commission 0.15 (15%)');
+    return;
+  }
+  const percent = parseFloat(args[1]);
+  if (isNaN(percent) || percent < 0 || percent > 1) {
+    await ctx.reply('Ошибка: процент должен быть числом от 0 до 1. Например: 0.2 для 20%.');
+    return;
+  }
+  try {
+    await setCommissionPercent(percent);
+    await ctx.reply(`✅ Комиссия успешно обновлена: ${(percent * 100).toFixed(2)}%`);
+  } catch (e) {
+    await ctx.reply('Ошибка при сохранении комиссии: ' + e.message);
+  }
+});
+
+bot.command('get_commission', async (ctx) => {
+  if (ctx.from.id !== 161693997) {
+    await ctx.reply('❌ У вас нет прав для просмотра комиссии.');
+    return;
+  }
+  const percent = await getCommissionPercent();
+  await ctx.reply(`Текущая комиссия: ${(percent * 100).toFixed(2)}%`);
+});
+
 // Выводим chat_id пользователя в консоль при любом сообщении
 bot.on('message', (ctx) => {
   console.log('User chat id:', ctx.from.id, 'username:', ctx.from.username);
@@ -381,6 +415,60 @@ bot.hears('👨‍💼 Панель управления', async (ctx) => {
     await ctx.scene.leave();
   }
   await ctx.scene.enter('operator', { pool });
+});
+
+bot.start(async (ctx) => {
+  if (ctx.from.id === 161693997) {
+    await ctx.reply('⚙️ Панель администратора:', adminSettingsButton(ctx.from.id));
+  }
+});
+
+bot.hears('🏠 Главное меню', async (ctx) => {
+  if (ctx.from.id === 161693997) {
+    await ctx.reply('⚙️ Панель администратора:', adminSettingsButton(ctx.from.id));
+  }
+});
+
+bot.action('admin_settings', async (ctx) => {
+  if (ctx.from.id !== 161693997) {
+    await ctx.answerCbQuery('Нет доступа');
+    return;
+  }
+  const percent = await getCommissionPercent();
+  await ctx.editMessageText(
+    `⚙️ Настройки комиссии\n\nТекущая комиссия: ${(percent * 100).toFixed(2)}%\n\nВведите новую комиссию (от 0 до 1, например 0.15 для 15%):`,
+    {
+      reply_markup: {
+        inline_keyboard: [
+          [
+            { text: '⬅️ Назад', callback_data: 'admin_settings_back' }
+          ]
+        ]
+      }
+    }
+  );
+  ctx.session.awaitingCommissionInput = true;
+});
+
+bot.action('admin_settings_back', async (ctx) => {
+  await ctx.editMessageText('Вы вернулись в главное меню.');
+  ctx.session.awaitingCommissionInput = false;
+});
+
+bot.on('text', async (ctx, next) => {
+  if (ctx.from.id === 161693997 && ctx.session.awaitingCommissionInput) {
+    const input = ctx.message.text.trim();
+    const percent = parseFloat(input);
+    if (isNaN(percent) || percent < 0 || percent > 1) {
+      await ctx.reply('Ошибка: процент должен быть числом от 0 до 1. Например: 0.2 для 20%.');
+      return;
+    }
+    await setCommissionPercent(percent);
+    await ctx.reply(`✅ Комиссия успешно обновлена: ${(percent * 100).toFixed(2)}%`);
+    ctx.session.awaitingCommissionInput = false;
+    return;
+  }
+  await next();
 });
 
 // --- WEBHOOK SETUP ---

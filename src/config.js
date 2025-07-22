@@ -15,8 +15,6 @@ export const CURRENCIES = {
   LTC: 'litecoin'
 };
 
-export const PERCENT = 0.2; // 20% 
-
 // Создаем и экспортируем pool для использования в других модулях
 export const pool = new Pool({
   connectionString: process.env.DATABASE_URL,

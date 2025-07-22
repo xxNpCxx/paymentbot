@@ -1,15 +1,6 @@
 import { pool } from './config.js';
-import analytics from './analytics.js';
-
-// Константы статусов
-export const EARNING_STATUS = {
-  PENDING: 'PENDING',
-  PAID: 'PAID',
-  CANCELLED: 'CANCELLED'
-};
-
-// Стандартная комиссия 25%
-export const DEFAULT_COMMISSION_RATE = 0.25;
+import { EARNING_STATUS } from './referrals.pg.js';
+import { getCommissionPercent } from './utils/settings.pg.js';
 
 /**
  * Создание реферального начисления при успешной сделке
@@ -21,29 +12,24 @@ export async function createReferralEarning(dealId, dealAmount, currency) {
       'SELECT user_id FROM deals WHERE id = $1',
       [dealId]
     );
-    
     if (dealResult.rows.length === 0) {
       throw new Error('Сделка не найдена');
     }
-    
     const userId = dealResult.rows[0].user_id;
-    
     // Находим реферера пользователя
     const referralResult = await pool.query(
       'SELECT referrer_id FROM referrals WHERE referred_id = $1',
       [userId]
     );
-    
     if (referralResult.rows.length === 0) {
       console.log(`[referral-earnings] Пользователь ${userId} не имеет реферера`);
       return null; // Нет реферера
     }
-    
     const referrerId = referralResult.rows[0].referrer_id;
-    
-    // Рассчитываем комиссию (25% от суммы сделки)
-    const commissionAmount = Math.round(dealAmount * DEFAULT_COMMISSION_RATE * 100) / 100;
-    
+    // Получаем актуальную комиссию
+    const commissionRate = await getCommissionPercent();
+    // Рассчитываем комиссию
+    const commissionAmount = Math.round(dealAmount * commissionRate * 100) / 100;
     // Создаём запись о начислении
     const result = await pool.query(
       `INSERT INTO referral_earnings 
@@ -51,27 +37,9 @@ export async function createReferralEarning(dealId, dealAmount, currency) {
        VALUES ($1, $2, $3, $4, $5, $6, $7)
        ON CONFLICT (referrer_id, deal_id) DO NOTHING
        RETURNING *`,
-      [referrerId, dealId, dealAmount, DEFAULT_COMMISSION_RATE, commissionAmount, currency, EARNING_STATUS.PENDING]
+      [referrerId, dealId, dealAmount, commissionRate, commissionAmount, currency, EARNING_STATUS.PENDING]
     );
-    
-    if (result.rows.length > 0) {
-      console.log(`[referral-earnings] Создано начисление: ${commissionAmount} RUB для реферера ${referrerId} за сделку ${dealId}`);
-      
-      // Отслеживаем создание начисления
-      try {
-        const { getUserByTelegramId } = await import('./users.pg.js');
-        const user = await getUserByTelegramId(referrerId);
-        analytics.trackReferralEarningCreated(referrerId, user?.username, dealId, dealAmount, commissionAmount, currency);
-      } catch (analyticsError) {
-        console.error('[referral-earnings] Ошибка аналитики:', analyticsError);
-      }
-      
-      return result.rows[0];
-    } else {
-      console.log(`[referral-earnings] Начисление уже существует для сделки ${dealId} и реферера ${referrerId}`);
-      return null;
-    }
-    
+    return result.rows[0];
   } catch (err) {
     console.error('[referral-earnings] Ошибка создания начисления:', err);
     throw err;
