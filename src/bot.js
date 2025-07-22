@@ -417,6 +417,8 @@ bot.hears('👨‍💼 Панель управления', async (ctx) => {
 
 bot.start(async (ctx) => {
   const isAdmin = ctx.from.id === 161693997;
+  // Сначала удаляем старую клавиатуру, чтобы Telegram точно обновил её
+  await ctx.reply(' ', { reply_markup: { remove_keyboard: true } });
   await ctx.reply('🏠 Главное меню', mainInlineMenu(), mainReplyMenu(false, isAdmin));
 });
 
@@ -425,6 +427,7 @@ bot.hears('🏠 Главное меню', async (ctx) => {
   if (ctx.scene) {
     await ctx.scene.leave();
   }
+  await ctx.reply(' ', { reply_markup: { remove_keyboard: true } });
   await ctx.reply('🏠 Главное меню', mainInlineMenu(), mainReplyMenu(false, isAdmin));
 });
 
