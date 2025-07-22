@@ -34,4 +34,35 @@ export async function getReferralCommissionPercent() {
 export async function setReferralCommissionPercent(percent) {
   if (typeof percent !== 'number' || percent < 0 || percent > 1) throw new Error('Процент должен быть от 0 до 1');
   await setSetting('referral_commission_percent', percent.toString());
+}
+
+export async function getOwnerId() {
+  const value = await getSetting('owner_id');
+  return value ? value.trim() : null;
+}
+
+export async function getAdminIds() {
+  const value = await getSetting('admin_ids');
+  return value ? value.split(',').map(id => id.trim()).filter(Boolean) : [];
+}
+
+export async function getOperatorIds() {
+  const value = await getSetting('operator_ids');
+  return value ? value.split(',').map(id => id.trim()).filter(Boolean) : [];
+}
+
+export async function checkRole(userId, role) {
+  userId = String(userId);
+  if (role === 'owner') {
+    return userId === await getOwnerId();
+  }
+  if (role === 'admin') {
+    const admins = await getAdminIds();
+    return admins.includes(userId);
+  }
+  if (role === 'operator') {
+    const ops = await getOperatorIds();
+    return ops.includes(userId) || await checkRole(userId, 'admin');
+  }
+  return false;
 } 

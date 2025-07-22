@@ -13,6 +13,44 @@ import { isOperator } from './operator-utils.js';
 import { startAutoCancelScheduler } from './deal-auto-cancel.js';
 import { markEarningAsPaid, getReferralEarningsStats } from './referral-earnings.pg.js';
 import { setCommissionPercent, getCommissionPercent, getReferralCommissionPercent, setReferralCommissionPercent } from './utils/settings.pg.js';
+import { checkRole } from './utils/settings.pg.js';
+import { getOperatorIds, setSetting, getSetting } from './utils/settings.pg.js';
+
+const manageOperatorsScene = new Scenes.BaseScene('manage_operators');
+
+manageOperatorsScene.enter(async (ctx) => {
+  await ctx.reply('Управление операторами:\n1. Добавить оператора\n2. Удалить оператора\n3. Показать список\n\nОтправьте:\n- "+<id>" чтобы добавить (например, +123456789)\n- "-<id>" чтобы удалить (например, -123456789)\n- "list" чтобы посмотреть текущих операторов\n- "отмена" для выхода');
+});
+
+manageOperatorsScene.on('text', async (ctx) => {
+  const text = ctx.message.text.trim();
+  if (text.toLowerCase() === 'отмена') {
+    await ctx.reply('Выход из управления операторами.');
+    return ctx.scene.leave();
+  }
+  if (text.toLowerCase() === 'list') {
+    const ops = await getOperatorIds();
+    await ctx.reply('Текущие операторы:\n' + (ops.length ? ops.join(', ') : 'Нет операторов'));
+    return;
+  }
+  if (/^\+\d+$/.test(text)) {
+    const id = text.slice(1);
+    let ops = await getOperatorIds();
+    if (!ops.includes(id)) ops.push(id);
+    await setSetting('operator_ids', ops.join(','));
+    await ctx.reply(`Оператор ${id} добавлен.`);
+    return;
+  }
+  if (/^-\d+$/.test(text)) {
+    const id = text.slice(1);
+    let ops = await getOperatorIds();
+    ops = ops.filter(op => op !== id);
+    await setSetting('operator_ids', ops.join(','));
+    await ctx.reply(`Оператор ${id} удалён.`);
+    return;
+  }
+  await ctx.reply('Неизвестная команда. Используйте +id, -id, list или отмена.');
+});
 
 if (!BOT_TOKEN) {
   console.error('BOT_TOKEN не задан в .env');
@@ -27,6 +65,9 @@ const bot = new Telegraf(BOT_TOKEN);
 const stage = new Scenes.Stage([buyScene, dealScene, userDealsScene, operatorScene]);
 bot.use(session());
 bot.use(stage.middleware());
+
+// Добавляю сцену в stage
+stage.register(manageOperatorsScene);
 
 // Глобальный Set для отслеживания пользователей с обновлённой клавиатурой
 const usersWithFreshKeyboard = new Set();
@@ -416,86 +457,60 @@ bot.hears('👨‍💼 Панель управления', async (ctx) => {
 });
 
 bot.start(async (ctx) => {
-  const isAdmin = ctx.from.id === 161693997;
-  const isOp = isOperator(ctx) || isAdmin;
-  console.log('[bot.start] userId:', ctx.from.id, 'isAdmin:', isAdmin, 'isOperator:', isOp);
+  const userId = String(ctx.from.id);
+  const isOwner = await checkRole(userId, 'owner');
+  const isAdmin = await checkRole(userId, 'admin');
+  const isOperatorRole = await checkRole(userId, 'operator');
+  const isOp = isOperatorRole || isAdmin || isOwner;
+  console.log('[bot.start] userId:', userId, 'isOwner:', isOwner, 'isAdmin:', isAdmin, 'isOperator:', isOp);
   // Сначала удаляем старую клавиатуру, чтобы Telegram точно обновил её
   await ctx.reply(' ', { reply_markup: { remove_keyboard: true } });
-  await ctx.reply('🏠 Главное меню', mainInlineMenu(), mainReplyMenu(isOp, isAdmin));
+  await ctx.reply('🏠 Главное меню', mainInlineMenu(), mainReplyMenu(isOp, isOwner));
 });
 
 bot.hears('🏠 Главное меню', async (ctx) => {
-  const isAdmin = ctx.from.id === 161693997;
-  const isOp = isOperator(ctx) || isAdmin;
-  console.log('[bot.hears Главное меню] userId:', ctx.from.id, 'isAdmin:', isAdmin, 'isOperator:', isOp);
+  const userId = String(ctx.from.id);
+  const isOwner = await checkRole(userId, 'owner');
+  const isAdmin = await checkRole(userId, 'admin');
+  const isOperatorRole = await checkRole(userId, 'operator');
+  const isOp = isOperatorRole || isAdmin || isOwner;
+  console.log('[bot.hears Главное меню] userId:', userId, 'isOwner:', isOwner, 'isAdmin:', isAdmin, 'isOperator:', isOp);
   if (ctx.scene) {
     await ctx.scene.leave();
   }
   await ctx.reply(' ', { reply_markup: { remove_keyboard: true } });
-  await ctx.reply('🏠 Главное меню', mainInlineMenu(), mainReplyMenu(isOp, isAdmin));
+  await ctx.reply('🏠 Главное меню', mainInlineMenu(), mainReplyMenu(isOp, isOwner));
 });
 
 bot.action('admin_settings', async (ctx) => {
-  if (ctx.from.id !== 161693997) {
+  const userId = String(ctx.from.id);
+  const isOwner = await checkRole(userId, 'owner');
+  if (!isOwner) {
     await ctx.answerCbQuery('Нет доступа');
     return;
   }
   await ctx.editMessageText(
-    '⚙️ Что вы хотите изменить?\n\nВыберите тип комиссии:',
+    '⚙️ Настройки\n\nВыберите действие:',
     {
       reply_markup: {
         inline_keyboard: [
-          [
-            { text: 'Комиссия за покупку', callback_data: 'admin_settings_commission' }
-          ],
-          [
-            { text: 'Реферальная комиссия', callback_data: 'admin_settings_referral' }
-          ],
-          [
-            { text: '⬅️ Назад', callback_data: 'admin_settings_back' }
-          ]
+          [{ text: 'Управление операторами', callback_data: 'manage_operators' }],
+          [{ text: '⬅️ Назад', callback_data: 'admin_settings_back' }]
         ]
       }
     }
   );
-  ctx.session.awaitingCommissionInput = false;
-  ctx.session.awaitingReferralCommissionInput = false;
 });
 
-bot.action('admin_settings_commission', async (ctx) => {
-  const percent = await getCommissionPercent();
-  await ctx.editMessageText(
-    `⚙️ Настройки комиссии за покупку\n\nТекущая комиссия: ${(percent * 100).toFixed(2)}%\n\nВведите новую комиссию (от 0 до 1, например 0.15 для 15%):`,
-    {
-      reply_markup: {
-        inline_keyboard: [
-          [
-            { text: '⬅️ Назад', callback_data: 'admin_settings' }
-          ]
-        ]
-      }
-    }
-  );
-  ctx.session.awaitingCommissionInput = true;
-  ctx.session.awaitingReferralCommissionInput = false;
-});
-
-bot.action('admin_settings_referral', async (ctx) => {
-  const percent = await getReferralCommissionPercent();
-  await ctx.editMessageText(
-    `⚙️ Настройки реферальной комиссии\n\nТекущая реферальная комиссия: ${(percent * 100).toFixed(2)}%\n\nВведите новую реферальную комиссию (от 0 до 1, например 0.25 для 25%):`,
-    {
-      reply_markup: {
-        inline_keyboard: [
-          [
-            { text: '⬅️ Назад', callback_data: 'admin_settings' }
-          ]
-        ]
-      }
-    }
-  );
-  ctx.session.awaitingCommissionInput = false;
-  ctx.session.awaitingReferralCommissionInput = true;
+bot.action('manage_operators', async (ctx) => {
+  const userId = String(ctx.from.id);
+  const isOwner = await checkRole(userId, 'owner');
+  if (!isOwner) {
+    await ctx.answerCbQuery('Нет доступа');
+    return;
+  }
+  await ctx.answerCbQuery();
+  await ctx.scene.enter('manage_operators');
 });
 
 bot.on('text', async (ctx, next) => {
