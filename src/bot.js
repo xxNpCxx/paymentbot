@@ -417,20 +417,22 @@ bot.hears('👨‍💼 Панель управления', async (ctx) => {
 
 bot.start(async (ctx) => {
   const isAdmin = ctx.from.id === 161693997;
-  console.log('[bot.start] userId:', ctx.from.id, 'isAdmin:', isAdmin);
+  const isOp = isOperator(ctx) || isAdmin;
+  console.log('[bot.start] userId:', ctx.from.id, 'isAdmin:', isAdmin, 'isOperator:', isOp);
   // Сначала удаляем старую клавиатуру, чтобы Telegram точно обновил её
   await ctx.reply(' ', { reply_markup: { remove_keyboard: true } });
-  await ctx.reply('🏠 Главное меню', mainInlineMenu(), mainReplyMenu(false, isAdmin));
+  await ctx.reply('🏠 Главное меню', mainInlineMenu(), mainReplyMenu(isOp, isAdmin));
 });
 
 bot.hears('🏠 Главное меню', async (ctx) => {
   const isAdmin = ctx.from.id === 161693997;
-  console.log('[bot.hears Главное меню] userId:', ctx.from.id, 'isAdmin:', isAdmin);
+  const isOp = isOperator(ctx) || isAdmin;
+  console.log('[bot.hears Главное меню] userId:', ctx.from.id, 'isAdmin:', isAdmin, 'isOperator:', isOp);
   if (ctx.scene) {
     await ctx.scene.leave();
   }
   await ctx.reply(' ', { reply_markup: { remove_keyboard: true } });
-  await ctx.reply('🏠 Главное меню', mainInlineMenu(), mainReplyMenu(false, isAdmin));
+  await ctx.reply('🏠 Главное меню', mainInlineMenu(), mainReplyMenu(isOp, isAdmin));
 });
 
 bot.action('admin_settings', async (ctx) => {

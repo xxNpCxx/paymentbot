@@ -19,7 +19,7 @@ buyScene.enter(async (ctx) => {
     currency = ctx.session.buy.currency;
   }
   if (!currency) {
-    await ctx.reply('Ошибка: не выбрана валюта.', mainReplyMenu(isOperator(ctx)));
+    await ctx.reply('Ошибка: не выбрана валюта.', mainReplyMenu(isOperator(ctx) || ctx.from.id === 161693997));
     return ctx.scene.leave();
   }
   
@@ -30,7 +30,7 @@ buyScene.enter(async (ctx) => {
   await ctx.editMessageText?.(`Вы выбрали: ${currency}`);
   await ctx.reply(
     `Укажите сумму в ${currency} или же RUB:\nПример: 0.001 или 0,001 или 5030`,
-    mainReplyMenu(isOperator(ctx))
+    mainReplyMenu(isOperator(ctx) || ctx.from.id === 161693997)
   );
   ctx.session.buy = { currency };
   ctx.scene.state = { step: 'amount', startTime: Date.now() };
@@ -87,7 +87,7 @@ buyScene.on('text', async (ctx) => {
     // Отслеживаем возврат в главное меню как отмену покупки
     analytics.trackPurchaseCancelled(userId, username, currency, amount, currentStep, 'return_to_main_menu_emoji');
     
-    await ctx.reply('Вы возвращены в главное меню.', mainInlineMenu(), mainReplyMenu(false, ctx.from.id === 161693997));
+    await ctx.reply('Вы возвращены в главное меню.', mainInlineMenu(), mainReplyMenu(isOperator(ctx) || ctx.from.id === 161693997));
     return ctx.scene.leave();
   }
   const { step } = ctx.scene.state || {};
@@ -106,7 +106,7 @@ buyScene.on('text', async (ctx) => {
         amount = validateAmount(input);
       } catch {
         analytics.trackError(userId, new Error('Некорректная сумма'), { step: 'amount', currency, input });
-        await ctx.reply('Введите корректную сумму!', mainReplyMenu(isOperator(ctx)));
+        await ctx.reply('Введите корректную сумму!', mainReplyMenu(isOperator(ctx) || ctx.from.id === 161693997));
         return;
       }
     }
@@ -125,8 +125,8 @@ buyScene.on('text', async (ctx) => {
       }
     } catch (error) {
       analytics.trackError(userId, error, { step: 'amount', currency, amount });
-      await ctx.reply('Ошибка получения курса. Попробуйте позже.', mainReplyMenu(isOperator(ctx)));
-      await ctx.reply('Вы возвращены в главное меню.', mainInlineMenu(), mainReplyMenu(false, ctx.from.id === 161693997));
+      await ctx.reply('Ошибка получения курса. Попробуйте позже.', mainReplyMenu(isOperator(ctx) || ctx.from.id === 161693997));
+      await ctx.reply('Вы возвращены в главное меню.', mainInlineMenu(), mainReplyMenu(isOperator(ctx) || ctx.from.id === 161693997));
       return ctx.scene.leave();
     }
     if (totalRub < 1500) {
@@ -156,7 +156,7 @@ buyScene.on('text', async (ctx) => {
     // Валидация кошелька
     if (!validateWalletAddress(currency, wallet)) {
       analytics.trackError(userId, new Error('Невалидный адрес кошелька'), { step: 'wallet', currency, wallet });
-      await ctx.reply('Введён некорректный адрес кошелька для выбранной валюты. Пожалуйста, проверьте и введите ещё раз.', mainReplyMenu(isOperator(ctx)));
+      await ctx.reply('Введён некорректный адрес кошелька для выбранной валюты. Пожалуйста, проверьте и введите ещё раз.', mainReplyMenu(isOperator(ctx) || ctx.from.id === 161693997));
       return;
     }
     ctx.session.buy.wallet = wallet;
@@ -191,7 +191,7 @@ buyScene.action('buy_pay', async (ctx) => {
   await ctx.answerCbQuery();
   ctx.scene.state.step = 'wallet';
   await ctx.editMessageText?.('Скопируйте и отправьте боту свой кошелек ' + ctx.session.buy.currency);
-  await ctx.reply('Введите адрес кошелька:', mainReplyMenu(isOperator(ctx)));
+  await ctx.reply('Введите адрес кошелька:', mainReplyMenu(isOperator(ctx) || ctx.from.id === 161693997));
 });
 
 // Обработка нажатия "Подтвердить"

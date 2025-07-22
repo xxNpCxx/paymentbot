@@ -422,7 +422,9 @@ userDealsScene.action('user_deals_back', async (ctx) => {
 userDealsScene.action('main_menu', async (ctx) => {
   await ctx.answerCbQuery();
   await ctx.scene.leave();
-  await ctx.reply('🏠 Главное меню', mainInlineMenu(), mainReplyMenu(false, ctx.from.id === 161693997));
+  const isAdmin = ctx.from.id === 161693997;
+  const isOp = isOperator(ctx) || isAdmin;
+  await ctx.reply('🏠 Главное меню', mainInlineMenu(), mainReplyMenu(isOp, isAdmin));
 });
 
 // Обработка текстовых сообщений
@@ -432,7 +434,9 @@ userDealsScene.on('text', async (ctx) => {
   // Глобальный выход по reply-кнопкам
   if (text === '🏠 Главное меню') {
     await ctx.scene.leave();
-    await ctx.reply('🏠 Главное меню', mainInlineMenu(), mainReplyMenu(false, ctx.from.id === 161693997));
+    const isAdmin = ctx.from.id === 161693997;
+    const isOp = isOperator(ctx) || isAdmin;
+    await ctx.reply('🏠 Главное меню', mainInlineMenu(), mainReplyMenu(isOp, isAdmin));
     return;
   }
   

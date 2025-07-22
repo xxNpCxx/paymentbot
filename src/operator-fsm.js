@@ -31,6 +31,8 @@ operatorScene.enter(async (ctx) => {
     await ctx.reply('❌ У вас нет прав оператора');
     return ctx.scene.leave();
   }
+  const isAdmin = ctx.from.id === 161693997;
+  const isOp = isOperator(ctx) || isAdmin;
   await ctx.reply(
     '👨‍💼 Панель оператора',
     {
@@ -45,7 +47,8 @@ operatorScene.enter(async (ctx) => {
           [{ text: '📝 Отправить сообщение', callback_data: 'operator_message' }]
         ]
       }
-    }
+    },
+    mainInlineMenu(isOp, isAdmin)
   );
 });
 
@@ -57,7 +60,9 @@ operatorScene.action('operator_stats', async (ctx) => {
     if (!poolToUse) {
       await ctx.reply('❌ Ошибка: соединение с базой не установлено. Попробуйте выйти и зайти снова.');
       await ctx.scene.leave();
-      await ctx.reply('🏠 Главное меню.', mainInlineMenu());
+      const isAdmin = ctx.from.id === 161693997;
+      const isOp = isOperator(ctx) || isAdmin;
+      await ctx.reply('🏠 Главное меню.', mainInlineMenu(isOp, isAdmin));
       return;
     }
     const client = await poolToUse.connect();
@@ -82,7 +87,9 @@ operatorScene.action('operator_stats', async (ctx) => {
       action: 'operator_stats'
     });
     await ctx.scene.leave();
-    await ctx.reply('Произошла ошибка, вы возвращены в главное меню.', mainInlineMenu());
+    const isAdmin = ctx.from.id === 161693997;
+    const isOp = isOperator(ctx) || isAdmin;
+    await ctx.reply('Произошла ошибка, вы возвращены в главное меню.', mainInlineMenu(isOp, isAdmin));
   }
 });
 
@@ -94,7 +101,9 @@ operatorScene.action('operator_users', async (ctx) => {
     if (!poolToUse) {
       await ctx.reply('❌ Ошибка: соединение с базой не установлено. Попробуйте выйти и зайти снова.');
       await ctx.scene.leave();
-      await ctx.reply('🏠 Главное меню.', mainInlineMenu());
+      const isAdmin = ctx.from.id === 161693997;
+      const isOp = isOperator(ctx) || isAdmin;
+      await ctx.reply('🏠 Главное меню.', mainInlineMenu(isOp, isAdmin));
       return;
     }
     const client = await poolToUse.connect();
@@ -115,7 +124,9 @@ operatorScene.action('operator_users', async (ctx) => {
       action: 'operator_users'
     });
     await ctx.scene.leave();
-    await ctx.reply('Произошла ошибка, вы возвращены в главное меню.', mainInlineMenu());
+    const isAdmin = ctx.from.id === 161693997;
+    const isOp = isOperator(ctx) || isAdmin;
+    await ctx.reply('Произошла ошибка, вы возвращены в главное меню.', mainInlineMenu(isOp, isAdmin));
   }
 });
 
@@ -148,7 +159,9 @@ operatorScene.on('text', async (ctx) => {
     // Глобальный выход по reply-кнопкам
     if (text === '🏠 Главное меню') {
       await ctx.scene.leave();
-      await ctx.reply('🏠 Главное меню', mainInlineMenu());
+      const isAdmin = ctx.from.id === 161693997;
+      const isOp = isOperator(ctx) || isAdmin;
+      await ctx.reply('🏠 Главное меню', mainInlineMenu(isOp, isAdmin));
       return;
     }
     if (text === '👨‍💼 Панель управления') {
@@ -161,7 +174,9 @@ operatorScene.on('text', async (ctx) => {
       delete ctx.scene.session.blockingUser;
       delete ctx.scene.session.unblockingUser;
       await ctx.scene.leave();
-      await ctx.reply('🏠 Главное меню.', mainInlineMenu());
+      const isAdmin = ctx.from.id === 161693997;
+      const isOp = isOperator(ctx) || isAdmin;
+      await ctx.reply('🏠 Главное меню.', mainInlineMenu(isOp, isAdmin));
       return;
     }
     // Блокировка
@@ -177,7 +192,9 @@ operatorScene.on('text', async (ctx) => {
         client.release();
         await ctx.reply(`✅ Пользователь ${userId} заблокирован`);
         await ctx.scene.leave();
-        await ctx.reply('🏠 Главное меню.', mainInlineMenu());
+        const isAdmin = ctx.from.id === 161693997;
+        const isOp = isOperator(ctx) || isAdmin;
+        await ctx.reply('🏠 Главное меню.', mainInlineMenu(isOp, isAdmin));
       } catch (e) {
         console.error('[FSM] Ошибка блокировки:', {
           error: e.message,
@@ -204,7 +221,9 @@ operatorScene.on('text', async (ctx) => {
         client.release();
         await ctx.reply(`✅ Пользователь ${userId} разблокирован`);
         await ctx.scene.leave();
-        await ctx.reply('🏠 Главное меню.', mainInlineMenu());
+        const isAdmin = ctx.from.id === 161693997;
+        const isOp = isOperator(ctx) || isAdmin;
+        await ctx.reply('🏠 Главное меню.', mainInlineMenu(isOp, isAdmin));
       } catch (e) {
         console.error('[FSM] Ошибка разблокировки:', {
           error: e.message,
@@ -262,7 +281,9 @@ operatorScene.on('text', async (ctx) => {
         
         await ctx.reply(`✅ Инструкции отправлены клиенту для сделки #${dealId}`);
         await ctx.scene.leave();
-        await ctx.reply('🏠 Главное меню.', mainInlineMenu());
+        const isAdmin = ctx.from.id === 161693997;
+        const isOp = isOperator(ctx) || isAdmin;
+        await ctx.reply('🏠 Главное меню.', mainInlineMenu(isOp, isAdmin));
         
       } catch (e) {
         console.error('[FSM] Ошибка отправки инструкций:', e);
@@ -283,7 +304,9 @@ operatorScene.on('text', async (ctx) => {
         await ctx.telegram.sendMessage(clientId, `📢 Сообщение от оператора:\n\n${message}`);
         await ctx.reply(`✅ Сообщение отправлено пользователю ${clientId}`);
         await ctx.scene.leave();
-        await ctx.reply('🏠 Главное меню.', mainInlineMenu());
+        const isAdmin = ctx.from.id === 161693997;
+        const isOp = isOperator(ctx) || isAdmin;
+        await ctx.reply('🏠 Главное меню.', mainInlineMenu(isOp, isAdmin));
       } catch (e) {
         await ctx.reply('❌ Ошибка отправки сообщения. Возможно, пользователь заблокировал бота');
       }
@@ -338,7 +361,9 @@ operatorScene.on('text', async (ctx) => {
         
         await ctx.reply(`✅ Сделка #${dealId} успешно завершена с ссылкой на транзакцию!`);
         await ctx.scene.leave();
-        await ctx.reply('🏠 Главное меню.', mainInlineMenu());
+        const isAdmin = ctx.from.id === 161693997;
+        const isOp = isOperator(ctx) || isAdmin;
+        await ctx.reply('🏠 Главное меню.', mainInlineMenu(isOp, isAdmin));
         
       } catch (e) {
         console.error('[FSM] Ошибка завершения сделки:', e);
@@ -356,7 +381,9 @@ operatorScene.on('text', async (ctx) => {
       username: ctx.from?.username
     });
     await ctx.scene.leave();
-    await ctx.reply('Произошла ошибка, вы возвращены в главное меню.', mainInlineMenu());
+    const isAdmin = ctx.from.id === 161693997;
+    const isOp = isOperator(ctx) || isAdmin;
+    await ctx.reply('Произошла ошибка, вы возвращены в главное меню.', mainInlineMenu(isOp, isAdmin));
   }
 });
 
@@ -643,7 +670,9 @@ operatorScene.action(/^deal_operator_cancel_(\d+)$/, async (ctx) => {
 operatorScene.action('main_menu', async (ctx) => {
   await ctx.answerCbQuery();
   await ctx.scene.leave();
-  await ctx.reply('🏠 Главное меню.', mainInlineMenu());
+  const isAdmin = ctx.from.id === 161693997;
+  const isOp = isOperator(ctx) || isAdmin;
+  await ctx.reply('🏠 Главное меню.', mainInlineMenu(isOp, isAdmin));
 });
 
 // Очищаем сессию при выходе

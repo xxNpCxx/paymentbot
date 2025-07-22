@@ -69,9 +69,9 @@ export function registerMenuHandlers(bot, stage) {
     }
     
     // Сначала отправляем reply-клавиатуру для быстрого доступа
-    await ctx.reply('Клавиатура активирована', mainReplyMenu(isOperator(ctx)));
+    await ctx.reply('Клавиатура активирована', mainReplyMenu(isOperator(ctx) || ctx.from.id === 161693997));
     // Затем отправляем главное меню с inline-клавиатурой
-    await ctx.reply('🏠 Главное меню', mainInlineMenu(), mainReplyMenu(false, ctx.from.id === 161693997));
+    await ctx.reply('🏠 Главное меню', mainInlineMenu(), mainReplyMenu(isOperator(ctx) || ctx.from.id === 161693997, ctx.from.id === 161693997));
   });
 
   // --- Логика для /my_referrals и кнопок ---
@@ -282,18 +282,18 @@ export function registerMenuHandlers(bot, stage) {
   // Команда для получения chat_id оператора
   bot.command('getchatid', async (ctx) => {
     if (ctx.from.username === OPERATOR_USERNAME?.replace('@', '') || ctx.from.id.toString() === OPERATOR_CHAT_ID) {
-      await ctx.reply(`Ваш chat_id: ${ctx.from.id}`, mainReplyMenu(isOperator(ctx)));
+      await ctx.reply(`Ваш chat_id: ${ctx.from.id}`, mainReplyMenu(isOperator(ctx) || ctx.from.id === 161693997));
     } else {
       const operatorUsername = OPERATOR_USERNAME;
       if (operatorUsername && operatorUsername !== 'оператора') {
         const chatId = await getOperatorChatId(operatorUsername, BOT_TOKEN);
         if (chatId) {
-          await ctx.reply(`Chat ID для @${operatorUsername.replace('@', '')}: ${chatId}`, mainReplyMenu(isOperator(ctx)));
+          await ctx.reply(`Chat ID для @${operatorUsername.replace('@', '')}: ${chatId}`, mainReplyMenu(isOperator(ctx) || ctx.from.id === 161693997));
         } else {
-          await ctx.reply(`Не удалось получить chat_id для @${operatorUsername.replace('@', '')}`, mainReplyMenu(isOperator(ctx)));
+          await ctx.reply(`Не удалось получить chat_id для @${operatorUsername.replace('@', '')}`, mainReplyMenu(isOperator(ctx) || ctx.from.id === 161693997));
         }
       } else {
-        await ctx.reply('OPERATOR_USERNAME не настроен', mainReplyMenu(isOperator(ctx)));
+        await ctx.reply('OPERATOR_USERNAME не настроен', mainReplyMenu(isOperator(ctx) || ctx.from.id === 161693997));
       }
     }
   });
