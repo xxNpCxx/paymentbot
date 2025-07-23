@@ -15,6 +15,7 @@ import { markEarningAsPaid, getReferralEarningsStats } from './referral-earnings
 import { setCommissionPercent, getCommissionPercent, setReferralCommissionPercent } from './utils/settings.pg.js';
 import { checkRole } from './utils/settings.pg.js';
 import { getOperatorIds, setSetting } from './utils/settings.pg.js';
+import pkg from 'telegraf/package.json' assert { type: 'json' };
 
 const manageOperatorsScene = new Scenes.BaseScene('manage_operators');
 
@@ -459,8 +460,35 @@ bot.hears('👨‍💼 Панель управления', async (ctx) => {
 const REVIEW_GROUP_URL = process.env.REVIEW_GROUP_URL || 'https://t.me/your_review_group';
 const NEWS_CHANNEL_URL = process.env.NEWS_CHANNEL_URL || 'https://t.me/your_news_channel';
 
+console.log('=== DIAGNOSTICS START ===');
+console.log('Telegraf version:', pkg.version);
+console.log('BOT_TOKEN:', BOT_TOKEN);
+console.log('NODE_ENV:', process.env.NODE_ENV);
+console.log('REVIEW_GROUP_URL:', process.env.REVIEW_GROUP_URL);
+console.log('NEWS_CHANNEL_URL:', process.env.NEWS_CHANNEL_URL);
+console.log('=== DIAGNOSTICS END ===');
+
+// Глобальный логгер всех update
+bot.use(async (ctx, next) => {
+  console.log('[DIAG] update:', JSON.stringify(ctx.update));
+  console.log('[DIAG] updateType:', ctx.updateType);
+  if (ctx.message) console.log('[DIAG] ctx.message:', ctx.message);
+  if (ctx.startPayload) console.log('[DIAG] ctx.startPayload:', ctx.startPayload);
+  if (ctx.session) console.log('[DIAG] ctx.session:', ctx.session);
+  if (ctx.from) console.log('[DIAG] ctx.from:', ctx.from);
+  if (ctx.chat) console.log('[DIAG] ctx.chat:', ctx.chat);
+  return next();
+});
+
 bot.start(async (ctx) => {
   console.log('[DEBUG] /start обработчик вызван, user:', ctx.from?.id, ctx.from?.username);
+  console.log('[DIAG] ctx:', ctx);
+  console.log('[DIAG] ctx.message:', ctx.message);
+  console.log('[DIAG] ctx.updateType:', ctx.updateType);
+  console.log('[DIAG] ctx.startPayload:', ctx.startPayload);
+  console.log('[DIAG] ctx.session:', ctx.session);
+  console.log('[DIAG] ctx.from:', ctx.from);
+  console.log('[DIAG] ctx.chat:', ctx.chat);
   // --- Реферальная система ---
   try {
     const payload = ctx.startPayload || (ctx.message && ctx.message.text && ctx.message.text.split(' ')[1]);
@@ -507,6 +535,13 @@ bot.start(async (ctx) => {
 
 bot.command('start', async (ctx) => {
   console.log('[DEBUG] /start через command() вызван, user:', ctx.from?.id, ctx.from?.username);
+  console.log('[DIAG] ctx:', ctx);
+  console.log('[DIAG] ctx.message:', ctx.message);
+  console.log('[DIAG] ctx.updateType:', ctx.updateType);
+  console.log('[DIAG] ctx.startPayload:', ctx.startPayload);
+  console.log('[DIAG] ctx.session:', ctx.session);
+  console.log('[DIAG] ctx.from:', ctx.from);
+  console.log('[DIAG] ctx.chat:', ctx.chat);
   // --- Реферальная система ---
   try {
     const payload = ctx.startPayload || (ctx.message && ctx.message.text && ctx.message.text.split(' ')[1]);
@@ -605,6 +640,14 @@ bot.action('manage_operators', async (ctx) => {
 
 // Перемещённый обработчик текста — ДОЛЖЕН быть после всех команд!
 bot.on('text', async (ctx, next) => {
+  console.log('[DEBUG] Любой текст:', ctx.message.text, ctx.from?.id, ctx.from?.username);
+  console.log('[DIAG] ctx:', ctx);
+  console.log('[DIAG] ctx.message:', ctx.message);
+  console.log('[DIAG] ctx.updateType:', ctx.updateType);
+  console.log('[DIAG] ctx.startPayload:', ctx.startPayload);
+  console.log('[DIAG] ctx.session:', ctx.session);
+  console.log('[DIAG] ctx.from:', ctx.from);
+  console.log('[DIAG] ctx.chat:', ctx.chat);
   if (ctx.from.id === 161693997 && ctx.session.awaitingCommissionInput) {
     const input = ctx.message.text.trim();
     const percent = parseFloat(input);
