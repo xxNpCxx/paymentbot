@@ -456,17 +456,52 @@ bot.hears('👨‍💼 Панель управления', async (ctx) => {
   await ctx.scene.enter('operator', { pool });
 });
 
+const REVIEW_GROUP_URL = process.env.REVIEW_GROUP_URL || 'https://t.me/your_review_group';
+const NEWS_CHANNEL_URL = process.env.NEWS_CHANNEL_URL || 'https://t.me/your_news_channel';
+
 bot.start(async (ctx) => {
+  // --- Реферальная система ---
+  try {
+    const payload = ctx.startPayload || (ctx.message && ctx.message.text && ctx.message.text.split(' ')[1]);
+    if (payload && !isNaN(Number(payload))) {
+      const referrerId = Number(payload);
+      const userId = ctx.from.id;
+      const username = ctx.from.username;
+      if (referrerId !== userId) {
+        const { addReferral } = await import('./referrals.pg.js');
+        const added = await addReferral(referrerId, userId);
+        if (added) {
+          console.log(`[referrals] Пользователь ${userId} пришёл по рефералу ${referrerId}`);
+          // Уведомление рефереру
+          let newUser = username ? `@${username}` : `tg://user?id=${userId}`;
+          try {
+            await ctx.telegram.sendMessage(referrerId, `У вас новый реферал: ${newUser}`);
+          } catch (notifyErr) {
+            console.warn(`[referrals] Не удалось отправить уведомление рефереру ${referrerId}:`, notifyErr.message);
+          }
+        }
+      } else {
+        console.log(`[referrals] Самореферал: ${userId}`);
+      }
+    }
+  } catch (err) {
+    console.error('[referrals] Ошибка работы с базой рефералов:', err);
+  }
   const userId = String(ctx.from.id);
   const isOwner = await checkRole(userId, 'owner');
   const isAdmin = await checkRole(userId, 'admin');
   const isOperatorRole = await checkRole(userId, 'operator');
   const isOp = isOperatorRole || isAdmin || isOwner;
   console.log('[bot.start] userId:', userId, 'isOwner:', isOwner, 'isAdmin:', isAdmin, 'isOperator:', isOp);
-  // Сначала удаляем старую клавиатуру, чтобы Telegram точно обновил её
   await ctx.reply(' ', { reply_markup: { remove_keyboard: true } });
-  // Отправляем только баннер с inline-меню, без caption
-  await ctx.replyWithPhoto({ source: 'banner.jpg' }, { reply_markup: mainInlineMenu().reply_markup });
+  await ctx.replyWithPhoto(
+    { source: 'banner.jpg' },
+    {
+      caption: `Обмен BTC LTC RUB\n[Отзывы](${REVIEW_GROUP_URL}) | [Новости](${NEWS_CHANNEL_URL})`,
+      parse_mode: 'Markdown',
+      reply_markup: mainInlineMenu().reply_markup
+    }
+  );
 });
 
 bot.hears('🏠 Главное меню', async (ctx) => {
@@ -480,8 +515,14 @@ bot.hears('🏠 Главное меню', async (ctx) => {
     await ctx.scene.leave();
   }
   await ctx.reply(' ', { reply_markup: { remove_keyboard: true } });
-  // Отправляем только баннер с inline-меню, без caption
-  await ctx.replyWithPhoto({ source: 'banner.jpg' }, { reply_markup: mainInlineMenu().reply_markup });
+  await ctx.replyWithPhoto(
+    { source: 'banner.jpg' },
+    {
+      caption: `Обмен BTC LTC RUB\n[Отзывы](${REVIEW_GROUP_URL}) | [Новости](${NEWS_CHANNEL_URL})`,
+      parse_mode: 'Markdown',
+      reply_markup: mainInlineMenu().reply_markup
+    }
+  );
 });
 
 bot.action('admin_settings', async (ctx) => {
