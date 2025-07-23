@@ -465,9 +465,8 @@ bot.start(async (ctx) => {
   console.log('[bot.start] userId:', userId, 'isOwner:', isOwner, 'isAdmin:', isAdmin, 'isOperator:', isOp);
   // Сначала удаляем старую клавиатуру, чтобы Telegram точно обновил её
   await ctx.reply(' ', { reply_markup: { remove_keyboard: true } });
-  // Отправляем баннер
-  await ctx.replyWithPhoto({ source: 'banner.jpg' });
-  await ctx.reply('🏠 Главное меню', mainInlineMenu(), mainReplyMenu(isOp, isOwner));
+  // Отправляем только баннер с inline-меню, без caption
+  await ctx.replyWithPhoto({ source: 'banner.jpg' }, { reply_markup: mainInlineMenu().reply_markup });
 });
 
 bot.hears('🏠 Главное меню', async (ctx) => {
@@ -481,9 +480,8 @@ bot.hears('🏠 Главное меню', async (ctx) => {
     await ctx.scene.leave();
   }
   await ctx.reply(' ', { reply_markup: { remove_keyboard: true } });
-  // Отправляем баннер
-  await ctx.replyWithPhoto({ source: 'banner.jpg' });
-  await ctx.reply('🏠 Главное меню', mainInlineMenu(), mainReplyMenu(isOp, isOwner));
+  // Отправляем только баннер с inline-меню, без caption
+  await ctx.replyWithPhoto({ source: 'banner.jpg' }, { reply_markup: mainInlineMenu().reply_markup });
 });
 
 bot.action('admin_settings', async (ctx) => {
