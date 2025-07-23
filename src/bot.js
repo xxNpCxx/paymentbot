@@ -460,6 +460,7 @@ const REVIEW_GROUP_URL = process.env.REVIEW_GROUP_URL || 'https://t.me/your_revi
 const NEWS_CHANNEL_URL = process.env.NEWS_CHANNEL_URL || 'https://t.me/your_news_channel';
 
 bot.start(async (ctx) => {
+  console.log('[DEBUG] /start обработчик вызван, user:', ctx.from?.id, ctx.from?.username);
   // --- Реферальная система ---
   try {
     const payload = ctx.startPayload || (ctx.message && ctx.message.text && ctx.message.text.split(' ')[1]);
