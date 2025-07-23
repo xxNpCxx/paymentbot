@@ -17,7 +17,7 @@ import { checkRole } from './utils/settings.pg.js';
 import { getOperatorIds, setSetting } from './utils/settings.pg.js';
 import { createRequire } from 'module';
 const require = createRequire(import.meta.url);
-const pkg = require('telegraf/package.json');
+// Удалён импорт Telegraf package.json и логирование версии
 
 const manageOperatorsScene = new Scenes.BaseScene('manage_operators');
 
@@ -463,7 +463,6 @@ const REVIEW_GROUP_URL = process.env.REVIEW_GROUP_URL || 'https://t.me/your_revi
 const NEWS_CHANNEL_URL = process.env.NEWS_CHANNEL_URL || 'https://t.me/your_news_channel';
 
 console.log('=== DIAGNOSTICS START ===');
-console.log('Telegraf version:', pkg.version);
 console.log('BOT_TOKEN:', BOT_TOKEN);
 console.log('NODE_ENV:', process.env.NODE_ENV);
 console.log('REVIEW_GROUP_URL:', process.env.REVIEW_GROUP_URL);
