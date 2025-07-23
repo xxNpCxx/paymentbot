@@ -481,110 +481,58 @@ bot.use(async (ctx, next) => {
   return next();
 });
 
+// --- Логика старта вынесена в отдельную функцию ---
+async function handleStart(ctx) {
+  console.log('[DEBUG] handleStart вызван, user:', ctx.from?.id, ctx.from?.username);
+  try {
+    const payload = ctx.startPayload || (ctx.message && ctx.message.text && ctx.message.text.split(' ')[1]);
+    if (payload && !isNaN(Number(payload))) {
+      const referrerId = Number(payload);
+      const userId = ctx.from.id;
+      const username = ctx.from.username;
+      if (referrerId !== userId) {
+        const { addReferral } = await import('./referrals.pg.js');
+        const added = await addReferral(referrerId, userId);
+        if (added) {
+          console.log(`[referrals] Пользователь ${userId} пришёл по рефералу ${referrerId}`);
+          let newUser = username ? `@${username}` : `tg://user?id=${userId}`;
+          try {
+            await ctx.telegram.sendMessage(referrerId, `У вас новый реферал: ${newUser}`);
+          } catch (notifyErr) {
+            console.warn(`[referrals] Не удалось отправить уведомление рефереру ${referrerId}:`, notifyErr.message);
+          }
+        }
+      } else {
+        console.log(`[referrals] Самореферал: ${userId}`);
+      }
+    }
+  } catch (err) {
+    console.error('[referrals] Ошибка работы с базой рефералов:', err);
+  }
+  const userId = String(ctx.from.id);
+  const isOwner = await checkRole(userId, 'owner');
+  const isAdmin = await checkRole(userId, 'admin');
+  const isOperatorRole = await checkRole(userId, 'operator');
+  const isOp = isOperatorRole || isAdmin || isOwner;
+  console.log('[handleStart] userId:', userId, 'isOwner:', isOwner, 'isAdmin:', isAdmin, 'isOperator:', isOp);
+  await ctx.reply(' ', { reply_markup: { remove_keyboard: true } });
+  await ctx.replyWithPhoto(
+    { source: 'banner.jpg' },
+    {
+      caption: `Обмен BTC LTC RUB\n[Отзывы](${REVIEW_GROUP_URL}) | [Новости](${NEWS_CHANNEL_URL})`,
+      parse_mode: 'Markdown',
+      reply_markup: mainInlineMenu().reply_markup
+    }
+  );
+}
+
 bot.start(async (ctx) => {
   console.log('[DEBUG] /start обработчик вызван, user:', ctx.from?.id, ctx.from?.username);
-  console.log('[DIAG] ctx:', ctx);
-  console.log('[DIAG] ctx.message:', ctx.message);
-  console.log('[DIAG] ctx.updateType:', ctx.updateType);
-  console.log('[DIAG] ctx.startPayload:', ctx.startPayload);
-  console.log('[DIAG] ctx.session:', ctx.session);
-  console.log('[DIAG] ctx.from:', ctx.from);
-  console.log('[DIAG] ctx.chat:', ctx.chat);
-  // --- Реферальная система ---
-  try {
-    const payload = ctx.startPayload || (ctx.message && ctx.message.text && ctx.message.text.split(' ')[1]);
-    if (payload && !isNaN(Number(payload))) {
-      const referrerId = Number(payload);
-      const userId = ctx.from.id;
-      const username = ctx.from.username;
-      if (referrerId !== userId) {
-        const { addReferral } = await import('./referrals.pg.js');
-        const added = await addReferral(referrerId, userId);
-        if (added) {
-          console.log(`[referrals] Пользователь ${userId} пришёл по рефералу ${referrerId}`);
-          // Уведомление рефереру
-          let newUser = username ? `@${username}` : `tg://user?id=${userId}`;
-          try {
-            await ctx.telegram.sendMessage(referrerId, `У вас новый реферал: ${newUser}`);
-          } catch (notifyErr) {
-            console.warn(`[referrals] Не удалось отправить уведомление рефереру ${referrerId}:`, notifyErr.message);
-          }
-        }
-      } else {
-        console.log(`[referrals] Самореферал: ${userId}`);
-      }
-    }
-  } catch (err) {
-    console.error('[referrals] Ошибка работы с базой рефералов:', err);
-  }
-  const userId = String(ctx.from.id);
-  const isOwner = await checkRole(userId, 'owner');
-  const isAdmin = await checkRole(userId, 'admin');
-  const isOperatorRole = await checkRole(userId, 'operator');
-  const isOp = isOperatorRole || isAdmin || isOwner;
-  console.log('[bot.start] userId:', userId, 'isOwner:', isOwner, 'isAdmin:', isAdmin, 'isOperator:', isOp);
-  await ctx.reply(' ', { reply_markup: { remove_keyboard: true } });
-  await ctx.replyWithPhoto(
-    { source: 'banner.jpg' },
-    {
-      caption: `Обмен BTC LTC RUB\n[Отзывы](${REVIEW_GROUP_URL}) | [Новости](${NEWS_CHANNEL_URL})`,
-      parse_mode: 'Markdown',
-      reply_markup: mainInlineMenu().reply_markup
-    }
-  );
+  await handleStart(ctx);
 });
-
 bot.command('start', async (ctx) => {
   console.log('[DEBUG] /start через command() вызван, user:', ctx.from?.id, ctx.from?.username);
-  console.log('[DIAG] ctx:', ctx);
-  console.log('[DIAG] ctx.message:', ctx.message);
-  console.log('[DIAG] ctx.updateType:', ctx.updateType);
-  console.log('[DIAG] ctx.startPayload:', ctx.startPayload);
-  console.log('[DIAG] ctx.session:', ctx.session);
-  console.log('[DIAG] ctx.from:', ctx.from);
-  console.log('[DIAG] ctx.chat:', ctx.chat);
-  // --- Реферальная система ---
-  try {
-    const payload = ctx.startPayload || (ctx.message && ctx.message.text && ctx.message.text.split(' ')[1]);
-    if (payload && !isNaN(Number(payload))) {
-      const referrerId = Number(payload);
-      const userId = ctx.from.id;
-      const username = ctx.from.username;
-      if (referrerId !== userId) {
-        const { addReferral } = await import('./referrals.pg.js');
-        const added = await addReferral(referrerId, userId);
-        if (added) {
-          console.log(`[referrals] Пользователь ${userId} пришёл по рефералу ${referrerId}`);
-          // Уведомление рефереру
-          let newUser = username ? `@${username}` : `tg://user?id=${userId}`;
-          try {
-            await ctx.telegram.sendMessage(referrerId, `У вас новый реферал: ${newUser}`);
-          } catch (notifyErr) {
-            console.warn(`[referrals] Не удалось отправить уведомление рефереру ${referrerId}:`, notifyErr.message);
-          }
-        }
-      } else {
-        console.log(`[referrals] Самореферал: ${userId}`);
-      }
-    }
-  } catch (err) {
-    console.error('[referrals] Ошибка работы с базой рефералов:', err);
-  }
-  const userId = String(ctx.from.id);
-  const isOwner = await checkRole(userId, 'owner');
-  const isAdmin = await checkRole(userId, 'admin');
-  const isOperatorRole = await checkRole(userId, 'operator');
-  const isOp = isOperatorRole || isAdmin || isOwner;
-  console.log('[bot.command start] userId:', userId, 'isOwner:', isOwner, 'isAdmin:', isAdmin, 'isOperator:', isOp);
-  await ctx.reply(' ', { reply_markup: { remove_keyboard: true } });
-  await ctx.replyWithPhoto(
-    { source: 'banner.jpg' },
-    {
-      caption: `Обмен BTC LTC RUB\n[Отзывы](${REVIEW_GROUP_URL}) | [Новости](${NEWS_CHANNEL_URL})`,
-      parse_mode: 'Markdown',
-      reply_markup: mainInlineMenu().reply_markup
-    }
-  );
+  await handleStart(ctx);
 });
 
 bot.hears('🏠 Главное меню', async (ctx) => {
@@ -649,6 +597,11 @@ bot.on('text', async (ctx, next) => {
   console.log('[DIAG] ctx.session:', ctx.session);
   console.log('[DIAG] ctx.from:', ctx.from);
   console.log('[DIAG] ctx.chat:', ctx.chat);
+  if (ctx.message && typeof ctx.message.text === 'string' && ctx.message.text.startsWith('/start')) {
+    console.log('[DEBUG] /start обработан вручную через on(text), user:', ctx.from?.id, ctx.from?.username);
+    await handleStart(ctx);
+    return;
+  }
   if (ctx.from.id === 161693997 && ctx.session.awaitingCommissionInput) {
     const input = ctx.message.text.trim();
     const percent = parseFloat(input);
