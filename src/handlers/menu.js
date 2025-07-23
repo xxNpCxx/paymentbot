@@ -7,6 +7,9 @@ import { getCryptoToUsdt } from '../crypto-utils.js';
 import { isOperator, getOperatorChatId } from '../operator-utils.js';
 import { getUserDeals } from '../deals.pg.js';
 
+// ВАЖНО: В проекте должен быть только один обработчик команды /start на одного бота. Если есть несколько — будет конфликт, и сработает только последний зарегистрированный!
+// Не допускайте регистрации нескольких обработчиков /start в разных модулях.
+
 // Проверяем, что pool импортирован корректно
 if (!pool) {
   console.error('[menu.js] pool не импортирован из config.js');
