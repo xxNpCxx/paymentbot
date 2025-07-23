@@ -603,6 +603,7 @@ bot.action('manage_operators', async (ctx) => {
   await ctx.scene.enter('manage_operators');
 });
 
+// Перемещённый обработчик текста — ДОЛЖЕН быть после всех команд!
 bot.on('text', async (ctx, next) => {
   if (ctx.from.id === 161693997 && ctx.session.awaitingCommissionInput) {
     const input = ctx.message.text.trim();
