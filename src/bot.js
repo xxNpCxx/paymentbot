@@ -528,7 +528,7 @@ async function handleStart(ctx) {
   const isOperatorRole = await checkRole(userId, 'operator');
   const isOp = isOperatorRole || isAdmin || isOwner;
   console.log('[handleStart] userId:', userId, 'isOwner:', isOwner, 'isAdmin:', isAdmin, 'isOperator:', isOp);
-  await ctx.reply(' ', { reply_markup: { remove_keyboard: true } });
+  // Убрана строка с пустым сообщением
   await ctx.replyWithPhoto(
     { source: 'banner.jpg' },
     {
