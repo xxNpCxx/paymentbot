@@ -216,7 +216,14 @@ bot.action('main_menu', async (ctx) => {
     if (ctx.scene) {
       await ctx.scene.leave();
     }
-    await ctx.reply('🏠 Главное меню', mainInlineMenu());
+    await ctx.replyWithPhoto(
+      { source: 'banner.jpg' },
+      {
+        caption: `Обмен BTC LTC RUB\n[Отзывы](${REVIEW_GROUP_URL}) | [Новости](${NEWS_CHANNEL_URL})`,
+        parse_mode: 'Markdown',
+        reply_markup: mainInlineMenu().reply_markup
+      }
+    );
   } catch (error) {
     console.error('Ошибка при возврате в главное меню:', error);
   }
@@ -558,7 +565,6 @@ bot.hears('🏠 Главное меню', async (ctx) => {
   if (ctx.scene) {
     await ctx.scene.leave();
   }
-  await ctx.reply(' ', { reply_markup: { remove_keyboard: true } });
   await ctx.replyWithPhoto(
     { source: 'banner.jpg' },
     {
