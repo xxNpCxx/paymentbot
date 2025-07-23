@@ -64,6 +64,19 @@ console.log('[INIT] pool created:', !!pool);
 
 const bot = new Telegraf(BOT_TOKEN);
 
+// Глобальный обработчик /start ДО stage.middleware
+bot.use(async (ctx, next) => {
+  if (ctx.message && typeof ctx.message.text === 'string' && ctx.message.text.startsWith('/start')) {
+    console.log('[DEBUG] /start обработан в глобальном middleware, user:', ctx.from?.id, ctx.from?.username);
+    if (ctx.scene && ctx.scene.current) {
+      await ctx.scene.leave();
+    }
+    await handleStart(ctx);
+    return; // Не передавать дальше!
+  }
+  return next();
+});
+
 // FSM: сцена для покупки, сделок, пользователей и оператора
 const stage = new Scenes.Stage([buyScene, dealScene, userDealsScene, operatorScene]);
 bot.use(session());
