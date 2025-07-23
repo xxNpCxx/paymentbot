@@ -9,6 +9,7 @@ import {
   DEAL_STATUS 
 } from '../deals.pg.js';
 import { isOperator } from '../operator-utils.js';
+import { sendMainMenu } from '../utils/send-main-menu.js';
 
 export const userDealsScene = new Scenes.BaseScene('user_deals');
 
@@ -422,7 +423,7 @@ userDealsScene.action('main_menu', async (ctx) => {
   await ctx.scene.leave();
   const isAdmin = ctx.from.id === 161693997;
   const isOp = isOperator(ctx) || isAdmin;
-  await ctx.reply('🏠 Главное меню', mainInlineMenu(), mainReplyMenu(isOp, isAdmin));
+  await sendMainMenu(ctx);
 });
 
 // Обработка текстовых сообщений
@@ -434,7 +435,7 @@ userDealsScene.on('text', async (ctx) => {
     await ctx.scene.leave();
     const isAdmin = ctx.from.id === 161693997;
     const isOp = isOperator(ctx) || isAdmin;
-    await ctx.reply('🏠 Главное меню', mainInlineMenu(), mainReplyMenu(isOp, isAdmin));
+    await sendMainMenu(ctx);
     return;
   }
   

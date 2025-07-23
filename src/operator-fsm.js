@@ -14,6 +14,7 @@ import {
 import { 
   getPendingEarnings 
 } from './referral-earnings.pg.js';
+import { sendMainMenu } from './utils/send-main-menu.js';
 
 /**
  * FSM оператора для панели управления
@@ -62,7 +63,7 @@ operatorScene.action('operator_stats', async (ctx) => {
       await ctx.scene.leave();
       const isAdmin = ctx.from.id === 161693997;
       const isOp = isOperator(ctx) || isAdmin;
-      await ctx.reply('🏠 Главное меню.', mainInlineMenu(isOp, isAdmin));
+      await sendMainMenu(ctx);
       return;
     }
     const client = await poolToUse.connect();
@@ -89,7 +90,7 @@ operatorScene.action('operator_stats', async (ctx) => {
     await ctx.scene.leave();
     const isAdmin = ctx.from.id === 161693997;
     const isOp = isOperator(ctx) || isAdmin;
-    await ctx.reply('Произошла ошибка, вы возвращены в главное меню.', mainInlineMenu(isOp, isAdmin));
+    await sendMainMenu(ctx);
   }
 });
 
@@ -103,7 +104,7 @@ operatorScene.action('operator_users', async (ctx) => {
       await ctx.scene.leave();
       const isAdmin = ctx.from.id === 161693997;
       const isOp = isOperator(ctx) || isAdmin;
-      await ctx.reply('🏠 Главное меню.', mainInlineMenu(isOp, isAdmin));
+      await sendMainMenu(ctx);
       return;
     }
     const client = await poolToUse.connect();
@@ -126,7 +127,7 @@ operatorScene.action('operator_users', async (ctx) => {
     await ctx.scene.leave();
     const isAdmin = ctx.from.id === 161693997;
     const isOp = isOperator(ctx) || isAdmin;
-    await ctx.reply('Произошла ошибка, вы возвращены в главное меню.', mainInlineMenu(isOp, isAdmin));
+    await sendMainMenu(ctx);
   }
 });
 
@@ -161,7 +162,7 @@ operatorScene.on('text', async (ctx) => {
       await ctx.scene.leave();
       const isAdmin = ctx.from.id === 161693997;
       const isOp = isOperator(ctx) || isAdmin;
-      await ctx.reply('🏠 Главное меню', mainInlineMenu(isOp, isAdmin));
+      await sendMainMenu(ctx);
       return;
     }
     if (text === '👨‍💼 Панель управления') {
@@ -176,7 +177,7 @@ operatorScene.on('text', async (ctx) => {
       await ctx.scene.leave();
       const isAdmin = ctx.from.id === 161693997;
       const isOp = isOperator(ctx) || isAdmin;
-      await ctx.reply('🏠 Главное меню.', mainInlineMenu(isOp, isAdmin));
+      await sendMainMenu(ctx);
       return;
     }
     // Блокировка
@@ -194,7 +195,7 @@ operatorScene.on('text', async (ctx) => {
         await ctx.scene.leave();
         const isAdmin = ctx.from.id === 161693997;
         const isOp = isOperator(ctx) || isAdmin;
-        await ctx.reply('🏠 Главное меню.', mainInlineMenu(isOp, isAdmin));
+        await sendMainMenu(ctx);
       } catch (e) {
         console.error('[FSM] Ошибка блокировки:', {
           error: e.message,
@@ -223,7 +224,7 @@ operatorScene.on('text', async (ctx) => {
         await ctx.scene.leave();
         const isAdmin = ctx.from.id === 161693997;
         const isOp = isOperator(ctx) || isAdmin;
-        await ctx.reply('🏠 Главное меню.', mainInlineMenu(isOp, isAdmin));
+        await sendMainMenu(ctx);
       } catch (e) {
         console.error('[FSM] Ошибка разблокировки:', {
           error: e.message,
@@ -283,7 +284,7 @@ operatorScene.on('text', async (ctx) => {
         await ctx.scene.leave();
         const isAdmin = ctx.from.id === 161693997;
         const isOp = isOperator(ctx) || isAdmin;
-        await ctx.reply('🏠 Главное меню.', mainInlineMenu(isOp, isAdmin));
+        await sendMainMenu(ctx);
         
       } catch (e) {
         console.error('[FSM] Ошибка отправки инструкций:', e);
@@ -306,7 +307,7 @@ operatorScene.on('text', async (ctx) => {
         await ctx.scene.leave();
         const isAdmin = ctx.from.id === 161693997;
         const isOp = isOperator(ctx) || isAdmin;
-        await ctx.reply('🏠 Главное меню.', mainInlineMenu(isOp, isAdmin));
+        await sendMainMenu(ctx);
       } catch (e) {
         await ctx.reply('❌ Ошибка отправки сообщения. Возможно, пользователь заблокировал бота');
         console.error('[FSM] Ошибка отправки сообщения:', e);
@@ -365,7 +366,7 @@ operatorScene.on('text', async (ctx) => {
         await ctx.scene.leave();
         const isAdmin = ctx.from.id === 161693997;
         const isOp = isOperator(ctx) || isAdmin;
-        await ctx.reply('🏠 Главное меню.', mainInlineMenu(isOp, isAdmin));
+        await sendMainMenu(ctx);
         
       } catch (e) {
         console.error('[FSM] Ошибка завершения сделки:', e);
@@ -385,7 +386,7 @@ operatorScene.on('text', async (ctx) => {
     await ctx.scene.leave();
     const isAdmin = ctx.from.id === 161693997;
     const isOp = isOperator(ctx) || isAdmin;
-    await ctx.reply('Произошла ошибка, вы возвращены в главное меню.', mainInlineMenu(isOp, isAdmin));
+    await sendMainMenu(ctx);
   }
 });
 
@@ -672,7 +673,7 @@ operatorScene.action('main_menu', async (ctx) => {
   await ctx.scene.leave();
   const isAdmin = ctx.from.id === 161693997;
   const isOp = isOperator(ctx) || isAdmin;
-  await ctx.reply('🏠 Главное меню.', mainInlineMenu(isOp, isAdmin));
+  await sendMainMenu(ctx);
 });
 
 // Очищаем сессию при выходе

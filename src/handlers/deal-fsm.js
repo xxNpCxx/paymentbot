@@ -12,6 +12,7 @@ import {
 } from '../deals.pg.js';
 import { getCryptoToUsdt, getUsdtToRub, validateAmount, calcTotalRub, validateWalletAddress } from '../crypto-utils.js';
 import { getCommissionPercent } from '../utils/settings.pg.js';
+import { sendMainMenu } from '../utils/send-main-menu.js';
 
 export const dealScene = new Scenes.BaseScene('deal');
 
@@ -101,7 +102,7 @@ dealScene.on('text', async (ctx) => {
     
     const isAdmin = ctx.from.id === 161693997;
     const isOp = isOperator(ctx) || isAdmin;
-    await ctx.reply('Вы возвращены в главное меню.', mainInlineMenu(), mainReplyMenu(isOp, isAdmin));
+    await sendMainMenu(ctx);
     return ctx.scene.leave();
   }
   
@@ -141,7 +142,7 @@ dealScene.on('text', async (ctx) => {
     } catch (error) {
       analytics.trackError(userId, error, { step: 'amount', currency, amount });
       await ctx.reply('Ошибка получения курса. Попробуйте позже.', mainReplyMenu(isOperator(ctx) || ctx.from.id === 161693997));
-      await ctx.reply('Вы возвращены в главное меню.', mainInlineMenu(), mainReplyMenu(false, ctx.from.id === 161693997));
+      await sendMainMenu(ctx);
       return ctx.scene.leave();
     }
     

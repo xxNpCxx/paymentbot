@@ -16,6 +16,7 @@ import { setCommissionPercent, getCommissionPercent, setReferralCommissionPercen
 import { checkRole } from './utils/settings.pg.js';
 import { getOperatorIds, setSetting } from './utils/settings.pg.js';
 import { createRequire } from 'module';
+import { sendMainMenu } from './utils/send-main-menu.js';
 const require = createRequire(import.meta.url);
 // Удалён импорт Telegraf package.json и логирование версии
 
@@ -434,16 +435,7 @@ bot.catch(async (err, ctx) => {
 });
 
 // --- Универсальная функция для отправки главного меню (баннер + inline меню) ---
-function sendMainMenu(ctx) {
-  return ctx.replyWithPhoto(
-    { source: 'banner.jpg' },
-    {
-      caption: `Обмен BTC LTC RUB\n[Отзывы](${REVIEW_GROUP_URL}) | [Новости](${NEWS_CHANNEL_URL})`,
-      parse_mode: 'Markdown',
-      reply_markup: mainInlineMenu().reply_markup
-    }
-  );
-}
+// Удалить локальную функцию sendMainMenu(ctx)
 
 // Глобальный обработчик выхода в главное меню из любой сцены
 bot.command('mainmenu', async (ctx) => {
