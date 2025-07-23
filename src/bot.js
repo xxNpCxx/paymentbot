@@ -388,7 +388,7 @@ bot.command('get_commission', async (ctx) => {
 
 // Выводим chat_id пользователя в консоль при любом сообщении
 bot.on('message', (ctx) => {
-  console.log('User chat id:', ctx.from.id, 'username:', ctx.from.username);
+  console.log('[DEBUG] Любое сообщение:', ctx.message.text, ctx.from?.id, ctx.from?.username);
 });
 
 // Глобальная обработка ошибок
