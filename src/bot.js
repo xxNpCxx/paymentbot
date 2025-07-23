@@ -187,7 +187,7 @@ bot.hears('🏠 Главное меню', async (ctx) => {
     if (ctx.scene) {
       await ctx.scene.leave();
     }
-    await ctx.reply('🏠 Главное меню', mainInlineMenu());
+    await sendMainMenu(ctx);
   } catch (error) {
     console.error('Ошибка при возврате в главное меню:', error);
   }
@@ -212,21 +212,10 @@ bot.hears('👨‍💼 Панель управления', async (ctx) => {
 // Обработчик для inline-кнопки "Главное меню"
 bot.action('main_menu', async (ctx) => {
   await ctx.answerCbQuery();
-  try {
-    if (ctx.scene) {
-      await ctx.scene.leave();
-    }
-    await ctx.replyWithPhoto(
-      { source: 'banner.jpg' },
-      {
-        caption: `Обмен BTC LTC RUB\n[Отзывы](${REVIEW_GROUP_URL}) | [Новости](${NEWS_CHANNEL_URL})`,
-        parse_mode: 'Markdown',
-        reply_markup: mainInlineMenu().reply_markup
-      }
-    );
-  } catch (error) {
-    console.error('Ошибка при возврате в главное меню:', error);
+  if (ctx.scene && ctx.scene.current) {
+    await ctx.scene.leave();
   }
+  await sendMainMenu(ctx);
 });
 
 // Обработчик для кнопки "Мои сделки" (inline)
@@ -428,7 +417,7 @@ bot.catch(async (err, ctx) => {
   }
   
   try {
-    await ctx.reply('Произошла ошибка. Вы возвращены в главное меню.', mainInlineMenu());
+    await sendMainMenu(ctx);
     // Если пользователь был в сцене, выходим из неё
     if (ctx.scene) {
       await ctx.scene.leave();
@@ -444,18 +433,30 @@ bot.catch(async (err, ctx) => {
   }
 });
 
+// --- Универсальная функция для отправки главного меню (баннер + inline меню) ---
+function sendMainMenu(ctx) {
+  return ctx.replyWithPhoto(
+    { source: 'banner.jpg' },
+    {
+      caption: `Обмен BTC LTC RUB\n[Отзывы](${REVIEW_GROUP_URL}) | [Новости](${NEWS_CHANNEL_URL})`,
+      parse_mode: 'Markdown',
+      reply_markup: mainInlineMenu().reply_markup
+    }
+  );
+}
+
 // Глобальный обработчик выхода в главное меню из любой сцены
 bot.command('mainmenu', async (ctx) => {
   if (ctx.scene && ctx.scene.current) {
     await ctx.scene.leave();
   }
-  await ctx.reply('🏠 Главное меню', mainInlineMenu());
+  await sendMainMenu(ctx);
 });
 bot.hears('🏠 Главное меню', async (ctx) => {
   if (ctx.scene && ctx.scene.current) {
     await ctx.scene.leave();
   }
-  await ctx.reply('🏠 Главное меню', mainInlineMenu());
+  await sendMainMenu(ctx);
 });
 // Глобальный обработчик перехода в панель управления из любой сцены
 bot.command('operator', async (ctx) => {
@@ -536,14 +537,7 @@ async function handleStart(ctx) {
   const isOp = isOperatorRole || isAdmin || isOwner;
   console.log('[handleStart] userId:', userId, 'isOwner:', isOwner, 'isAdmin:', isAdmin, 'isOperator:', isOp);
   // Убрана строка с пустым сообщением
-  await ctx.replyWithPhoto(
-    { source: 'banner.jpg' },
-    {
-      caption: `Обмен BTC LTC RUB\n[Отзывы](${REVIEW_GROUP_URL}) | [Новости](${NEWS_CHANNEL_URL})`,
-      parse_mode: 'Markdown',
-      reply_markup: mainInlineMenu().reply_markup
-    }
-  );
+  await sendMainMenu(ctx);
 }
 
 bot.start(async (ctx) => {
@@ -565,14 +559,7 @@ bot.hears('🏠 Главное меню', async (ctx) => {
   if (ctx.scene) {
     await ctx.scene.leave();
   }
-  await ctx.replyWithPhoto(
-    { source: 'banner.jpg' },
-    {
-      caption: `Обмен BTC LTC RUB\n[Отзывы](${REVIEW_GROUP_URL}) | [Новости](${NEWS_CHANNEL_URL})`,
-      parse_mode: 'Markdown',
-      reply_markup: mainInlineMenu().reply_markup
-    }
-  );
+  await sendMainMenu(ctx);
 });
 
 bot.action('admin_settings', async (ctx) => {
