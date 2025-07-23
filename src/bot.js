@@ -505,6 +505,52 @@ bot.start(async (ctx) => {
   );
 });
 
+bot.command('start', async (ctx) => {
+  console.log('[DEBUG] /start через command() вызван, user:', ctx.from?.id, ctx.from?.username);
+  // --- Реферальная система ---
+  try {
+    const payload = ctx.startPayload || (ctx.message && ctx.message.text && ctx.message.text.split(' ')[1]);
+    if (payload && !isNaN(Number(payload))) {
+      const referrerId = Number(payload);
+      const userId = ctx.from.id;
+      const username = ctx.from.username;
+      if (referrerId !== userId) {
+        const { addReferral } = await import('./referrals.pg.js');
+        const added = await addReferral(referrerId, userId);
+        if (added) {
+          console.log(`[referrals] Пользователь ${userId} пришёл по рефералу ${referrerId}`);
+          // Уведомление рефереру
+          let newUser = username ? `@${username}` : `tg://user?id=${userId}`;
+          try {
+            await ctx.telegram.sendMessage(referrerId, `У вас новый реферал: ${newUser}`);
+          } catch (notifyErr) {
+            console.warn(`[referrals] Не удалось отправить уведомление рефереру ${referrerId}:`, notifyErr.message);
+          }
+        }
+      } else {
+        console.log(`[referrals] Самореферал: ${userId}`);
+      }
+    }
+  } catch (err) {
+    console.error('[referrals] Ошибка работы с базой рефералов:', err);
+  }
+  const userId = String(ctx.from.id);
+  const isOwner = await checkRole(userId, 'owner');
+  const isAdmin = await checkRole(userId, 'admin');
+  const isOperatorRole = await checkRole(userId, 'operator');
+  const isOp = isOperatorRole || isAdmin || isOwner;
+  console.log('[bot.command start] userId:', userId, 'isOwner:', isOwner, 'isAdmin:', isAdmin, 'isOperator:', isOp);
+  await ctx.reply(' ', { reply_markup: { remove_keyboard: true } });
+  await ctx.replyWithPhoto(
+    { source: 'banner.jpg' },
+    {
+      caption: `Обмен BTC LTC RUB\n[Отзывы](${REVIEW_GROUP_URL}) | [Новости](${NEWS_CHANNEL_URL})`,
+      parse_mode: 'Markdown',
+      reply_markup: mainInlineMenu().reply_markup
+    }
+  );
+});
+
 bot.hears('🏠 Главное меню', async (ctx) => {
   const userId = String(ctx.from.id);
   const isOwner = await checkRole(userId, 'owner');
