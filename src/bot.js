@@ -15,7 +15,9 @@ import { markEarningAsPaid, getReferralEarningsStats } from './referral-earnings
 import { setCommissionPercent, getCommissionPercent, setReferralCommissionPercent } from './utils/settings.pg.js';
 import { checkRole } from './utils/settings.pg.js';
 import { getOperatorIds, setSetting } from './utils/settings.pg.js';
-import pkg from 'telegraf/package.json' assert { type: 'json' };
+import { createRequire } from 'module';
+const require = createRequire(import.meta.url);
+const pkg = require('telegraf/package.json');
 
 const manageOperatorsScene = new Scenes.BaseScene('manage_operators');
 
