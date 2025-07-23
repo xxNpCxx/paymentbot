@@ -1,7 +1,7 @@
-import { mainInlineMenu, operatorInlineKb, mainReplyMenu } from '../keyboards.js';
+import { operatorInlineKb, mainReplyMenu } from '../keyboards.js';
 import { OPERATOR_USERNAME, OPERATOR_CHAT_ID, BOT_TOKEN, CURRENCIES, pool } from '../config.js';
 import analytics from '../analytics.js';
-import { addReferral, getReferralCount, getReferralLink } from '../referrals.pg.js';
+import { getReferralCount, getReferralLink } from '../referrals.pg.js';
 import { getReferralEarnings, getReferralEarningsStats } from '../referral-earnings.pg.js';
 import { getCryptoToUsdt } from '../crypto-utils.js';
 import { isOperator, getOperatorChatId } from '../operator-utils.js';
@@ -14,66 +14,7 @@ if (!pool) {
 }
 
 export function registerMenuHandlers(bot, stage) {
-  bot.start(async (ctx) => {
-    try { await ctx.deleteMessage(); } catch { }
-    
-    // --- Реферальная система ---
-    try {
-      const userId = ctx.from.id;
-      const username = ctx.from.username;
-      const payload = ctx.startPayload || (ctx.message && ctx.message.text && ctx.message.text.split(' ')[1]);
-      if (payload && !isNaN(Number(payload))) {
-        const referrerId = Number(payload);
-        if (referrerId !== userId) {
-          const added = await addReferral(referrerId, userId);
-          if (added) {
-            console.log(`[referrals] Пользователь ${userId} пришёл по рефералу ${referrerId}`);
-            // Уведомление рефереру
-            let newUser = username ? `@${username}` : `tg://user?id=${userId}`;
-            try {
-              await ctx.telegram.sendMessage(referrerId, `У вас новый реферал: ${newUser}`);
-            } catch (notifyErr) {
-              console.warn(`[referrals] Не удалось отправить уведомление рефереру ${referrerId}:`, notifyErr.message);
-            }
-          }
-        } else {
-          console.log(`[referrals] Самореферал: ${userId}`);
-        }
-      }
-    } catch (err) {
-      console.error('[referrals] Ошибка работы с базой рефералов:', err);
-    }
-    
-    // Отслеживаем начало сессии
-    const userId = ctx.from.id;
-    const username = ctx.from.username;
-    analytics.trackSessionStart(userId, username);
-    
-    // Устанавливаем свойства пользователя в Mixpanel
-    if (username) {
-      // Если есть username, используем его как distinct_id
-      analytics.setUserPropertiesWithUsername(userId, username, {
-        username: username,
-        has_username: true,
-        first_seen: new Date().toISOString(),
-        platform: 'telegram'
-      });
-    } else {
-      // Если username нет, используем userId
-      analytics.setUserProperties(userId, {
-        username: null,
-        has_username: false,
-        first_seen: new Date().toISOString(),
-        platform: 'telegram'
-      });
-    }
-    
-    // Сначала отправляем reply-клавиатуру для быстрого доступа
-    await ctx.reply('Клавиатура активирована', mainReplyMenu(isOperator(ctx) || ctx.from.id === 161693997));
-    // Затем отправляем главное меню с inline-клавиатурой
-    await ctx.reply('🏠 Главное меню', mainInlineMenu(), mainReplyMenu(isOperator(ctx) || ctx.from.id === 161693997, ctx.from.id === 161693997));
-  });
-
+  // Обработчик /start удалён, чтобы не было конфликта с основным /start в bot.js
   // --- Логика для /my_referrals и кнопок ---
   async function handleMyReferrals(ctx) {
     try {
