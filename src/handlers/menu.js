@@ -2,7 +2,7 @@ import { operatorInlineKb, mainReplyMenu } from '../keyboards.js';
 import { OPERATOR_USERNAME, OPERATOR_CHAT_ID, BOT_TOKEN, CURRENCIES, pool } from '../config.js';
 import analytics from '../analytics.js';
 import { getReferralCount, getReferralLink } from '../referrals.pg.js';
-import { getReferralEarnings, getReferralEarningsStats } from '../referral-earnings.pg.js';
+import { getReferralEarnings, getReferralEarningsStats } from '../pg/referral-earnings.pg.js';
 import { getCryptoToUsdt } from '../crypto-utils.js';
 import { isOperator, getOperatorChatId } from '../operator-utils.js';
 import { getUserDeals } from '../deals.pg.js';

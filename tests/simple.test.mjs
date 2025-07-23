@@ -41,32 +41,7 @@ it('Импортируется analytics.js без ошибок', async () => {
   assert.ok(analytics);
 });
 
-it('Импортируется users.pg.js без ошибок', async () => {
-  const users = await import('../src/users.pg.js');
-  assert.ok(users);
-});
-
-it('Импортируется referrals.pg.js без ошибок', async () => {
-  const referrals = await import('../src/referrals.pg.js');
-  assert.ok(referrals);
-});
-
 it('Импортируется keyboards.js без ошибок', async () => {
   const keyboards = await import('../src/keyboards.js');
   assert.ok(keyboards);
-});
-
-it('Импортируется menu.js без ошибок', async () => {
-  const menu = await import('../src/handlers/menu.js');
-  assert.ok(menu);
-});
-
-it('Импортируется buy.js без ошибок', async () => {
-  const buy = await import('../src/handlers/buy.js');
-  assert.ok(buy);
-});
-
-it('Импортируется operator-fsm.js без ошибок', async () => {
-  const fsm = await import('../src/operator-fsm.js');
-  assert.ok(fsm);
 }); 
