@@ -54,7 +54,7 @@ userDealsScene.action("user_deals_back", userDealsBack);
 userDealsScene.action("main_menu", userDealsMainMenu);
 
 // Обработка текстовых сообщений
-userDealsScene.on("text", async (ctx) => {
+userDealsScene.on("message:text", async (ctx) => {
   const text = ctx.message.text;
   if (text === "🏠 Главное меню") {
     await ctx.scene.leave();
