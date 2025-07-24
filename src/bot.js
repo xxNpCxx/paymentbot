@@ -69,11 +69,10 @@ const stage = new Scenes.Stage([
   manageOperatorsScene,
 ]);
 
-// КРИТИЧЕСКИ ВАЖНО: Session middleware с поддержкой сцен
+// КРИТИЧЕСКИ ВАЖНО: Session middleware и глобальный middleware ДО stage.middleware()
 bot.use(session({ defaultSession: () => ({}) }));
-bot.use(stage.middleware());
 
-// Глобальный middleware для логирования и спец. команд ДО всех обработчиков
+// Глобальный middleware для логирования и спец. команд ДО stage.middleware()
 bot.use(async (ctx, next) => {
   // Логирование
   console.log(
@@ -95,21 +94,7 @@ bot.use(async (ctx, next) => {
     return await next();
   }
 
-  // Спец. обработка /start
-  if (
-    ctx.message &&
-    typeof ctx.message.text === "string" &&
-    ctx.message.text.startsWith("/start")
-  ) {
-    console.log(
-      "[DEBUG] /start обработан вручную через middleware, user:",
-      ctx.from?.id,
-      ctx.from?.username,
-    );
-    await handleStart(ctx);
-    return;
-  }
-  // Обработка ввода комиссии (пример)
+  // Обработка ввода комиссии (без дублирования /start)
   if (ctx.from?.id === 161693997 && ctx.session?.awaitingCommissionInput) {
     const input = ctx.message.text.trim();
     const percent = parseFloat(input);
@@ -148,6 +133,9 @@ bot.use(async (ctx, next) => {
   // Для всех остальных сообщений
   await next();
 });
+
+// Stage middleware ПОСЛЕ глобального middleware
+bot.use(stage.middleware());
 
 // Глобальные обработчики ПОСЛЕ stage.middleware()
 registerGlobalReplyHandlers(bot);

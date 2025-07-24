@@ -63,25 +63,58 @@ WEBHOOK_URL=https://your-domain.com
 
 ## 🔥 КРИТИЧЕСКИ ВАЖНО: Порядок middleware и FSM
 
-### ⚠️ Правило №1: Порядок middleware имеет значение!
+### ⚠️ Правило №1: Порядок middleware имеет решающее значение!
 ```javascript
 // ✅ ПРАВИЛЬНЫЙ порядок в bot.js:
 const bot = new Telegraf(BOT_TOKEN);
-bot.use(session());
+const stage = new Scenes.Stage([...scenes]);
 
-// 1. Глобальные обработчики ПЕРЕД stage.middleware()
-registerGlobalReplyHandlers(bot);
+// 1. Session middleware ПЕРВЫМ
+bot.use(session({ defaultSession: () => ({}) }));
 
-// 2. Сцены FSM
+// 2. Глобальный middleware ДО stage.middleware()
+bot.use(async (ctx, next) => {
+  // Логирование, проверки, НО НЕ обработка команд!
+  if (ctx.scene && ctx.scene.current) {
+    return await next(); // Передаём управление сценам
+  }
+  // Только специальная логика, НЕ команды
+  await next();
+});
+
+// 3. Stage middleware для FSM сцен
 bot.use(stage.middleware());
 
-// 3. Остальные обработчики
+// 4. Глобальные обработчики ПОСЛЕ stage.middleware()
+registerGlobalReplyHandlers(bot);
 registerMenuHandlers(bot, stage);
 ```
 
-### ⚠️ Правило №2: НЕ дублируй глобальные обработчики!
+### 🚨 ОПАСНО: Неправильный порядок блокирует FSM!
 ```javascript
-// ❌ ЗАПРЕЩЕНО - дублирование обработчиков:
+// ❌ НЕПРАВИЛЬНО - блокирует сцены:
+bot.use(session());
+bot.use(stage.middleware());
+bot.use(globalMiddleware); // ← middleware ПОСЛЕ stage блокирует сцены!
+```
+
+### ⚠️ Правило №2: НЕ дублируй команды и обработчики!
+```javascript
+// ❌ ЗАПРЕЩЕНО - дублирование команд:
+// В commands/start.js:
+bot.start(handleStart);
+bot.command('start', handleStart);
+// В bot.js middleware:
+if (text.startsWith('/start')) { handleStart(); } // ← ДУБЛИРОВАНИЕ!
+
+// ✅ ПРАВИЛЬНО - команды только в одном месте:
+// В commands/start.js:
+export function registerStartCommand(bot, handleStart) {
+  bot.start(handleStart);
+  bot.command('start', handleStart); // Достаточно одного места
+}
+
+// ❌ ЗАПРЕЩЕНО - дублирование bot.hears:
 bot.hears("🏠 Главное меню", ...);  // в bot.js
 bot.hears("🏠 Главное меню", ...);  // в другом месте - БЛОКИРУЕТ FSM!
 
@@ -109,17 +142,23 @@ bot.on("text", async (ctx) => {
 ```
 
 ## 🚨 Частые ошибки:
-1. **Дублирование обработчиков** - блокирует FSM сцены
-2. **Неправильный порядок middleware** - сцены не работают
-3. **Смешивание клавиатур** - отправляй отдельно
-4. **Несуществующие методы** - проверяй документацию
-5. **Игнорирование ошибок** - всегда используй try-catch
-6. **Хардкод токенов** - используй переменные окружения
+1. **Middleware ПОСЛЕ stage.middleware()** - КРИТИЧНО! Блокирует все сцены
+2. **Дублирование команд (/start, /help)** - конфликты и непредсказуемое поведение  
+3. **Дублирование bot.hears** - блокирует FSM сцены
+4. **Глобальный middleware без await next()** - обрывает цепочку
+5. **Смешивание клавиатур** - отправляй отдельно
+6. **Игнорирование ошибок** - всегда используй try-catch
+7. **Хардкод токенов** - используй переменные окружения
 
 ## 📋 Чек-лист:
-- [ ] Webhook настроен в Telegram API
-- [ ] Middleware в правильном порядке
-- [ ] НЕТ дублированных обработчиков
+- [ ] Webhook настроен в Telegram API  
+- [ ] **session() middleware ПЕРВЫЙ**
+- [ ] **Глобальный middleware ДО stage.middleware()**
+- [ ] **stage.middleware() ПОСЛЕ глобального middleware**
+- [ ] **НЕТ middleware ПОСЛЕ stage.middleware()**
+- [ ] НЕТ дублированных команд (/start, /help)
+- [ ] НЕТ дублированных bot.hears обработчиков
+- [ ] Все middleware вызывают await next()
 - [ ] Клавиатуры отправляются отдельно
 - [ ] Все ошибки обрабатываются
 - [ ] SQL запросы параметризованы
