@@ -45,11 +45,8 @@ dealScene.enter(async (ctx) => {
   const userId = ctx.from.id;
   analytics.trackPurchaseStep(userId, "deal_enter", currency);
 
-  // Вместо editMessageText отправляем картинку с подписью
-  await ctx.replyWithPhoto(
-    { source: "src/images/trade_start.jpg" },
-    { caption: `Вы выбрали: ${currency}` },
-  );
+  // Вместо editMessageText отправляем картинку без подписи
+  await ctx.replyWithPhoto({ source: "src/images/trade_start.jpg" });
 
   await ctx.reply(
     `Укажите сумму в ${currency} или же RUB:\nПример: 0.001 или 0,001 или 5030`,
