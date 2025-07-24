@@ -66,7 +66,31 @@ dealScene.enter(async (ctx) => {
 // Обработка отмены сделки
 dealScene.action("deal_cancel", dealCancel);
 
-// Обработка текстовых сообщений
+// Обработка текстовых сообщений - несколько вариантов для диагностики
+dealScene.on("text", async (ctx) => {
+  console.log(
+    "🔥 [CRITICAL] dealScene.on('text') СРАБОТАЛ! Текст:",
+    ctx.message?.text,
+  );
+});
+
+dealScene.on("message", async (ctx) => {
+  console.log(
+    "📨 [CRITICAL] dealScene.on('message') СРАБОТАЛ! Type:",
+    ctx.message?.text ? "text" : "other",
+  );
+});
+
+// Универсальный обработчик для всех событий
+dealScene.use(async (ctx, next) => {
+  console.log(
+    "🌟 [CRITICAL] dealScene.use() СРАБОТАЛ! UpdateType:",
+    ctx.updateType,
+  );
+  return await next();
+});
+
+// Дублированный обработчик для диагностики
 dealScene.on("message:text", async (ctx) => {
   try {
     console.log(
