@@ -216,7 +216,12 @@ dealScene.action("deal_user_cancel", dealUserCancel);
 
 // Очистка сессии при выходе
 dealScene.leave(async (ctx) => {
-  if (ctx.scene.session) {
-    delete ctx.scene.session.deal;
+  console.log("[DEBUG] dealScene.leave", {
+    session: ctx.session,
+    sceneSession: ctx.scene?.session,
+    sceneState: ctx.scene?.state,
+  });
+  if (ctx.session) {
+    delete ctx.session.deal;
   }
 });
