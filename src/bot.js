@@ -70,9 +70,12 @@ const stage = new Scenes.Stage([
   operatorScene,
   manageOperatorsScene,
 ]);
+
+// КРИТИЧЕСКИ ВАЖНО: Глобальные обработчики ПЕРЕД stage.middleware()
+registerGlobalReplyHandlers(bot);
+
 bot.use(stage.middleware());
 registerMenuHandlers(bot, stage);
-registerGlobalReplyHandlers(bot);
 
 // Запуск сервера и webhook
 const app = express();
@@ -99,41 +102,6 @@ if (process.env.NODE_ENV !== "test") {
 
 // --- Универсальная функция для отправки главного меню (баннер + inline меню) ---
 // Удалить локальную функцию sendMainMenu(ctx)
-
-// Глобальный обработчик выхода в главное меню из любой сцены
-bot.command("mainmenu", async (ctx) => {
-  if (ctx.scene && ctx.scene.current) {
-    await ctx.scene.leave();
-  }
-  await sendMainMenu(ctx);
-});
-bot.hears("🏠 Главное меню", async (ctx) => {
-  if (ctx.scene && ctx.scene.current) {
-    await ctx.scene.leave();
-  }
-  await sendMainMenu(ctx);
-});
-// Глобальный обработчик перехода в панель управления из любой сцены
-bot.command("operator", async (ctx) => {
-  if (!isOperator(ctx)) {
-    await ctx.reply("❌ У вас нет прав оператора");
-    return;
-  }
-  if (ctx.scene && ctx.scene.current) {
-    await ctx.scene.leave();
-  }
-  await ctx.scene.enter("operator", { pool });
-});
-bot.hears("👨‍💼 Панель управления", async (ctx) => {
-  if (!isOperator(ctx)) {
-    await ctx.reply("❌ У вас нет прав оператора");
-    return;
-  }
-  if (ctx.scene && ctx.scene.current) {
-    await ctx.scene.leave();
-  }
-  await ctx.scene.enter("operator", { pool });
-});
 
 console.log("=== DIAGNOSTICS START ===");
 console.log("BOT_TOKEN:", BOT_TOKEN);
@@ -231,28 +199,6 @@ bot.command("start", async (ctx) => {
     ctx.from?.username,
   );
   await handleStart(ctx);
-});
-
-bot.hears("🏠 Главное меню", async (ctx) => {
-  const userId = String(ctx.from.id);
-  const isOwner = await checkRole(userId, "owner");
-  const isAdmin = await checkRole(userId, "admin");
-  const isOperatorRole = await checkRole(userId, "operator");
-  const isOp = isOperatorRole || isAdmin || isOwner;
-  console.log(
-    "[bot.hears Главное меню] userId:",
-    userId,
-    "isOwner:",
-    isOwner,
-    "isAdmin:",
-    isAdmin,
-    "isOperator:",
-    isOp,
-  );
-  if (ctx.scene) {
-    await ctx.scene.leave();
-  }
-  await sendMainMenu(ctx);
 });
 
 bot.action("admin_settings", async (ctx) => {
