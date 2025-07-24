@@ -21,6 +21,7 @@ import { dealScene } from './scenes/deal.scene.js';
 import { userDealsScene } from './scenes/userDeals.scene.js';
 import { operatorScene } from './scenes/operator.scene.js';
 import { manageOperatorsScene } from './scenes/manageOperators.scene.js';
+import { registerMenuHandlers } from './handlers/menu.js';
 // Импорт утилит
 import { setCommissionPercent, getCommissionPercent } from './utils/settings.pg.js';
 import { checkRole } from './utils/settings.pg.js';
@@ -58,6 +59,7 @@ const stage = new Scenes.Stage([
   manageOperatorsScene
 ]);
 bot.use(stage.middleware());
+registerMenuHandlers(bot, stage);
 
 // Запуск сервера и webhook
 const app = express();
