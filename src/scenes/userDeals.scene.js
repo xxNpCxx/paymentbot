@@ -63,8 +63,3 @@ userDealsScene.on("message:text", async (ctx) => {
   }
   await ctx.reply("Используйте кнопки для навигации по вашим сделкам.");
 });
-
-// Очистка сессии при выходе
-userDealsScene.leave(async (ctx) => {
-  // Очищаем сессию если нужно
-});
