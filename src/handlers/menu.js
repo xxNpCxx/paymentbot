@@ -88,6 +88,15 @@ export function registerMenuHandlers(bot, stage) {
     await handleMyReferrals(ctx);
   });
 
+  // Кнопка "Мои сделки" (inline-клавиатура)
+  bot.action('user_deals_panel', async (ctx) => {
+    await ctx.answerCbQuery();
+    if (ctx.scene) {
+      await ctx.scene.leave();
+    }
+    await ctx.scene.enter('user_deals');
+  });
+
   // Inline-кнопки покупки: переводим в новую FSM-сцену сделок
   bot.action(new RegExp(`^buy_(${Object.keys(CURRENCIES).join('|')})$`), async (ctx) => {
     const currency = ctx.match[1];
