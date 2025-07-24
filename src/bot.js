@@ -82,6 +82,8 @@ bot.use(async (ctx, next) => {
   console.log("[DIAG] update:", JSON.stringify(ctx.update));
   console.log("[DIAG] updateType:", ctx.updateType);
   if (ctx.message) console.log("[DIAG] ctx.message:", ctx.message);
+  if (ctx.callbackQuery)
+    console.log("[DIAG] ctx.callbackQuery:", ctx.callbackQuery);
   if (ctx.startPayload)
     console.log("[DIAG] ctx.startPayload:", ctx.startPayload);
   if (ctx.session) console.log("[DIAG] ctx.session:", ctx.session);
