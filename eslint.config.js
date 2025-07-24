@@ -1,4 +1,4 @@
-import unusedImports from "eslint-plugin-unused-imports";
+
 
 export default [
   {
@@ -15,11 +15,9 @@ export default [
       }
     },
     plugins: {
-      "unused-imports": unusedImports
     },
     rules: {
       "no-unused-vars": ["error", { "args": "none" }],
-      "unused-imports/no-unused-imports": "error",
       "no-undef": "error",
       "no-console": "off"
     }

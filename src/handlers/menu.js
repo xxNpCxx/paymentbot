@@ -1,19 +1,28 @@
-import { operatorInlineKb, mainReplyMenu } from '../keyboards.js';
-import { OPERATOR_USERNAME, OPERATOR_CHAT_ID, BOT_TOKEN, CURRENCIES, pool } from '../config.js';
-import analytics from '../analytics.js';
-import { getReferralCount, getReferralLink } from '../pg/referrals.pg.js';
-import { getReferralEarnings, getReferralEarningsStats } from '../pg/referral-earnings.pg.js';
-import { getCryptoToUsdt } from '../crypto-utils.js';
-import { isOperator, getOperatorChatId } from '../operator-utils.js';
-import { getUserDeals } from '../deals.pg.js';
+import { operatorInlineKb, mainReplyMenu } from "../keyboards.js";
+import {
+  OPERATOR_USERNAME,
+  OPERATOR_CHAT_ID,
+  BOT_TOKEN,
+  CURRENCIES,
+  pool,
+} from "../config.js";
+import analytics from "../analytics.js";
+import { getReferralCount, getReferralLink } from "../pg/referrals.pg.js";
+import {
+  getReferralEarnings,
+  getReferralEarningsStats,
+} from "../pg/referral-earnings.pg.js";
+import { getCryptoToUsdt } from "../crypto-utils.js";
+import { isOperator, getOperatorChatId } from "../operator-utils.js";
+import { getUserDeals } from "../pg/deals.pg.js";
 
 // ВАЖНО: В проекте должен быть только один обработчик команды /start на одного бота. Если есть несколько — будет конфликт, и сработает только последний зарегистрированный!
 // Не допускайте регистрации нескольких обработчиков /start в разных модулях.
 
 // Проверяем, что pool импортирован корректно
 if (!pool) {
-  console.error('[menu.js] pool не импортирован из config.js');
-  throw new Error('pool is not defined - импорт из config.js не работает');
+  console.error("[menu.js] pool не импортирован из config.js");
+  throw new Error("pool is not defined - импорт из config.js не работает");
 }
 
 export function registerMenuHandlers(bot, stage) {
@@ -23,18 +32,25 @@ export function registerMenuHandlers(bot, stage) {
     try {
       const userId = ctx.from.id;
       const count = await getReferralCount(userId);
-      const botUsername = ctx.botInfo?.username || (ctx.telegram && ctx.telegram.botInfo && ctx.telegram.botInfo.username);
-      const link = botUsername ? getReferralLink(botUsername, userId) : '—';
+      const botUsername =
+        ctx.botInfo?.username ||
+        (ctx.telegram && ctx.telegram.botInfo && ctx.telegram.botInfo.username);
+      const link = botUsername ? getReferralLink(botUsername, userId) : "—";
       // Сначала ссылка
       await ctx.reply(
         `👥 Вы пригласили: ${count} чел.\nВаша реферальная ссылка:\n${link}`,
-        { disable_web_page_preview: true }
+        { disable_web_page_preview: true },
       );
       // Затем начисления
       const stats = await getReferralEarningsStats(userId);
       const earnings = await getReferralEarnings(userId, null, 10);
-      analytics.trackReferralEarningsViewed(userId, ctx.from.username, stats.total_earnings, stats.pending_amount || 0);
-      let text = '💰 Ваши реферальные начисления:\n\n';
+      analytics.trackReferralEarningsViewed(
+        userId,
+        ctx.from.username,
+        stats.total_earnings,
+        stats.pending_amount || 0,
+      );
+      let text = "💰 Ваши реферальные начисления:\n\n";
       text += `📊 Статистика:\n`;
       text += `• Всего начислений: ${stats.total_earnings}\n`;
       text += `• Ожидает выплаты: ${stats.pending_earnings}\n`;
@@ -44,14 +60,15 @@ export function registerMenuHandlers(bot, stage) {
       if (earnings.length > 0) {
         text += `📋 Последние начисления:\n`;
         earnings.forEach((earning, i) => {
-          const statusEmoji = {
-            'PENDING': '⏳',
-            'PAID': '✅',
-            'CANCELLED': '❌'
-          }[earning.status] || '❓';
+          const statusEmoji =
+            {
+              PENDING: "⏳",
+              PAID: "✅",
+              CANCELLED: "❌",
+            }[earning.status] || "❓";
           text += `${i + 1}. ${statusEmoji} ${earning.commission_amount} RUB\n`;
           text += `   Сделка #${earning.deal_id} | ${earning.currency}\n`;
-          text += `   Дата: ${new Date(earning.created_at).toLocaleDateString('ru-RU')}\n\n`;
+          text += `   Дата: ${new Date(earning.created_at).toLocaleDateString("ru-RU")}\n\n`;
         });
       } else {
         text += `У вас пока нет начислений. Приглашайте друзей!`;
@@ -60,18 +77,23 @@ export function registerMenuHandlers(bot, stage) {
       const keyboard = { inline_keyboard: [] };
       if (stats.pending_amount && stats.pending_amount >= 100) {
         keyboard.inline_keyboard.push([
-          { text: '💸 Запросить выплату', callback_data: 'request_withdrawal' }
+          { text: "💸 Запросить выплату", callback_data: "request_withdrawal" },
         ]);
       }
-      await ctx.reply(text, keyboard.inline_keyboard.length > 0 ? keyboard : undefined);
+      await ctx.reply(
+        text,
+        keyboard.inline_keyboard.length > 0 ? keyboard : undefined,
+      );
     } catch (err) {
-      console.error('[referrals] Ошибка получения статистики:', err);
-      await ctx.reply('Ошибка получения статистики рефералов. Попробуйте позже.');
+      console.error("[referrals] Ошибка получения статистики:", err);
+      await ctx.reply(
+        "Ошибка получения статистики рефералов. Попробуйте позже.",
+      );
     }
   }
 
   // Кнопка "Рефферальная система" (reply-клавиатура)
-  bot.hears('Рефферальная система', async (ctx) => {
+  bot.hears("Рефферальная система", async (ctx) => {
     if (ctx.scene) {
       await ctx.scene.leave();
     }
@@ -79,68 +101,77 @@ export function registerMenuHandlers(bot, stage) {
   });
 
   // Кнопка "Рефферальная система" (inline-клавиатура)
-  bot.action('referral_system', async (ctx) => {
+  bot.action("referral_system", async (ctx) => {
     await ctx.answerCbQuery();
     if (ctx.scene) {
       await ctx.scene.leave();
     }
-    await ctx.telegram.sendChatAction(ctx.chat.id, 'typing');
+    await ctx.telegram.sendChatAction(ctx.chat.id, "typing");
     await handleMyReferrals(ctx);
   });
 
   // Кнопка "Мои сделки" (inline-клавиатура)
-  bot.action('user_deals_panel', async (ctx) => {
+  bot.action("user_deals_panel", async (ctx) => {
     await ctx.answerCbQuery();
     if (ctx.scene) {
       await ctx.scene.leave();
     }
-    await ctx.scene.enter('user_deals');
+    await ctx.scene.enter("user_deals");
   });
 
   // Inline-кнопки покупки: переводим в новую FSM-сцену сделок
-  bot.action(new RegExp(`^buy_(${Object.keys(CURRENCIES).join('|')})$`), async (ctx) => {
-    const currency = ctx.match[1];
-    const userId = ctx.from.id;
-    const username = ctx.from.username;
-    
-    // Отслеживаем начало покупки
-    analytics.trackPurchaseStart(userId, currency);
-    analytics.trackButtonClickWithDetails(userId, username, `buy_${currency}`, {
-      currency: currency,
-      action_type: 'start_purchase'
-    });
-    
-    await ctx.answerCbQuery();
-    ctx.session.deal = { currency };
-    await ctx.scene.enter('deal', { pool });
-  });
+  bot.action(
+    new RegExp(`^buy_(${Object.keys(CURRENCIES).join("|")})$`),
+    async (ctx) => {
+      const currency = ctx.match[1];
+      const userId = ctx.from.id;
+      const username = ctx.from.username;
 
-  bot.action('support', async (ctx) => {
+      // Отслеживаем начало покупки
+      analytics.trackPurchaseStart(userId, currency);
+      analytics.trackButtonClickWithDetails(
+        userId,
+        username,
+        `buy_${currency}`,
+        {
+          currency: currency,
+          action_type: "start_purchase",
+        },
+      );
+
+      await ctx.answerCbQuery();
+      ctx.session.deal = { currency };
+      await ctx.scene.enter("deal", { pool });
+    },
+  );
+
+  bot.action("support", async (ctx) => {
     const userId = ctx.from.id;
     const username = ctx.from.username;
-    
+
     // Отслеживаем обращение в поддержку
     analytics.trackSupportRequest(userId);
-    analytics.trackButtonClickWithDetails(userId, username, 'support', {
-      action_type: 'contact_support'
+    analytics.trackButtonClickWithDetails(userId, username, "support", {
+      action_type: "contact_support",
     });
-    
+
     await ctx.answerCbQuery();
-    await ctx.reply('Связь с оператором:', operatorInlineKb());
+    await ctx.reply("Связь с оператором:", operatorInlineKb());
   });
 
-  bot.action('rules', async (ctx) => {
+  bot.action("rules", async (ctx) => {
     const userId = ctx.from.id;
     const username = ctx.from.username;
-    
+
     // Отслеживаем просмотр правил
     analytics.trackRulesView(userId);
-    analytics.trackButtonClickWithDetails(userId, username, 'rules', {
-      action_type: 'view_rules'
+    analytics.trackButtonClickWithDetails(userId, username, "rules", {
+      action_type: "view_rules",
     });
-    
+
     await ctx.answerCbQuery();
-    await ctx.reply(`📌 Правила пользования обменным сервисом
+    await ctx.reply(
+      `📌 Правила пользования обменным сервисом
 
 🔒 1. Безопасность и законность
 Запрещено использовать услуги обменника для незаконных переводов или мошеннических действий.
@@ -170,252 +201,315 @@ export function registerMenuHandlers(bot, stage) {
 ⸻
 
 🔔 Соблюдение правил — гарантия вашей безопасности и стабильной работы обменника.
-📲 При вопросах — обращайтесь к оператору.`, { parse_mode: 'Markdown' });
+📲 При вопросах — обращайтесь к оператору.`,
+      { parse_mode: "Markdown" },
+    );
   });
 
-  bot.action('sell_btc', async (ctx) => {
+  bot.action("sell_btc", async (ctx) => {
     const userId = ctx.from.id;
     const username = ctx.from.username;
-    
+
     // Отслеживаем заявку на продажу
-    analytics.trackSellRequest(userId, 'BTC');
-    analytics.trackButtonClickWithDetails(userId, username, 'sell_btc', {
-      action_type: 'sell_request',
-      currency: 'BTC'
+    analytics.trackSellRequest(userId, "BTC");
+    analytics.trackButtonClickWithDetails(userId, username, "sell_btc", {
+      action_type: "sell_request",
+      currency: "BTC",
     });
-    
+
     await ctx.answerCbQuery();
     // Получаем ник пользователя для отправки оператору
-    const userDisplayName = ctx.from?.username ? `@${ctx.from.username}` : (ctx.from?.id ? `tg://user?id=${ctx.from.id}` : 'неизвестно');
+    const userDisplayName = ctx.from?.username
+      ? `@${ctx.from.username}`
+      : ctx.from?.id
+        ? `tg://user?id=${ctx.from.id}`
+        : "неизвестно";
     // Получаем курс BTC к USDT
     let btcPrice = null;
     try {
-      btcPrice = await getCryptoToUsdt('BTC');
+      btcPrice = await getCryptoToUsdt("BTC");
     } catch (e) {
       console.error(e);
-      btcPrice = 'Ошибка получения курса';
+      btcPrice = "Ошибка получения курса";
     }
     // Формируем и отправляем заявку оператору
-    const operatorUsername = OPERATOR_USERNAME ? OPERATOR_USERNAME.replace('@', '') : 'оператора';
+    const operatorUsername = OPERATOR_USERNAME
+      ? OPERATOR_USERNAME.replace("@", "")
+      : "оператора";
     let sent = false;
     try {
       let operatorTarget;
-      
+
       // Сначала пробуем использовать OPERATOR_CHAT_ID
       if (OPERATOR_CHAT_ID) {
         operatorTarget = OPERATOR_CHAT_ID;
         console.log(`✅ Используем OPERATOR_CHAT_ID: ${OPERATOR_CHAT_ID}`);
       } else {
         // Если нет chat_id, получаем его по username
-        const operatorChatId = await getOperatorChatId(operatorUsername, BOT_TOKEN);
-        
+        const operatorChatId = await getOperatorChatId(
+          operatorUsername,
+          BOT_TOKEN,
+        );
+
         if (operatorChatId) {
           operatorTarget = operatorChatId;
-        } else if (operatorUsername && operatorUsername !== 'оператора') {
+        } else if (operatorUsername && operatorUsername !== "оператора") {
           // Если не удалось получить chat_id, используем username
           operatorTarget = `@${operatorUsername}`;
-          console.log(`⚠️ Используем username @${operatorUsername} вместо chat_id`);
+          console.log(
+            `⚠️ Используем username @${operatorUsername} вместо chat_id`,
+          );
         } else {
-          throw new Error('OPERATOR_USERNAME не настроен');
+          throw new Error("OPERATOR_USERNAME не настроен");
         }
       }
-      
+
       await ctx.telegram.sendMessage(
         operatorTarget,
-        `Заявка на продажу BTC!\nПользователь: ${userDisplayName}\nПользователь хочет купить биткойн у оператора.\nТекущий курс BTC: ${btcPrice} USDT`
+        `Заявка на продажу BTC!\nПользователь: ${userDisplayName}\nПользователь хочет купить биткойн у оператора.\nТекущий курс BTC: ${btcPrice} USDT`,
       );
       sent = true;
     } catch (e) {
       console.error(e);
-      console.warn('Не удалось отправить заявку оператору (sell_btc):', e.description || e.message);
+      console.warn(
+        "Не удалось отправить заявку оператору (sell_btc):",
+        e.description || e.message,
+      );
     }
-    if (!sent) { await ctx.reply('Не удалось отправить заявку оператору. Пожалуйста, свяжитесь с поддержкой или попробуйте позже.'); }
+    if (!sent) {
+      await ctx.reply(
+        "Не удалось отправить заявку оператору. Пожалуйста, свяжитесь с поддержкой или попробуйте позже.",
+      );
+    }
   });
 
   // Команда для получения chat_id оператора
-  bot.command('getchatid', async (ctx) => {
-    if (ctx.from.username === OPERATOR_USERNAME?.replace('@', '') || ctx.from.id.toString() === OPERATOR_CHAT_ID) {
-      await ctx.reply(`Ваш chat_id: ${ctx.from.id}`, mainReplyMenu(isOperator(ctx) || ctx.from.id === 161693997));
+  bot.command("getchatid", async (ctx) => {
+    if (
+      ctx.from.username === OPERATOR_USERNAME?.replace("@", "") ||
+      ctx.from.id.toString() === OPERATOR_CHAT_ID
+    ) {
+      await ctx.reply(
+        `Ваш chat_id: ${ctx.from.id}`,
+        mainReplyMenu(isOperator(ctx) || ctx.from.id === 161693997),
+      );
     } else {
       const operatorUsername = OPERATOR_USERNAME;
-      if (operatorUsername && operatorUsername !== 'оператора') {
+      if (operatorUsername && operatorUsername !== "оператора") {
         const chatId = await getOperatorChatId(operatorUsername, BOT_TOKEN);
         if (chatId) {
-          await ctx.reply(`Chat ID для @${operatorUsername.replace('@', '')}: ${chatId}`, mainReplyMenu(isOperator(ctx) || ctx.from.id === 161693997));
+          await ctx.reply(
+            `Chat ID для @${operatorUsername.replace("@", "")}: ${chatId}`,
+            mainReplyMenu(isOperator(ctx) || ctx.from.id === 161693997),
+          );
         } else {
-          await ctx.reply(`Не удалось получить chat_id для @${operatorUsername.replace('@', '')}`, mainReplyMenu(isOperator(ctx) || ctx.from.id === 161693997));
+          await ctx.reply(
+            `Не удалось получить chat_id для @${operatorUsername.replace("@", "")}`,
+            mainReplyMenu(isOperator(ctx) || ctx.from.id === 161693997),
+          );
         }
       } else {
-        await ctx.reply('OPERATOR_USERNAME не настроен', mainReplyMenu(isOperator(ctx) || ctx.from.id === 161693997));
+        await ctx.reply(
+          "OPERATOR_USERNAME не настроен",
+          mainReplyMenu(isOperator(ctx) || ctx.from.id === 161693997),
+        );
       }
     }
   });
 
   // Команда /my_referrals
-  bot.command('my_referrals', handleMyReferrals);
-  
+  bot.command("my_referrals", handleMyReferrals);
+
   // Команда для просмотра сделок пользователя
-  bot.command('my_deals', async (ctx) => {
+  bot.command("my_deals", async (ctx) => {
     const userId = ctx.from.id;
     try {
       const deals = await getUserDeals(userId, 5);
       if (deals.length === 0) {
-        await ctx.reply('У вас пока нет сделок.');
+        await ctx.reply("У вас пока нет сделок.");
         return;
       }
-      
-      let text = '💰 Ваши последние сделки:\n\n';
+
+      let text = "💰 Ваши последние сделки:\n\n";
       deals.forEach((deal, i) => {
-        const statusEmoji = {
-          'STATUS_NEW': '🆕',
-          'STATUS_OPEN': '🔄',
-          'STATUS_USER_CONFIRM_PAYMENT': '💰',
-          'STATUS_SUCCESS': '✅',
-          'STATUS_OPERATOR_CANCEL_PAYMENT': '❌',
-          'STATUS_USER_CANCEL_PAYMENT': '❌',
-          'STATUS_PENDING_CHECK': '⏰'
-        }[deal.status] || '❓';
-        
+        const statusEmoji =
+          {
+            STATUS_NEW: "🆕",
+            STATUS_OPEN: "🔄",
+            STATUS_USER_CONFIRM_PAYMENT: "💰",
+            STATUS_SUCCESS: "✅",
+            STATUS_OPERATOR_CANCEL_PAYMENT: "❌",
+            STATUS_USER_CANCEL_PAYMENT: "❌",
+            STATUS_PENDING_CHECK: "⏰",
+          }[deal.status] || "❓";
+
         text += `${i + 1}. ${statusEmoji} Сделка #${deal.id}\n`;
         text += `   ${deal.currency}: ${deal.crypto_amount}\n`;
         text += `   RUB: ${deal.fiat_amount}\n`;
         text += `   Статус: ${deal.status}\n`;
-        text += `   Дата: ${new Date(deal.created_at).toLocaleDateString('ru-RU')}\n\n`;
+        text += `   Дата: ${new Date(deal.created_at).toLocaleDateString("ru-RU")}\n\n`;
       });
-      
+
       await ctx.reply(text);
     } catch (err) {
-      console.error('[menu] Ошибка получения сделок пользователя:', err);
-      await ctx.reply('Ошибка получения сделок. Попробуйте позже.');
+      console.error("[menu] Ошибка получения сделок пользователя:", err);
+      await ctx.reply("Ошибка получения сделок. Попробуйте позже.");
     }
   });
 
   // Команда для просмотра реферальных начислений
-  bot.command('my_earnings', async (ctx) => {
+  bot.command("my_earnings", async (ctx) => {
     const userId = ctx.from.id;
     try {
       const stats = await getReferralEarningsStats(userId);
       const earnings = await getReferralEarnings(userId, null, 10);
-      
-      let text = '💰 Ваши реферальные начисления:\n\n';
+
+      let text = "💰 Ваши реферальные начисления:\n\n";
       text += `📊 Статистика:\n`;
       text += `• Всего начислений: ${stats.total_earnings}\n`;
       text += `• Ожидает выплаты: ${stats.pending_earnings}\n`;
       text += `• Выплачено: ${stats.paid_earnings}\n`;
       text += `• Сумма к выплате: ${stats.pending_amount || 0} RUB\n`;
       text += `• Общая сумма: ${stats.total_amount || 0} RUB\n\n`;
-      
+
       if (earnings.length > 0) {
         text += `📋 Последние начисления:\n`;
         earnings.forEach((earning, i) => {
-          const statusEmoji = {
-            'PENDING': '⏳',
-            'PAID': '✅',
-            'CANCELLED': '❌'
-          }[earning.status] || '❓';
-          
+          const statusEmoji =
+            {
+              PENDING: "⏳",
+              PAID: "✅",
+              CANCELLED: "❌",
+            }[earning.status] || "❓";
+
           text += `${i + 1}. ${statusEmoji} ${earning.commission_amount} RUB\n`;
           text += `   Сделка #${earning.deal_id} | ${earning.currency}\n`;
-          text += `   Дата: ${new Date(earning.created_at).toLocaleDateString('ru-RU')}\n\n`;
+          text += `   Дата: ${new Date(earning.created_at).toLocaleDateString("ru-RU")}\n\n`;
         });
       } else {
         text += `У вас пока нет начислений. Приглашайте друзей!`;
       }
-      
+
       await ctx.reply(text);
     } catch (err) {
-      console.error('[menu] Ошибка получения начислений:', err);
-      await ctx.reply('Ошибка получения начислений. Попробуйте позже.');
+      console.error("[menu] Ошибка получения начислений:", err);
+      await ctx.reply("Ошибка получения начислений. Попробуйте позже.");
     }
   });
 
   // Команда для запроса выплаты
-  bot.command('withdraw_earnings', async (ctx) => {
+  bot.command("withdraw_earnings", async (ctx) => {
     const userId = ctx.from.id;
     try {
       const stats = await getReferralEarningsStats(userId);
-      
+
       if (!stats.pending_amount || stats.pending_amount < 100) {
-        await ctx.reply('❌ Минимальная сумма для выплаты: 100 RUB\n\n' +
-                       `Ваш баланс: ${stats.pending_amount || 0} RUB`);
+        await ctx.reply(
+          "❌ Минимальная сумма для выплаты: 100 RUB\n\n" +
+            `Ваш баланс: ${stats.pending_amount || 0} RUB`,
+        );
         return;
       }
-      
+
       // Здесь будет логика для создания заявки на выплату
       // Пока просто уведомляем оператора
-      const operatorUsername = OPERATOR_USERNAME ? OPERATOR_USERNAME.replace('@', '') : 'оператора';
-      const userDisplayName = ctx.from?.username ? `@${ctx.from.username}` : (ctx.from?.id ? `tg://user?id=${ctx.from.id}` : 'неизвестно');
-      
+      const operatorUsername = OPERATOR_USERNAME
+        ? OPERATOR_USERNAME.replace("@", "")
+        : "оператора";
+      const userDisplayName = ctx.from?.username
+        ? `@${ctx.from.username}`
+        : ctx.from?.id
+          ? `tg://user?id=${ctx.from.id}`
+          : "неизвестно";
+
       let operatorTarget;
       if (OPERATOR_CHAT_ID) {
         operatorTarget = OPERATOR_CHAT_ID;
       } else {
-        const operatorChatId = await getOperatorChatId(operatorUsername, BOT_TOKEN);
+        const operatorChatId = await getOperatorChatId(
+          operatorUsername,
+          BOT_TOKEN,
+        );
         operatorTarget = operatorChatId || `@${operatorUsername}`;
       }
-      
+
       await ctx.telegram.sendMessage(
         operatorTarget,
         `💰 Запрос на выплату реферальных начислений!\n\n` +
-        `Пользователь: ${userDisplayName}\n` +
-        `Сумма к выплате: ${stats.pending_amount} RUB\n` +
-        `Количество начислений: ${stats.pending_earnings}\n\n` +
-        `Для обработки используйте команду /pay_earnings ${userId}`
+          `Пользователь: ${userDisplayName}\n` +
+          `Сумма к выплате: ${stats.pending_amount} RUB\n` +
+          `Количество начислений: ${stats.pending_earnings}\n\n` +
+          `Для обработки используйте команду /pay_earnings ${userId}`,
       );
-      
-      await ctx.reply(`✅ Заявка на выплату ${stats.pending_amount} RUB отправлена оператору.\n\n` +
-                      `Ожидайте обработки в течение 24 часов.`);
-      
+
+      await ctx.reply(
+        `✅ Заявка на выплату ${stats.pending_amount} RUB отправлена оператору.\n\n` +
+          `Ожидайте обработки в течение 24 часов.`,
+      );
     } catch (err) {
-      console.error('[menu] Ошибка запроса выплаты:', err);
-      await ctx.reply('Ошибка создания заявки на выплату. Попробуйте позже.');
+      console.error("[menu] Ошибка запроса выплаты:", err);
+      await ctx.reply("Ошибка создания заявки на выплату. Попробуйте позже.");
     }
   });
 
   // Обработчик кнопки "Запросить выплату"
-  bot.action('request_withdrawal', async (ctx) => {
+  bot.action("request_withdrawal", async (ctx) => {
     const userId = ctx.from.id;
     const username = ctx.from.username;
     try {
       const stats = await getReferralEarningsStats(userId);
-      
+
       if (!stats.pending_amount || stats.pending_amount < 100) {
-        await ctx.answerCbQuery('❌ Минимальная сумма для выплаты: 100 RUB');
+        await ctx.answerCbQuery("❌ Минимальная сумма для выплаты: 100 RUB");
         return;
       }
-      
+
       // Отслеживаем запрос на выплату
-      analytics.trackReferralWithdrawalRequested(userId, username, stats.pending_amount, stats.pending_earnings);
-      
+      analytics.trackReferralWithdrawalRequested(
+        userId,
+        username,
+        stats.pending_amount,
+        stats.pending_earnings,
+      );
+
       // Уведомляем оператора
-      const operatorUsername = OPERATOR_USERNAME ? OPERATOR_USERNAME.replace('@', '') : 'оператора';
-      const userDisplayName = ctx.from?.username ? `@${ctx.from.username}` : (ctx.from?.id ? `tg://user?id=${ctx.from.id}` : 'неизвестно');
-      
+      const operatorUsername = OPERATOR_USERNAME
+        ? OPERATOR_USERNAME.replace("@", "")
+        : "оператора";
+      const userDisplayName = ctx.from?.username
+        ? `@${ctx.from.username}`
+        : ctx.from?.id
+          ? `tg://user?id=${ctx.from.id}`
+          : "неизвестно";
+
       let operatorTarget;
       if (OPERATOR_CHAT_ID) {
         operatorTarget = OPERATOR_CHAT_ID;
       } else {
-        const operatorChatId = await getOperatorChatId(operatorUsername, BOT_TOKEN);
+        const operatorChatId = await getOperatorChatId(
+          operatorUsername,
+          BOT_TOKEN,
+        );
         operatorTarget = operatorChatId || `@${operatorUsername}`;
       }
-      
+
       await ctx.telegram.sendMessage(
         operatorTarget,
         `💰 Запрос на выплату реферальных начислений!\n\n` +
-        `Пользователь: ${userDisplayName}\n` +
-        `Сумма к выплате: ${stats.pending_amount} RUB\n` +
-        `Количество начислений: ${stats.pending_earnings}\n\n` +
-        `Для обработки используйте команду /pay_earnings ${userId}`
+          `Пользователь: ${userDisplayName}\n` +
+          `Сумма к выплате: ${stats.pending_amount} RUB\n` +
+          `Количество начислений: ${stats.pending_earnings}\n\n` +
+          `Для обработки используйте команду /pay_earnings ${userId}`,
       );
-      
-      await ctx.answerCbQuery('✅ Заявка отправлена оператору');
+
+      await ctx.answerCbQuery("✅ Заявка отправлена оператору");
       await ctx.editMessageText(
-        ctx.callbackQuery.message.text + '\n\n✅ Заявка на выплату отправлена оператору. Ожидайте обработки в течение 24 часов.'
+        ctx.callbackQuery.message.text +
+          "\n\n✅ Заявка на выплату отправлена оператору. Ожидайте обработки в течение 24 часов.",
       );
-      
     } catch (err) {
-      console.error('[menu] Ошибка запроса выплаты:', err);
-      await ctx.answerCbQuery('❌ Ошибка создания заявки');
+      console.error("[menu] Ошибка запроса выплаты:", err);
+      await ctx.answerCbQuery("❌ Ошибка создания заявки");
     }
   });
-} 
+}
