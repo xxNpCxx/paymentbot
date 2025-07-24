@@ -80,11 +80,13 @@ dealScene.enter(async (ctx) => {
 dealScene.action("deal_cancel", dealCancel);
 
 // ТЕСТОВЫЙ обработчик для проверки
-dealScene.hears(/.*/, async (ctx) => {
+dealScene.hears(/.*/, async (ctx, next) => {
   console.log(
     "🚨 [MEGA] dealScene.hears СРАБОТАЛ! Любой текст:",
     ctx.message?.text,
   );
+  console.log("🚨 [MEGA] dealScene.hears вызывает next()!");
+  return await next();
 });
 
 // Обработка текстовых сообщений
