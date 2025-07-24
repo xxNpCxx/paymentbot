@@ -1,20 +1,16 @@
 {
   "env": {
-    "node": true,
-    "es2021": true
+    "browser": false,
+    "es2021": true,
+    "node": true
   },
   "extends": [
     "eslint:recommended"
   ],
-  "parserOptions": {
-    "ecmaVersion": 2021,
-    "sourceType": "module"
-  },
+  "plugins": [
+    "import"
+  ],
   "rules": {
-    "no-unused-vars": ["error", { "args": "none" }],
-    "no-unused-imports": "error",
-    "no-undef": "error",
-    "no-console": "off"
-  },
-  "plugins": ["unused-imports"]
+    "import/no-unresolved": "error"
+  }
 } 
