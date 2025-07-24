@@ -127,6 +127,13 @@ export function registerMenuHandlers(bot, stage) {
       const userId = ctx.from.id;
       const username = ctx.from.username;
 
+      console.log("🚀 [CRITICAL] bot.action buy_ СРАБОТАЛ!", {
+        currency,
+        userId,
+        beforeSession: ctx.session,
+        beforeScene: ctx.scene?.current?.id,
+      });
+
       // Отслеживаем начало покупки
       analytics.trackPurchaseStart(userId, currency);
       analytics.trackButtonClickWithDetails(
@@ -141,7 +148,13 @@ export function registerMenuHandlers(bot, stage) {
 
       await ctx.answerCbQuery();
       ctx.session.deal = { currency };
+
+      console.log("🚀 [CRITICAL] ВХОДИМ в dealScene! Session:", ctx.session);
       await ctx.scene.enter("deal", { pool });
+      console.log(
+        "🚀 [CRITICAL] ВОШЛИ в dealScene! Scene:",
+        ctx.scene?.current?.id,
+      );
     },
   );
 
