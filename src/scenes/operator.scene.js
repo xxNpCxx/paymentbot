@@ -14,6 +14,10 @@ import {
   dealComplete,
   dealView,
 } from "../actions/operatorActions.js";
+import {
+  handleBlockUser,
+  handleUnblockUser,
+} from "../actions/operatorTextHandlers.js";
 
 export const operatorScene = new Scenes.BaseScene("operator");
 
@@ -98,16 +102,7 @@ operatorScene.action(/^deal_view_(\d+)$/, dealView);
 
 operatorScene.on("message:text", async (ctx) => {
   const poolToUse = ctx.scene.state.pool || pool;
-  console.log(
-    "[FSM] on_text, pool:",
-    !!poolToUse,
-    "user:",
-    ctx.from?.id,
-    "username:",
-    ctx.from?.username,
-  );
   try {
-    const text = ctx.message.text;
     if (
       (ctx.scene.session.blockingUser || ctx.scene.session.unblockingUser) &&
       !poolToUse
@@ -122,70 +117,15 @@ operatorScene.on("message:text", async (ctx) => {
       return;
     }
     if (ctx.scene.session.blockingUser) {
-      const userId = parseInt(text);
-      if (isNaN(userId)) {
-        await ctx.reply("❌ Неверный ID пользователя. Попробуйте снова:");
-        return;
-      }
-      try {
-        const client = await poolToUse.connect();
-        await client.query(
-          "UPDATE users SET is_blocked = true WHERE telegram_id = $1",
-          [userId],
-        );
-        client.release();
-        await ctx.reply(`✅ Пользователь ${userId} заблокирован`);
-        await ctx.scene.leave();
-        await sendMainMenu(ctx);
-      } catch (e) {
-        console.error("[FSM] Ошибка блокировки:", {
-          error: e.message,
-          stack: e.stack,
-          user_id: ctx.from?.id,
-          username: ctx.from?.username,
-          action: "operator_block",
-        });
-        await ctx.reply("❌ Ошибка блокировки");
-      }
-      delete ctx.scene.session.blockingUser;
+      await handleBlockUser(ctx, poolToUse);
       return;
     }
     if (ctx.scene.session.unblockingUser) {
-      const userId = parseInt(text);
-      if (isNaN(userId)) {
-        await ctx.reply("❌ Неверный ID пользователя. Попробуйте снова:");
-        return;
-      }
-      try {
-        const client = await poolToUse.connect();
-        await client.query(
-          "UPDATE users SET is_blocked = false WHERE telegram_id = $1",
-          [userId],
-        );
-        client.release();
-        await ctx.reply(`✅ Пользователь ${userId} разблокирован`);
-        await ctx.scene.leave();
-        await sendMainMenu(ctx);
-      } catch (e) {
-        console.error("[FSM] Ошибка разблокировки:", {
-          error: e.message,
-          stack: e.stack,
-          user_id: ctx.from?.id,
-          username: ctx.from?.username,
-          action: "operator_unblock",
-        });
-        await ctx.reply("❌ Ошибка разблокировки");
-      }
-      delete ctx.scene.session.unblockingUser;
+      await handleUnblockUser(ctx, poolToUse);
       return;
     }
   } catch (e) {
-    console.error("[FSM] Ошибка on_text:", {
-      error: e.message,
-      stack: e.stack,
-      user_id: ctx.from?.id,
-      username: ctx.from?.username,
-    });
+    console.error("[FSM] Ошибка on_text:", e);
     await ctx.scene.leave();
     await sendMainMenu(ctx);
   }
