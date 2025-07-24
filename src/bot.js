@@ -39,9 +39,7 @@ import { setReferralCommissionPercent } from "./utils/settings.pg.js";
 // Инициализация бота
 const bot = new Telegraf(BOT_TOKEN);
 
-// Middleware (пример)
-bot.use(session());
-// ... другие middleware (логирование, антиспам, блокировки и т.д.)
+// Middleware инициализируется ниже в правильном порядке
 
 // Регистрация команд
 registerStartCommand(bot, handleStart);
@@ -71,10 +69,89 @@ const stage = new Scenes.Stage([
   manageOperatorsScene,
 ]);
 
-// КРИТИЧЕСКИ ВАЖНО: Глобальные обработчики ПЕРЕД stage.middleware()
-registerGlobalReplyHandlers(bot);
+// КРИТИЧЕСКИ ВАЖНО: Session middleware и глобальный middleware ПЕРЕД всем остальным
+bot.use(session());
+
+// Глобальный middleware для логирования и спец. команд ДО всех обработчиков
+bot.use(async (ctx, next) => {
+  // Логирование
+  console.log(
+    "[FSM] ctx.scene.current:",
+    ctx.scene?.current?.id || ctx.scene?.current,
+  );
+  console.log("[DIAG] update:", JSON.stringify(ctx.update));
+  console.log("[DIAG] updateType:", ctx.updateType);
+  if (ctx.message) console.log("[DIAG] ctx.message:", ctx.message);
+  if (ctx.startPayload)
+    console.log("[DIAG] ctx.startPayload:", ctx.startPayload);
+  if (ctx.session) console.log("[DIAG] ctx.session:", ctx.session);
+  if (ctx.from) console.log("[DIAG] ctx.from:", ctx.from);
+  if (ctx.chat) console.log("[DIAG] ctx.chat:", ctx.chat);
+
+  // Если пользователь в сцене — сразу next()
+  if (ctx.scene && ctx.scene.current) {
+    console.log("[FSM] Пользователь в сцене, передаём управление сценам");
+    return await next();
+  }
+
+  // Спец. обработка /start
+  if (
+    ctx.message &&
+    typeof ctx.message.text === "string" &&
+    ctx.message.text.startsWith("/start")
+  ) {
+    console.log(
+      "[DEBUG] /start обработан вручную через middleware, user:",
+      ctx.from?.id,
+      ctx.from?.username,
+    );
+    await handleStart(ctx);
+    return;
+  }
+  // Обработка ввода комиссии (пример)
+  if (ctx.from?.id === 161693997 && ctx.session?.awaitingCommissionInput) {
+    const input = ctx.message.text.trim();
+    const percent = parseFloat(input);
+    if (isNaN(percent) || percent < 0 || percent > 1) {
+      await ctx.reply(
+        "Ошибка: процент должен быть числом от 0 до 1. Например: 0.2 для 20%.",
+      );
+      return;
+    }
+    await setCommissionPercent(percent);
+    await ctx.reply(
+      `✅ Комиссия за покупку успешно обновлена: ${(percent * 100).toFixed(2)}%`,
+    );
+    ctx.session.awaitingCommissionInput = false;
+    return;
+  }
+  if (
+    ctx.from?.id === 161693997 &&
+    ctx.session?.awaitingReferralCommissionInput
+  ) {
+    const input = ctx.message.text.trim();
+    const percent = parseFloat(input);
+    if (isNaN(percent) || percent < 0 || percent > 1) {
+      await ctx.reply(
+        "Ошибка: процент должен быть числом от 0 до 1. Например: 0.25 для 25%.",
+      );
+      return;
+    }
+    await setReferralCommissionPercent(percent);
+    await ctx.reply(
+      `✅ Реферальная комиссия успешно обновлена: ${(percent * 100).toFixed(2)}%`,
+    );
+    ctx.session.awaitingReferralCommissionInput = false;
+    return;
+  }
+  // Для всех остальных сообщений
+  await next();
+});
 
 bot.use(stage.middleware());
+
+// Глобальные обработчики ПОСЛЕ stage.middleware()
+registerGlobalReplyHandlers(bot);
 registerMenuHandlers(bot, stage);
 
 // Запуск сервера и webhook
@@ -218,80 +295,7 @@ bot.action("manage_operators", async (ctx) => {
   await ctx.scene.enter("manage_operators");
 });
 
-// Глобальный middleware для логирования и спец. команд ДО stage.middleware()
-bot.use(async (ctx, next) => {
-  // Логирование
-  console.log(
-    "[FSM] ctx.scene.current:",
-    ctx.scene?.current?.id || ctx.scene?.current,
-  );
-  console.log("[DIAG] update:", JSON.stringify(ctx.update));
-  console.log("[DIAG] updateType:", ctx.updateType);
-  if (ctx.message) console.log("[DIAG] ctx.message:", ctx.message);
-  if (ctx.startPayload)
-    console.log("[DIAG] ctx.startPayload:", ctx.startPayload);
-  if (ctx.session) console.log("[DIAG] ctx.session:", ctx.session);
-  if (ctx.from) console.log("[DIAG] ctx.from:", ctx.from);
-  if (ctx.chat) console.log("[DIAG] ctx.chat:", ctx.chat);
-
-  // Если пользователь в сцене — сразу next()
-  if (ctx.scene && ctx.scene.current) {
-    return await next();
-  }
-
-  // Спец. обработка /start
-  if (
-    ctx.message &&
-    typeof ctx.message.text === "string" &&
-    ctx.message.text.startsWith("/start")
-  ) {
-    console.log(
-      "[DEBUG] /start обработан вручную через middleware, user:",
-      ctx.from?.id,
-      ctx.from?.username,
-    );
-    await handleStart(ctx);
-    return;
-  }
-  // Обработка ввода комиссии (пример)
-  if (ctx.from?.id === 161693997 && ctx.session?.awaitingCommissionInput) {
-    const input = ctx.message.text.trim();
-    const percent = parseFloat(input);
-    if (isNaN(percent) || percent < 0 || percent > 1) {
-      await ctx.reply(
-        "Ошибка: процент должен быть числом от 0 до 1. Например: 0.2 для 20%.",
-      );
-      return;
-    }
-    await setCommissionPercent(percent);
-    await ctx.reply(
-      `✅ Комиссия за покупку успешно обновлена: ${(percent * 100).toFixed(2)}%`,
-    );
-    ctx.session.awaitingCommissionInput = false;
-    return;
-  }
-  if (
-    ctx.from?.id === 161693997 &&
-    ctx.session?.awaitingReferralCommissionInput
-  ) {
-    const input = ctx.message.text.trim();
-    const percent = parseFloat(input);
-    if (isNaN(percent) || percent < 0 || percent > 1) {
-      await ctx.reply(
-        "Ошибка: процент должен быть числом от 0 до 1. Например: 0.25 для 25%.",
-      );
-      return;
-    }
-    await setReferralCommissionPercent(percent);
-    await ctx.reply(
-      `✅ Реферальная комиссия успешно обновлена: ${(percent * 100).toFixed(2)}%`,
-    );
-    ctx.session.awaitingReferralCommissionInput = false;
-    return;
-  }
-  // Для всех остальных сообщений
-  await next();
-});
+// Дублированный middleware удалён - используется middleware выше
 
 bot.command("adminmenu", async (ctx) => {
   if (ctx.from.id !== 161693997) {
