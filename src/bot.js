@@ -283,35 +283,39 @@ bot.action("manage_operators", async (ctx) => {
   await ctx.scene.enter("manage_operators");
 });
 
-// Перемещённый обработчик текста — ДОЛЖЕН быть после всех команд!
-bot.on("message:text", async (ctx, next) => {
-  console.log(
-    "[DEBUG] Любой текст:",
-    ctx.message.text,
-    ctx.from?.id,
-    ctx.from?.username,
-  );
-  console.log("[DIAG] ctx:", ctx);
-  console.log("[DIAG] ctx.message:", ctx.message);
-  console.log("[DIAG] ctx.updateType:", ctx.updateType);
-  console.log("[DIAG] ctx.startPayload:", ctx.startPayload);
-  console.log("[DIAG] ctx.session:", ctx.session);
-  console.log("[DIAG] ctx.from:", ctx.from);
-  console.log("[DIAG] ctx.chat:", ctx.chat);
+// Глобальный middleware для логирования и спец. команд ДО stage.middleware()
+bot.use(async (ctx, next) => {
+  // Логирование
+  console.log("[DIAG] update:", JSON.stringify(ctx.update));
+  console.log("[DIAG] updateType:", ctx.updateType);
+  if (ctx.message) console.log("[DIAG] ctx.message:", ctx.message);
+  if (ctx.startPayload)
+    console.log("[DIAG] ctx.startPayload:", ctx.startPayload);
+  if (ctx.session) console.log("[DIAG] ctx.session:", ctx.session);
+  if (ctx.from) console.log("[DIAG] ctx.from:", ctx.from);
+  if (ctx.chat) console.log("[DIAG] ctx.chat:", ctx.chat);
+
+  // Если пользователь в сцене — сразу next()
+  if (ctx.scene && ctx.scene.current) {
+    return await next();
+  }
+
+  // Спец. обработка /start
   if (
     ctx.message &&
     typeof ctx.message.text === "string" &&
     ctx.message.text.startsWith("/start")
   ) {
     console.log(
-      "[DEBUG] /start обработан вручную через on(text), user:",
+      "[DEBUG] /start обработан вручную через middleware, user:",
       ctx.from?.id,
       ctx.from?.username,
     );
     await handleStart(ctx);
     return;
   }
-  if (ctx.from.id === 161693997 && ctx.session.awaitingCommissionInput) {
+  // Обработка ввода комиссии (пример)
+  if (ctx.from?.id === 161693997 && ctx.session?.awaitingCommissionInput) {
     const input = ctx.message.text.trim();
     const percent = parseFloat(input);
     if (isNaN(percent) || percent < 0 || percent > 1) {
@@ -328,8 +332,8 @@ bot.on("message:text", async (ctx, next) => {
     return;
   }
   if (
-    ctx.from.id === 161693997 &&
-    ctx.session.awaitingReferralCommissionInput
+    ctx.from?.id === 161693997 &&
+    ctx.session?.awaitingReferralCommissionInput
   ) {
     const input = ctx.message.text.trim();
     const percent = parseFloat(input);
@@ -346,7 +350,7 @@ bot.on("message:text", async (ctx, next) => {
     ctx.session.awaitingReferralCommissionInput = false;
     return;
   }
-  // Для всех остальных сообщений обязательно вызываем next()
+  // Для всех остальных сообщений
   await next();
 });
 
