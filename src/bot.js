@@ -110,18 +110,7 @@ console.log("REVIEW_GROUP_URL:", process.env.REVIEW_GROUP_URL);
 console.log("NEWS_CHANNEL_URL:", process.env.NEWS_CHANNEL_URL);
 console.log("=== DIAGNOSTICS END ===");
 
-// Глобальный логгер всех update
-bot.use(async (ctx, next) => {
-  console.log("[DIAG] update:", JSON.stringify(ctx.update));
-  console.log("[DIAG] updateType:", ctx.updateType);
-  if (ctx.message) console.log("[DIAG] ctx.message:", ctx.message);
-  if (ctx.startPayload)
-    console.log("[DIAG] ctx.startPayload:", ctx.startPayload);
-  if (ctx.session) console.log("[DIAG] ctx.session:", ctx.session);
-  if (ctx.from) console.log("[DIAG] ctx.from:", ctx.from);
-  if (ctx.chat) console.log("[DIAG] ctx.chat:", ctx.chat);
-  return next();
-});
+// Удалён дублированный middleware - логирование теперь в едином middleware ниже
 
 // --- Логика старта вынесена в отдельную функцию ---
 async function handleStart(ctx) {
