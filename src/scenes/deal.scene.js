@@ -79,22 +79,12 @@ dealScene.enter(async (ctx) => {
 // Обработка отмены сделки
 dealScene.action("deal_cancel", dealCancel);
 
-// ТЕСТОВЫЙ обработчик для проверки
-dealScene.hears(/.*/, async (ctx, next) => {
-  console.log(
-    "🚨 [MEGA] dealScene.hears СРАБОТАЛ! Любой текст:",
-    ctx.message?.text,
-  );
-  console.log("🚨 [MEGA] dealScene.hears вызывает next()!");
-  return await next();
-});
-
-// Обработка текстовых сообщений
-dealScene.on("message:text", async (ctx) => {
+// ОСНОВНОЙ обработчик текста (заменяет on("message:text"))
+dealScene.hears(/.*/, async (ctx) => {
   try {
-    console.log("💬 [MEGA] ===== DEALSCENE MESSAGE:TEXT НАЧАЛО =====");
+    console.log("💬 [MEGA] ===== DEALSCENE HEARS НАЧАЛО =====");
     console.log(
-      "🎯 [CRITICAL] dealScene.on message:text СРАБОТАЛ! Текст:",
+      "🎯 [CRITICAL] dealScene.hears СРАБОТАЛ! Текст:",
       ctx.message?.text,
     );
     console.log(
@@ -110,7 +100,7 @@ dealScene.on("message:text", async (ctx) => {
         2,
       ),
     );
-    console.log("[DEBUG] dealScene.on message:text", {
+    console.log("[DEBUG] dealScene.hears", {
       sceneCurrent: ctx.scene?.current?.id || ctx.scene?.current,
       session: ctx.session,
       sceneSession: ctx.scene?.session,
@@ -128,6 +118,9 @@ dealScene.on("message:text", async (ctx) => {
       let input = ctx.message.text.trim().replace(",", ".");
       let isRub = false;
       let amount;
+
+      // Остальная логика из on("message:text")...
+      console.log("💰 [MEGA] НАЧИНАЕМ ОБРАБОТКУ СУММЫ:", input);
 
       // Определяем, что пользователь ввёл сумму в рублях
       if (
@@ -251,7 +244,7 @@ dealScene.on("message:text", async (ctx) => {
       return;
     }
   } catch (error) {
-    console.error("❌ [CRITICAL] Ошибка в dealScene.on message:text:", error);
+    console.error("❌ [CRITICAL] Ошибка в dealScene.hears:", error);
     await ctx.reply(
       "Произошла ошибка при обработке сообщения. Попробуйте ещё раз.",
     );
