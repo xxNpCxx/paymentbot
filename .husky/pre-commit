@@ -1,9 +1,2 @@
 #!/bin/sh
-. "$(dirname "$0")/_/husky.sh"
-
-npx eslint src/ --ext .js
-RESULT=$?
-if [ $RESULT -ne 0 ]; then
-  echo "\n❌ Коммит отклонён: есть ошибки ESLint. Исправьте их и попробуйте снова."
-  exit 1
-fi 
+npx lint-staged

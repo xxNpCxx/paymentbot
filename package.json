@@ -53,7 +53,9 @@
   },
   "devDependencies": {
     "eslint-plugin-import": "^2.32.0",
+    "husky": "^9.1.7",
     "jest": "^30.0.5",
+    "lint-staged": "^16.1.2",
     "prettier": "^3.6.2"
   },
   "engines": {
@@ -67,5 +69,11 @@
   "bugs": {
     "url": "https://github.com/yourusername/tgpaybot/issues"
   },
-  "homepage": "https://github.com/yourusername/tgpaybot#readme"
+  "homepage": "https://github.com/yourusername/tgpaybot#readme",
+  "lint-staged": {
+    "src/**/*.{js,jsx,ts,tsx}": [
+      "eslint --fix",
+      "prettier --write"
+    ]
+  }
 }
