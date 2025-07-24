@@ -68,137 +68,156 @@ dealScene.action("deal_cancel", dealCancel);
 
 // Обработка текстовых сообщений
 dealScene.on("message:text", async (ctx) => {
-  console.log("[DEBUG] dealScene.on message:text", {
-    sceneCurrent: ctx.scene?.current?.id || ctx.scene?.current,
-    session: ctx.session,
-    sceneSession: ctx.scene?.session,
-    sceneState: ctx.scene?.state,
-    scenesMeta: ctx.session?.__scenes,
-    message: ctx.message?.text,
-  });
-  const { step } = ctx.scene.state || {};
-  const { currency } = ctx.session.deal || {};
+  try {
+    console.log(
+      "🎯 [CRITICAL] dealScene.on message:text СРАБОТАЛ! Текст:",
+      ctx.message?.text,
+    );
+    console.log("[DEBUG] dealScene.on message:text", {
+      sceneCurrent: ctx.scene?.current?.id || ctx.scene?.current,
+      session: ctx.session,
+      sceneSession: ctx.scene?.session,
+      sceneState: ctx.scene?.state,
+      scenesMeta: ctx.session?.__scenes,
+      message: ctx.message?.text,
+    });
+    const { step } = ctx.scene.state || {};
+    const { currency } = ctx.session.deal || {};
+    console.log("🔍 [CRITICAL] step:", step, "currency:", currency);
 
-  // Обработка ввода суммы
-  if (step === "amount") {
-    const userId = ctx.from.id;
-    let input = ctx.message.text.trim().replace(",", ".");
-    let isRub = false;
-    let amount;
+    // Обработка ввода суммы
+    if (step === "amount") {
+      const userId = ctx.from.id;
+      let input = ctx.message.text.trim().replace(",", ".");
+      let isRub = false;
+      let amount;
 
-    // Определяем, что пользователь ввёл сумму в рублях
-    if (
-      /rub|руб/i.test(input) ||
-      (!isNaN(Number(input)) && Number(input) >= 1000)
-    ) {
-      isRub = true;
-      amount = parseFloat(input);
-    } else {
+      // Определяем, что пользователь ввёл сумму в рублях
+      if (
+        /rub|руб/i.test(input) ||
+        (!isNaN(Number(input)) && Number(input) >= 1000)
+      ) {
+        isRub = true;
+        amount = parseFloat(input);
+      } else {
+        try {
+          amount = validateAmount(input);
+        } catch {
+          analytics.trackError(userId, new Error("Некорректная сумма"), {
+            step: "amount",
+            currency,
+            input,
+          });
+          await ctx.reply(
+            "Введите корректную сумму!",
+            mainReplyMenu(isOperator(ctx) || ctx.from.id === 161693997),
+          );
+          return;
+        }
+      }
+
+      // Получаем курсы
+      let priceUsdt, usdtRub, totalRub, cryptoAmount;
       try {
-        amount = validateAmount(input);
-      } catch {
-        analytics.trackError(userId, new Error("Некорректная сумма"), {
+        priceUsdt = await getCryptoToUsdt(currency);
+        usdtRub = await getUsdtToRub();
+        if (isRub) {
+          cryptoAmount =
+            Math.round((amount / (priceUsdt * usdtRub)) * 1e8) / 1e8;
+          totalRub = amount;
+        } else {
+          cryptoAmount = amount;
+          totalRub = Math.round(amount * priceUsdt * usdtRub);
+        }
+      } catch (error) {
+        analytics.trackError(userId, error, {
           step: "amount",
           currency,
-          input,
+          amount,
         });
         await ctx.reply(
-          "Введите корректную сумму!",
+          "Ошибка получения курса. Попробуйте позже.",
+          mainReplyMenu(isOperator(ctx) || ctx.from.id === 161693997),
+        );
+        await sendMainMenu(ctx);
+        return ctx.scene.leave();
+      }
+
+      if (totalRub < 1500) {
+        await ctx.reply(
+          "Минимальная сумма покупки — 1500 RUB (без учёта наценки). Введите сумму больше.",
+        );
+        return;
+      }
+
+      ctx.session.deal = {
+        ...ctx.session.deal,
+        amount: cryptoAmount,
+        priceUsdt,
+        usdtRub,
+        totalRub,
+      };
+      ctx.scene.state.step = "wallet";
+      analytics.trackPurchaseStep(userId, "amount_entered", currency, {
+        amount: cryptoAmount,
+        totalRub,
+      });
+
+      let infoMsg = isRub
+        ? `Вы хотите купить на ${totalRub} RUB. Это ${cryptoAmount} ${currency}.`
+        : `Вы хотите купить ${cryptoAmount} ${currency}. Это ${totalRub} RUB.`;
+
+      const commissionPercent = await getCommissionPercent();
+      await ctx.reply(
+        infoMsg +
+          `\nКурс обмена: ${cryptoAmount} ${currency} = ${calcTotalRub(cryptoAmount, priceUsdt, usdtRub, commissionPercent)} RUB`,
+        Markup.inlineKeyboard([
+          [Markup.button.callback("Продолжить", "deal_continue")],
+          [Markup.button.callback("Отмена", "deal_cancel")],
+        ]),
+      );
+      return;
+    }
+
+    // Обработка ввода кошелька
+    if (step === "wallet") {
+      const userId = ctx.from.id;
+      const wallet = ctx.message.text.trim();
+
+      // Валидация кошелька
+      if (!validateWalletAddress(currency, wallet)) {
+        analytics.trackError(userId, new Error("Невалидный адрес кошелька"), {
+          step: "wallet",
+          currency,
+          wallet,
+        });
+        await ctx.reply(
+          "Введён некорректный адрес кошелька для выбранной валюты. Пожалуйста, проверьте и введите ещё раз.",
           mainReplyMenu(isOperator(ctx) || ctx.from.id === 161693997),
         );
         return;
       }
-    }
 
-    // Получаем курсы
-    let priceUsdt, usdtRub, totalRub, cryptoAmount;
-    try {
-      priceUsdt = await getCryptoToUsdt(currency);
-      usdtRub = await getUsdtToRub();
-      if (isRub) {
-        cryptoAmount = Math.round((amount / (priceUsdt * usdtRub)) * 1e8) / 1e8;
-        totalRub = amount;
-      } else {
-        cryptoAmount = amount;
-        totalRub = Math.round(amount * priceUsdt * usdtRub);
-      }
-    } catch (error) {
-      analytics.trackError(userId, error, { step: "amount", currency, amount });
-      await ctx.reply(
-        "Ошибка получения курса. Попробуйте позже.",
-        mainReplyMenu(isOperator(ctx) || ctx.from.id === 161693997),
-      );
-      await sendMainMenu(ctx);
-      return ctx.scene.leave();
-    }
-
-    if (totalRub < 1500) {
-      await ctx.reply(
-        "Минимальная сумма покупки — 1500 RUB (без учёта наценки). Введите сумму больше.",
-      );
-      return;
-    }
-
-    ctx.session.deal = {
-      ...ctx.session.deal,
-      amount: cryptoAmount,
-      priceUsdt,
-      usdtRub,
-      totalRub,
-    };
-    ctx.scene.state.step = "wallet";
-    analytics.trackPurchaseStep(userId, "amount_entered", currency, {
-      amount: cryptoAmount,
-      totalRub,
-    });
-
-    let infoMsg = isRub
-      ? `Вы хотите купить на ${totalRub} RUB. Это ${cryptoAmount} ${currency}.`
-      : `Вы хотите купить ${cryptoAmount} ${currency}. Это ${totalRub} RUB.`;
-
-    const commissionPercent = await getCommissionPercent();
-    await ctx.reply(
-      infoMsg +
-        `\nКурс обмена: ${cryptoAmount} ${currency} = ${calcTotalRub(cryptoAmount, priceUsdt, usdtRub, commissionPercent)} RUB`,
-      Markup.inlineKeyboard([
-        [Markup.button.callback("Продолжить", "deal_continue")],
-        [Markup.button.callback("Отмена", "deal_cancel")],
-      ]),
-    );
-    return;
-  }
-
-  // Обработка ввода кошелька
-  if (step === "wallet") {
-    const userId = ctx.from.id;
-    const wallet = ctx.message.text.trim();
-
-    // Валидация кошелька
-    if (!validateWalletAddress(currency, wallet)) {
-      analytics.trackError(userId, new Error("Невалидный адрес кошелька"), {
-        step: "wallet",
-        currency,
+      ctx.session.deal.wallet = wallet;
+      ctx.scene.state.step = "confirm";
+      analytics.trackPurchaseStep(userId, "wallet_entered", currency, {
         wallet,
       });
+
       await ctx.reply(
-        "Введён некорректный адрес кошелька для выбранной валюты. Пожалуйста, проверьте и введите ещё раз.",
-        mainReplyMenu(isOperator(ctx) || ctx.from.id === 161693997),
+        `Проверьте данные:\nВалюта: ${ctx.session.deal.currency}\nСумма: ${ctx.session.deal.amount}\nКошелек: ${wallet}\nКурс: ${ctx.session.deal.totalRub} RUB`,
+        Markup.inlineKeyboard([
+          [Markup.button.callback("Создать сделку", "deal_create")],
+          [Markup.button.callback("Отмена", "deal_cancel")],
+        ]),
       );
       return;
     }
-
-    ctx.session.deal.wallet = wallet;
-    ctx.scene.state.step = "confirm";
-    analytics.trackPurchaseStep(userId, "wallet_entered", currency, { wallet });
-
+  } catch (error) {
+    console.error("❌ [CRITICAL] Ошибка в dealScene.on message:text:", error);
     await ctx.reply(
-      `Проверьте данные:\nВалюта: ${ctx.session.deal.currency}\nСумма: ${ctx.session.deal.amount}\nКошелек: ${wallet}\nКурс: ${ctx.session.deal.totalRub} RUB`,
-      Markup.inlineKeyboard([
-        [Markup.button.callback("Создать сделку", "deal_create")],
-        [Markup.button.callback("Отмена", "deal_cancel")],
-      ]),
+      "Произошла ошибка при обработке сообщения. Попробуйте ещё раз.",
     );
-    return;
   }
 });
 
