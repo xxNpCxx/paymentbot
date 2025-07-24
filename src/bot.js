@@ -346,6 +346,7 @@ bot.on("message:text", async (ctx, next) => {
     ctx.session.awaitingReferralCommissionInput = false;
     return;
   }
+  // Для всех остальных сообщений обязательно вызываем next()
   await next();
 });
 
