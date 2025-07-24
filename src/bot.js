@@ -95,7 +95,12 @@ bot.use(async (ctx, next) => {
       ctx.session.__scenes.current,
       "- передаём управление сценам",
     );
-    return await next();
+    console.log(
+      "[FSM] КРИТИЧНО: вызываем return await next() для передачи в stage.middleware()",
+    );
+    const result = await next();
+    console.log("[FSM] КРИТИЧНО: next() завершён, результат:", result);
+    return result;
   }
 
   // Обработка ввода комиссии (без дублирования /start)
@@ -140,6 +145,19 @@ bot.use(async (ctx, next) => {
 
 // Stage middleware ПОСЛЕ глобального middleware
 bot.use(stage.middleware());
+
+// Отладочный middleware СРАЗУ после stage для проверки
+bot.use(async (ctx, next) => {
+  console.log(
+    "[FSM] ПОСЛЕ stage.middleware() - ctx.scene.current:",
+    ctx.scene?.current?.id,
+  );
+  console.log(
+    "[FSM] ПОСЛЕ stage.middleware() - сессия:",
+    ctx.session?.__scenes,
+  );
+  return await next();
+});
 
 // Глобальные обработчики ПОСЛЕ stage.middleware()
 registerGlobalReplyHandlers(bot);
