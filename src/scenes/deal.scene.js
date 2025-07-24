@@ -79,6 +79,14 @@ dealScene.enter(async (ctx) => {
 // Обработка отмены сделки
 dealScene.action("deal_cancel", dealCancel);
 
+// ТЕСТОВЫЙ обработчик для проверки
+dealScene.hears(/.*/, async (ctx) => {
+  console.log(
+    "🚨 [MEGA] dealScene.hears СРАБОТАЛ! Любой текст:",
+    ctx.message?.text,
+  );
+});
+
 // Обработка текстовых сообщений
 dealScene.on("message:text", async (ctx) => {
   try {
@@ -257,7 +265,7 @@ dealScene.action("deal_continue", dealContinue);
 // Обработка подтверждения оплаты от пользователя
 dealScene.action("deal_user_paid", dealUserPaid);
 
-// Обработка отмены от пользователя
+// Обработка отмены от пользователяя
 dealScene.action("deal_user_cancel", dealUserCancel);
 
 // Очистка сессии при выходе
