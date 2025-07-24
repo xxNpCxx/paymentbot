@@ -61,6 +61,12 @@ dealScene.action("deal_cancel", dealCancel);
 
 // Обработка текстовых сообщений
 dealScene.on("message:text", async (ctx) => {
+  console.log(
+    "[DEBUG] dealScene.on message:text",
+    ctx.message.text,
+    ctx.scene.state,
+    ctx.session.deal,
+  );
   const { step } = ctx.scene.state || {};
   const { currency } = ctx.session.deal || {};
 
