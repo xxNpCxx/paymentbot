@@ -1,4 +1,4 @@
-import { pool } from './config.js';
+import { pool } from '../config.js';
 
 export async function addReferral(referrerId, referredId) {
   if (referrerId === referredId) return false;

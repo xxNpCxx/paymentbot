@@ -1,4 +1,4 @@
-import { pool } from './config.js';
+import { pool } from '../config.js';
 
 export async function upsertUser(ctx) {
   const u = ctx.from;
