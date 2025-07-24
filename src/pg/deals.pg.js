@@ -1,4 +1,4 @@
-import { pool } from './config.js';
+import { pool } from '../config.js';
 
 // Константы статусов сделок
 export const DEAL_STATUS = {
