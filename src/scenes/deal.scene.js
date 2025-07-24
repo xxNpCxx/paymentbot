@@ -23,6 +23,13 @@ export const dealScene = new Scenes.BaseScene("deal");
 
 // Вход в сцену: создание новой сделки
 dealScene.enter(async (ctx) => {
+  console.log("[DEBUG] dealScene.enter", {
+    sceneCurrent: ctx.scene?.current,
+    session: ctx.session,
+    sceneSession: ctx.scene?.session,
+    sceneState: ctx.scene?.state,
+    scenesMeta: ctx.session?.__scenes,
+  });
   const data = ctx.callbackQuery?.data;
   let currency = null;
 
@@ -61,12 +68,14 @@ dealScene.action("deal_cancel", dealCancel);
 
 // Обработка текстовых сообщений
 dealScene.on("message:text", async (ctx) => {
-  console.log(
-    "[DEBUG] dealScene.on message:text",
-    ctx.message.text,
-    ctx.scene.state,
-    ctx.session.deal,
-  );
+  console.log("[DEBUG] dealScene.on message:text", {
+    sceneCurrent: ctx.scene?.current,
+    session: ctx.session,
+    sceneSession: ctx.scene?.session,
+    sceneState: ctx.scene?.state,
+    scenesMeta: ctx.session?.__scenes,
+    message: ctx.message?.text,
+  });
   const { step } = ctx.scene.state || {};
   const { currency } = ctx.session.deal || {};
 
