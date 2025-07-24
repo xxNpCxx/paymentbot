@@ -1,15 +1,8 @@
 import { Scenes, Markup } from "telegraf";
-import { mainInlineMenu, mainReplyMenu } from "../keyboards.js";
+import { mainReplyMenu } from "../keyboards.js";
 import { isOperator } from "../operator-utils.js";
 import analytics from "../analytics.js";
-import {
-  createDeal,
-  getDeal,
-  updateDealStatus,
-  cancelDeal,
-  setDealExpiration,
-  DEAL_STATUS,
-} from "../pg/deals.pg.js";
+import { cancelDeal } from "../pg/deals.pg.js";
 import {
   getCryptoToUsdt,
   getUsdtToRub,
@@ -19,6 +12,13 @@ import {
 } from "../crypto-utils.js";
 import { getCommissionPercent } from "../utils/settings.pg.js";
 import { sendMainMenu } from "../utils/send-main-menu.js";
+import {
+  dealCancel,
+  dealCreate,
+  dealContinue,
+  dealUserPaid,
+  dealUserCancel,
+} from "../actions/dealActions.js";
 
 export const dealScene = new Scenes.BaseScene("deal");
 
@@ -58,47 +58,7 @@ dealScene.enter(async (ctx) => {
 });
 
 // Обработка отмены сделки
-dealScene.action("deal_cancel", async (ctx) => {
-  const userId = ctx.from.id;
-  const username = ctx.from.username;
-  const { dealId } = ctx.session.deal || {};
-  const { startTime } = ctx.scene.state || {};
-
-  // Отслеживаем отмену сделки
-  analytics.trackPurchaseCancelled(
-    userId,
-    username,
-    ctx.session.deal?.currency,
-    ctx.session.deal?.amount,
-    "deal_cancelled",
-    "user_cancelled",
-  );
-
-  // Отслеживаем время, проведённое в процессе
-  if (startTime) {
-    const timeSpent = Date.now() - startTime;
-    analytics.trackStepTime(
-      userId,
-      "deal_cancelled",
-      ctx.session.deal?.currency,
-      timeSpent,
-    );
-  }
-
-  // Если есть активная сделка, отменяем её
-  if (dealId) {
-    try {
-      await cancelDeal(dealId, "user", "Пользователь отменил сделку");
-    } catch (err) {
-      console.error("[deal-fsm] Ошибка отмены сделки:", err);
-    }
-  }
-
-  await ctx.answerCbQuery();
-  await ctx.editMessageText("Сделка отменена.");
-  await ctx.reply("Выберите действие:", mainInlineMenu());
-  ctx.scene.leave();
-});
+dealScene.action("deal_cancel", dealCancel);
 
 // Обработка текстовых сообщений
 dealScene.on("text", async (ctx) => {
@@ -261,285 +221,16 @@ dealScene.on("text", async (ctx) => {
 });
 
 // Создание сделки
-dealScene.action("deal_create", async (ctx) => {
-  const userId = ctx.from.id;
-  const username = ctx.from.username;
-  const { currency, amount, wallet, totalRub } = ctx.session.deal;
-
-  analytics.trackButtonClickWithDetails(userId, username, "deal_create", {
-    action_type: "create_deal",
-    currency: currency,
-    amount: amount,
-    totalRub: totalRub,
-  });
-
-  await ctx.answerCbQuery();
-
-  try {
-    // Создаём сделку в базе
-    const deal = await createDeal(userId, currency, amount, totalRub, wallet);
-    ctx.session.deal.dealId = deal.id;
-
-    // Обновляем статус на OPEN и отправляем оператору
-    await updateDealStatus(deal.id, DEAL_STATUS.OPEN);
-
-    // Получаем список всех операторов
-    const { getOperatorIds } = await import("../utils/settings.pg.js");
-    const operatorIds = await getOperatorIds();
-    const userDisplayName = username
-      ? `@${username}`
-      : userId
-        ? `tg://user?id=${userId}`
-        : "неизвестно";
-    const notifyText =
-      `🆕 Новая сделка #${deal.id}!\n\n` +
-      `💰 Валюта: ${currency}\n` +
-      `💎 Сумма: ${amount} ${currency}\n` +
-      `💵 Сумма в RUB: ${totalRub} RUB\n` +
-      `👛 Кошелек: ${wallet}\n` +
-      `👤 Пользователь: ${userDisplayName}`;
-    const notifyMarkup = {
-      reply_markup: {
-        inline_keyboard: [
-          [
-            {
-              text: "📝 Отправить инструкции",
-              callback_data: `deal_send_instructions_${deal.id}`,
-            },
-          ],
-          [
-            {
-              text: "❌ Отменить сделку",
-              callback_data: `deal_operator_cancel_${deal.id}`,
-            },
-          ],
-        ],
-      },
-    };
-    // Явное логирование
-    console.log(
-      "[deal-fsm] [DEBUG] Создание сделки: userId =",
-      userId,
-      "operatorIds =",
-      operatorIds,
-    );
-    console.log("[deal-fsm] [DEBUG] notifyText =", notifyText);
-    for (const opId of operatorIds) {
-      try {
-        await ctx.telegram.sendMessage(opId, notifyText, notifyMarkup);
-        console.log(
-          `[deal-fsm] [DEBUG] Уведомление о создании сделки отправлено оператору ${opId}`,
-        );
-      } catch (e) {
-        console.error(
-          `[deal-fsm] [DEBUG] Не удалось отправить уведомление оператору ${opId}:`,
-          e.message,
-          e,
-        );
-      }
-    }
-
-    await ctx.reply(
-      `✅ Сделка #${deal.id} создана!\n\n` +
-        `Ожидайте инструкции по оплате от оператора.`,
-      Markup.inlineKeyboard([
-        [Markup.button.callback("❌ Отменить сделку", "deal_cancel")],
-      ]),
-    );
-
-    ctx.scene.state.step = "waiting_instructions";
-  } catch (err) {
-    console.error("[deal-fsm] Ошибка создания сделки:", err);
-    analytics.trackError(userId, err, {
-      step: "deal_create",
-      currency,
-      amount,
-    });
-    await ctx.reply(
-      "Ошибка создания сделки. Попробуйте позже.",
-      mainInlineMenu(),
-      mainReplyMenu(false, ctx.from.id === 161693997),
-    );
-    ctx.scene.leave();
-  }
-});
+dealScene.action("deal_create", dealCreate);
 
 // Продолжение после ввода суммы
-dealScene.action("deal_continue", async (ctx) => {
-  await ctx.answerCbQuery();
-  ctx.scene.state.step = "wallet";
-  await ctx.editMessageText?.(
-    "Введите адрес кошелька для получения криптовалюты:",
-  );
-  await ctx.reply(
-    "Введите адрес кошелька:",
-    mainReplyMenu(isOperator(ctx) || ctx.from.id === 161693997),
-  );
-});
+dealScene.action("deal_continue", dealContinue);
 
 // Обработка подтверждения оплаты от пользователя
-dealScene.action("deal_user_paid", async (ctx) => {
-  const userId = ctx.from.id;
-  const username = ctx.from.username;
-  const { dealId } = ctx.session.deal || {};
-
-  if (!dealId) {
-    await ctx.reply("Ошибка: сделка не найдена.", mainInlineMenu());
-    return ctx.scene.leave();
-  }
-
-  analytics.trackButtonClickWithDetails(userId, username, "deal_user_paid", {
-    action_type: "confirm_payment",
-    deal_id: dealId,
-  });
-
-  await ctx.answerCbQuery();
-
-  try {
-    // Обновляем статус сделки
-    await updateDealStatus(dealId, DEAL_STATUS.USER_CONFIRM_PAYMENT);
-    await setDealExpiration(dealId, 15); // 15 минут на проверку
-
-    // Уведомляем оператора
-    const deal = await getDeal(dealId);
-    const userDisplayName = username
-      ? `@${username}`
-      : userId
-        ? `tg://user?id=${userId}`
-        : "неизвестно";
-
-    // Уведомляем всех операторов о подтверждении оплаты
-    const { getOperatorIds } = await import("../utils/settings.pg.js");
-    const operatorIds = await getOperatorIds();
-    const paidText =
-      `💰 Пользователь подтвердил оплату!\n\n` +
-      `Сделка #${dealId}\n` +
-      `Пользователь: ${userDisplayName}\n` +
-      `Сумма: ${deal.crypto_amount} ${deal.currency}\n` +
-      `⏰ Время на проверку: 15 минут`;
-    const paidMarkup = {
-      reply_markup: {
-        inline_keyboard: [
-          [
-            {
-              text: "✅ Закрыть сделку",
-              callback_data: `deal_complete_${dealId}`,
-            },
-          ],
-          [
-            {
-              text: "❌ Отменить сделку",
-              callback_data: `deal_operator_cancel_${deal.id}`,
-            },
-          ],
-        ],
-      },
-    };
-    // Подробное логирование операторов
-    console.log(
-      "[deal-fsm] Операторы для рассылки (подтверждение оплаты):",
-      operatorIds,
-    );
-    for (const opId of operatorIds) {
-      try {
-        await ctx.telegram.sendMessage(opId, paidText, paidMarkup);
-        console.log(
-          `[deal-fsm] Уведомление о подтверждении оплаты отправлено оператору ${opId}`,
-        );
-      } catch (e) {
-        console.error(
-          `[deal-fsm] Не удалось отправить уведомление оператору ${opId}:`,
-          e.message,
-        );
-      }
-    }
-
-    await ctx.editMessageText?.(
-      `✅ Оплата подтверждена!\n\n` +
-        `Ожидайте проверки от оператора.\n` +
-        `⏰ Время ожидания: 15 минут`,
-    );
-
-    ctx.scene.state.step = "waiting_operator_check";
-  } catch (err) {
-    console.error("[deal-fsm] Ошибка подтверждения оплаты:", err);
-    analytics.trackError(userId, err, {
-      step: "deal_user_paid",
-      deal_id: dealId,
-    });
-    await ctx.reply("Ошибка подтверждения оплаты. Попробуйте позже.");
-  }
-});
+dealScene.action("deal_user_paid", dealUserPaid);
 
 // Обработка отмены от пользователя
-dealScene.action("deal_user_cancel", async (ctx) => {
-  const userId = ctx.from.id;
-  const username = ctx.from.username;
-  const { dealId } = ctx.session.deal || {};
-
-  if (!dealId) {
-    await ctx.reply("Ошибка: сделка не найдена.", mainInlineMenu());
-    return ctx.scene.leave();
-  }
-
-  analytics.trackButtonClickWithDetails(userId, username, "deal_user_cancel", {
-    action_type: "cancel_deal",
-    deal_id: dealId,
-  });
-
-  await ctx.answerCbQuery();
-
-  try {
-    // Отменяем сделку
-    await cancelDeal(dealId, "user", "Пользователь отменил сделку");
-
-    // Уведомляем оператора
-    const userDisplayName = username
-      ? `@${username}`
-      : userId
-        ? `tg://user?id=${userId}`
-        : "неизвестно";
-
-    // Уведомляем всех операторов об отмене сделки
-    const { getOperatorIds: getOperatorIdsCancel } = await import(
-      "../utils/settings.pg.js"
-    );
-    const operatorIdsCancel = await getOperatorIdsCancel();
-    const cancelText =
-      `❌ Сделка отменена пользователем!\n\n` +
-      `Сделка #${dealId}\n` +
-      `Пользователь: ${userDisplayName}`;
-    // Подробное логирование операторов
-    console.log(
-      "[deal-fsm] Операторы для рассылки (отмена):",
-      operatorIdsCancel,
-    );
-    for (const opId of operatorIdsCancel) {
-      try {
-        await ctx.telegram.sendMessage(opId, cancelText);
-        console.log(
-          `[deal-fsm] Уведомление об отмене сделки отправлено оператору ${opId}`,
-        );
-      } catch (e) {
-        console.error(
-          `[deal-fsm] Не удалось отправить уведомление оператору ${opId}:`,
-          e.message,
-        );
-      }
-    }
-
-    await ctx.editMessageText?.("❌ Сделка отменена.");
-    await ctx.reply("Выберите действие:", mainInlineMenu());
-    ctx.scene.leave();
-  } catch (err) {
-    console.error("[deal-fsm] Ошибка отмены сделки:", err);
-    analytics.trackError(userId, err, {
-      step: "deal_user_cancel",
-      deal_id: dealId,
-    });
-    await ctx.reply("Ошибка отмены сделки. Попробуйте позже.");
-  }
-});
+dealScene.action("deal_user_cancel", dealUserCancel);
 
 // Очистка сессии при выходе
 dealScene.leave(async (ctx) => {
