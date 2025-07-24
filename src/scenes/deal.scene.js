@@ -9,7 +9,7 @@ import {
   cancelDeal, 
   setDealExpiration,
   DEAL_STATUS 
-} from '../deals.pg.js';
+} from '../pg/deals.pg.js';
 import { getCryptoToUsdt, getUsdtToRub, validateAmount, calcTotalRub, validateWalletAddress } from '../crypto-utils.js';
 import { getCommissionPercent } from '../utils/settings.pg.js';
 import { sendMainMenu } from '../utils/send-main-menu.js';

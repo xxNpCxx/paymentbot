@@ -3,8 +3,15 @@ import { isOperator } from '../operator-utils.js';
 import { mainInlineMenu } from '../keyboards.js';
 import { pool } from '../config.js';
 import { 
-  getDealsStats 
+  getDeal, 
+  updateDealStatus, 
+  cancelDeal, 
+  completeDeal, 
+  getOperatorDeals, 
+  getDealsStats,
+  DEAL_STATUS 
 } from '../pg/deals.pg.js';
+import { getPendingEarnings } from '../pg/referral-earnings.pg.js';
 import { sendMainMenu } from '../utils/send-main-menu.js';
 
 export const operatorScene = new Scenes.BaseScene('operator');
