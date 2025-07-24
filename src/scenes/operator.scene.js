@@ -189,8 +189,6 @@ operatorScene.on("message:text", async (ctx) => {
       delete ctx.scene.session.unblockingUser;
       return;
     }
-    // ... (дополнительные обработчики text: отправка инструкций, сообщений, завершение сделки)
-    // ... (см. полный код operator-fsm.js для всех деталей)
   } catch (e) {
     console.error("[FSM] Ошибка on_text:", {
       error: e.message,
@@ -210,11 +208,5 @@ operatorScene.leave(async (ctx) => {
   if (ctx.scene.session) {
     delete ctx.scene.session.blockingUser;
     delete ctx.scene.session.unblockingUser;
-    delete ctx.scene.session.sendingMessage;
-    delete ctx.scene.session.replyDealId;
-    delete ctx.scene.session.contactClientId;
-    delete ctx.scene.session.sendingInstructions;
-    delete ctx.scene.session.dealId;
-    delete ctx.scene.session.completingDeal;
   }
 });
