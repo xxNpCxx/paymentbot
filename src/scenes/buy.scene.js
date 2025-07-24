@@ -21,6 +21,11 @@ export const buyScene = new Scenes.BaseScene("buy");
 
 // Очистка сессии при выходе
 buyScene.leave(async (ctx) => {
+  console.log("[DEBUG] buyScene.leave", {
+    session: ctx.session,
+    sceneSession: ctx.scene?.session,
+    sceneState: ctx.scene?.state,
+  });
   if (ctx.session) {
     delete ctx.session.buy;
   }
@@ -89,7 +94,7 @@ buyScene.action("buy_cancel", async (ctx) => {
   await ctx.answerCbQuery();
   await ctx.editMessageText("Действие отменено.");
   await ctx.reply("Выберите действие:", mainInlineMenu());
-  ctx.scene.leave();
+  await ctx.scene.leave();
 });
 
 // Обработка force_reply для суммы
@@ -357,6 +362,7 @@ buyScene.action("buy_confirm", async (ctx) => {
     await ctx.reply(
       `Ваша заявка отправлена оператору. Ожидайте ответа от @${operatorUsername}.`,
     );
+    await ctx.scene.leave();
   } else {
     // Отслеживаем неудачное завершение
     analytics.trackPurchaseComplete(
@@ -369,7 +375,6 @@ buyScene.action("buy_confirm", async (ctx) => {
     await ctx.reply(
       "Не удалось отправить заявку оператору. Пожалуйста, свяжитесь с поддержкой или попробуйте позже.",
     );
+    await ctx.scene.leave();
   }
-  // Не вызываем главное меню и не удаляем предыдущее сообщение
-  ctx.scene.leave();
 });
