@@ -23,6 +23,7 @@ export const dealScene = new Scenes.BaseScene("deal");
 
 // Вход в сцену: создание новой сделки
 dealScene.enter(async (ctx) => {
+  console.log("🎬 [MEGA] ===== DEALSCENE.ENTER НАЧАЛО =====");
   console.log("[DEBUG] dealScene.enter", {
     sceneCurrent: ctx.scene?.current,
     session: ctx.session,
@@ -30,6 +31,10 @@ dealScene.enter(async (ctx) => {
     sceneState: ctx.scene?.state,
     scenesMeta: ctx.session?.__scenes,
   });
+  console.log(
+    "🎬 [MEGA] ctx.callbackQuery:",
+    JSON.stringify(ctx.callbackQuery || {}, null, 2),
+  );
   const data = ctx.callbackQuery?.data;
   let currency = null;
 
@@ -61,6 +66,14 @@ dealScene.enter(async (ctx) => {
 
   ctx.session.deal = { currency };
   ctx.scene.state = { step: "amount", startTime: Date.now() };
+
+  console.log("🎬 [MEGA] DEALSCENE.ENTER ЗАВЕРШЁН:");
+  console.log("🎬 [MEGA] ctx.session:", JSON.stringify(ctx.session, null, 2));
+  console.log(
+    "🎬 [MEGA] ctx.scene.state:",
+    JSON.stringify(ctx.scene.state, null, 2),
+  );
+  console.log("🎬 [MEGA] ===== DEALSCENE.ENTER КОНЕЦ =====");
 });
 
 // Обработка отмены сделки
@@ -69,9 +82,23 @@ dealScene.action("deal_cancel", dealCancel);
 // Обработка текстовых сообщений
 dealScene.on("message:text", async (ctx) => {
   try {
+    console.log("💬 [MEGA] ===== DEALSCENE MESSAGE:TEXT НАЧАЛО =====");
     console.log(
       "🎯 [CRITICAL] dealScene.on message:text СРАБОТАЛ! Текст:",
       ctx.message?.text,
+    );
+    console.log(
+      "💬 [MEGA] ctx полностью:",
+      JSON.stringify(
+        {
+          scene: ctx.scene?.current?.id,
+          session: ctx.session,
+          message: ctx.message,
+          updateType: ctx.updateType,
+        },
+        null,
+        2,
+      ),
     );
     console.log("[DEBUG] dealScene.on message:text", {
       sceneCurrent: ctx.scene?.current?.id || ctx.scene?.current,

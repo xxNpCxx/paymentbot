@@ -123,6 +123,10 @@ export function registerMenuHandlers(bot, stage) {
   bot.action(
     new RegExp(`^buy_(${Object.keys(CURRENCIES).join("|")})$`),
     async (ctx) => {
+      console.log("💰 [MEGA] ===== BUY ACTION НАЧАЛО =====");
+      console.log("💰 [MEGA] CALLBACK DATA:", ctx.callbackQuery?.data);
+      console.log("💰 [MEGA] MATCH:", ctx.match);
+
       const currency = ctx.match[1];
       const userId = ctx.from.id;
       const username = ctx.from.username;
@@ -150,11 +154,30 @@ export function registerMenuHandlers(bot, stage) {
       ctx.session.deal = { currency };
 
       console.log("🚀 [CRITICAL] ВХОДИМ в dealScene! Session:", ctx.session);
+      console.log(
+        "💰 [MEGA] ДО ctx.scene.enter - scene:",
+        ctx.scene?.current?.id,
+      );
+      console.log(
+        "💰 [MEGA] ДО ctx.scene.enter - session:",
+        JSON.stringify(ctx.session, null, 2),
+      );
+
       await ctx.scene.enter("deal", { pool });
+
       console.log(
         "🚀 [CRITICAL] ВОШЛИ в dealScene! Scene:",
         ctx.scene?.current?.id,
       );
+      console.log(
+        "💰 [MEGA] ПОСЛЕ ctx.scene.enter - scene:",
+        ctx.scene?.current?.id,
+      );
+      console.log(
+        "💰 [MEGA] ПОСЛЕ ctx.scene.enter - session:",
+        JSON.stringify(ctx.session, null, 2),
+      );
+      console.log("💰 [MEGA] ===== BUY ACTION ЗАВЕРШЁН =====");
     },
   );
 

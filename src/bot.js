@@ -72,23 +72,39 @@ const stage = new Scenes.Stage([
 // КРИТИЧЕСКИ ВАЖНО: Session middleware и глобальный middleware ДО stage.middleware()
 bot.use(session({ defaultSession: () => ({}) }));
 
-// Глобальный middleware для логирования и спец. команд ДО stage.middleware()
+// МАКСИМАЛЬНЫЕ ЛОГИ - ОБЛОЖИЛИ ВСЁ!
 bot.use(async (ctx, next) => {
-  // Логирование
+  console.log("🚀 ===== НОВОЕ СОБЫТИЕ НАЧАЛО =====");
+  console.log("🚀 [MEGA] Время:", new Date().toISOString());
+  console.log("🚀 [MEGA] updateType:", ctx.updateType);
+  console.log("🚀 [MEGA] update:", JSON.stringify(ctx.update, null, 2));
+
+  // Детальное логирование
   console.log(
     "[FSM] ctx.scene.current:",
     ctx.scene?.current?.id || ctx.scene?.current,
   );
-  console.log("[DIAG] update:", JSON.stringify(ctx.update));
-  console.log("[DIAG] updateType:", ctx.updateType);
-  if (ctx.message) console.log("[DIAG] ctx.message:", ctx.message);
-  if (ctx.callbackQuery)
-    console.log("[DIAG] ctx.callbackQuery:", ctx.callbackQuery);
+  if (ctx.message) {
+    console.log("📨 [MEGA] MESSAGE DETECTED!");
+    console.log("📨 [MEGA] ctx.message:", JSON.stringify(ctx.message, null, 2));
+  }
+  if (ctx.callbackQuery) {
+    console.log("🔘 [MEGA] CALLBACK_QUERY DETECTED!");
+    console.log("🔘 [MEGA] data:", ctx.callbackQuery.data);
+    console.log(
+      "🔘 [MEGA] callbackQuery:",
+      JSON.stringify(ctx.callbackQuery, null, 2),
+    );
+  }
   if (ctx.startPayload)
-    console.log("[DIAG] ctx.startPayload:", ctx.startPayload);
-  if (ctx.session) console.log("[DIAG] ctx.session:", ctx.session);
-  if (ctx.from) console.log("[DIAG] ctx.from:", ctx.from);
-  if (ctx.chat) console.log("[DIAG] ctx.chat:", ctx.chat);
+    console.log("▶️ [MEGA] startPayload:", ctx.startPayload);
+
+  console.log(
+    "📦 [MEGA] session BEFORE:",
+    JSON.stringify(ctx.session || {}, null, 2),
+  );
+  console.log("👤 [MEGA] from:", JSON.stringify(ctx.from, null, 2));
+  console.log("💬 [MEGA] chat:", JSON.stringify(ctx.chat, null, 2));
 
   // Проверяем сцену по сессии, а не по ctx.scene (которая ещё не инициализирована)
   if (ctx.session?.__scenes?.current) {
@@ -142,23 +158,40 @@ bot.use(async (ctx, next) => {
     return;
   }
   // Для всех остальных сообщений
-  await next();
+  console.log(
+    "🔄 [MEGA] ГЛОБАЛЬНЫЙ MIDDLEWARE: передаём управление дальше через next()",
+  );
+  const nextResult = await next();
+  console.log(
+    "🔄 [MEGA] ГЛОБАЛЬНЫЙ MIDDLEWARE: next() завершён, результат:",
+    nextResult,
+  );
+  console.log("🚀 ===== СОБЫТИЕ ЗАВЕРШЕНО =====");
+  return nextResult;
 });
 
 // Stage middleware ПОСЛЕ глобального middleware
 bot.use(stage.middleware());
 
-// Отладочный middleware СРАЗУ после stage для проверки
+// МЕГА ОТЛАДОЧНЫЙ middleware СРАЗУ после stage для проверки
 bot.use(async (ctx, next) => {
+  console.log("🎭 [MEGA] ПОСЛЕ stage.middleware():");
+  console.log("🎭 [MEGA] ctx.scene.current:", ctx.scene?.current?.id);
   console.log(
-    "[FSM] ПОСЛЕ stage.middleware() - ctx.scene.current:",
-    ctx.scene?.current?.id,
+    "🎭 [MEGA] ctx.scene:",
+    JSON.stringify(ctx.scene?.current || {}, null, 2),
   );
   console.log(
-    "[FSM] ПОСЛЕ stage.middleware() - сессия:",
-    ctx.session?.__scenes,
+    "🎭 [MEGA] ctx.session.__scenes:",
+    JSON.stringify(ctx.session?.__scenes || {}, null, 2),
   );
-  return await next();
+  console.log(
+    "🎭 [MEGA] ctx.session AFTER stage:",
+    JSON.stringify(ctx.session || {}, null, 2),
+  );
+  const nextResult = await next();
+  console.log("🎭 [MEGA] ПОСЛЕ stage next() завершён, результат:", nextResult);
+  return nextResult;
 });
 
 // Глобальные обработчики ПОСЛЕ stage.middleware()
