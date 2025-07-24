@@ -69,8 +69,9 @@ const stage = new Scenes.Stage([
   manageOperatorsScene,
 ]);
 
-// КРИТИЧЕСКИ ВАЖНО: Session middleware и глобальный middleware ПЕРЕД всем остальным
-bot.use(session());
+// КРИТИЧЕСКИ ВАЖНО: Session middleware с поддержкой сцен
+bot.use(session({ defaultSession: () => ({}) }));
+bot.use(stage.middleware());
 
 // Глобальный middleware для логирования и спец. команд ДО всех обработчиков
 bot.use(async (ctx, next) => {
@@ -147,8 +148,6 @@ bot.use(async (ctx, next) => {
   // Для всех остальных сообщений
   await next();
 });
-
-bot.use(stage.middleware());
 
 // Глобальные обработчики ПОСЛЕ stage.middleware()
 registerGlobalReplyHandlers(bot);
