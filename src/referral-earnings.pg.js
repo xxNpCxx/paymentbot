@@ -1,6 +1,6 @@
-import { pool } from '../config.js';
-import { getReferralCommissionPercent } from '../utils/settings.pg.js';
-import analytics from '../analytics.js';
+import { pool } from './config.js';
+import { getReferralCommissionPercent } from './utils/settings.pg.js';
+import analytics from './analytics.js';
 
 const EARNING_STATUS = {
   PENDING: 'PENDING',
