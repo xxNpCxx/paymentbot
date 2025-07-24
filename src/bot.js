@@ -88,9 +88,13 @@ bot.use(async (ctx, next) => {
   if (ctx.from) console.log("[DIAG] ctx.from:", ctx.from);
   if (ctx.chat) console.log("[DIAG] ctx.chat:", ctx.chat);
 
-  // Если пользователь в сцене — сразу next()
-  if (ctx.scene && ctx.scene.current) {
-    console.log("[FSM] Пользователь в сцене, передаём управление сценам");
+  // Проверяем сцену по сессии, а не по ctx.scene (которая ещё не инициализирована)
+  if (ctx.session?.__scenes?.current) {
+    console.log(
+      "[FSM] Пользователь в сцене по сессии:",
+      ctx.session.__scenes.current,
+      "- передаём управление сценам",
+    );
     return await next();
   }
 
