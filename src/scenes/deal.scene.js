@@ -61,7 +61,7 @@ dealScene.enter(async (ctx) => {
 dealScene.action("deal_cancel", dealCancel);
 
 // Обработка текстовых сообщений
-dealScene.on("text", async (ctx) => {
+dealScene.on("message:text", async (ctx) => {
   const { step } = ctx.scene.state || {};
   const { currency } = ctx.session.deal || {};
 

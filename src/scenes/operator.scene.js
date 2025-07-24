@@ -96,7 +96,7 @@ operatorScene.action(/^deal_complete_(\d+)$/, dealComplete);
 // Просмотр сделки
 operatorScene.action(/^deal_view_(\d+)$/, dealView);
 
-operatorScene.on("text", async (ctx) => {
+operatorScene.on("message:text", async (ctx) => {
   const poolToUse = ctx.scene.state.pool || pool;
   console.log(
     "[FSM] on_text, pool:",
