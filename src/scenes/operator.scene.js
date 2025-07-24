@@ -108,16 +108,6 @@ operatorScene.on("message:text", async (ctx) => {
   );
   try {
     const text = ctx.message.text;
-    if (text === "🏠 Главное меню") {
-      await ctx.scene.leave();
-      await sendMainMenu(ctx);
-      return;
-    }
-    if (text === "👨‍💼 Панель управления") {
-      await ctx.scene.leave();
-      await ctx.scene.enter("operator", { pool: poolToUse });
-      return;
-    }
     if (
       (ctx.scene.session.blockingUser || ctx.scene.session.unblockingUser) &&
       !poolToUse

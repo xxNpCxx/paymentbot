@@ -2,7 +2,6 @@ import { Scenes, Markup } from "telegraf";
 import { mainReplyMenu } from "../keyboards.js";
 import { isOperator } from "../operator-utils.js";
 import analytics from "../analytics.js";
-import { cancelDeal } from "../pg/deals.pg.js";
 import {
   getCryptoToUsdt,
   getUsdtToRub,
@@ -64,38 +63,6 @@ dealScene.action("deal_cancel", dealCancel);
 dealScene.on("message:text", async (ctx) => {
   const { step } = ctx.scene.state || {};
   const { currency } = ctx.session.deal || {};
-
-  // Глобальный выход по кнопкам
-  if (
-    ctx.message.text === "🏠 Главное меню" ||
-    ctx.message.text === "Главное меню"
-  ) {
-    const userId = ctx.from.id;
-    const username = ctx.from.username;
-    const { dealId } = ctx.session.deal || {};
-
-    // Отслеживаем возврат в главное меню как отмену сделки
-    analytics.trackPurchaseCancelled(
-      userId,
-      username,
-      currency,
-      ctx.session.deal?.amount,
-      "return_to_main_menu",
-      "return_to_main_menu",
-    );
-
-    // Отменяем активную сделку
-    if (dealId) {
-      try {
-        await cancelDeal(dealId, "user", "Возврат в главное меню");
-      } catch (err) {
-        console.error("[deal-fsm] Ошибка отмены сделки при возврате:", err);
-      }
-    }
-
-    await sendMainMenu(ctx);
-    return ctx.scene.leave();
-  }
 
   // Обработка ввода суммы
   if (step === "amount") {
