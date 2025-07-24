@@ -82,13 +82,11 @@ app.use(webhookPath, (req, res) => {
   bot.handleUpdate(req.body, res);
 });
 app.get("/health", (req, res) => {
-  res
-    .status(200)
-    .json({
-      status: "healthy",
-      timestamp: new Date().toISOString(),
-      uptime: process.uptime(),
-    });
+  res.status(200).json({
+    status: "healthy",
+    timestamp: new Date().toISOString(),
+    uptime: process.uptime(),
+  });
 });
 if (process.env.NODE_ENV !== "test") {
   const PORT = process.env.PORT || 3000;
@@ -286,7 +284,7 @@ bot.action("manage_operators", async (ctx) => {
 });
 
 // Перемещённый обработчик текста — ДОЛЖЕН быть после всех команд!
-bot.on("text", async (ctx, next) => {
+bot.on("message:text", async (ctx, next) => {
   console.log(
     "[DEBUG] Любой текст:",
     ctx.message.text,
