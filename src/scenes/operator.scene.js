@@ -2,8 +2,18 @@ import { Scenes } from "telegraf";
 import { isOperator } from "../operator-utils.js";
 import { mainInlineMenu } from "../keyboards.js";
 import { pool } from "../config.js";
-import { getDealsStats } from "../pg/deals.pg.js";
 import { sendMainMenu } from "../utils/send-main-menu.js";
+import {
+  operatorStats,
+  operatorUsers,
+  operatorBlock,
+  operatorUnblock,
+  operatorMessage,
+  dealSendInstructions,
+  dealOperatorCancel,
+  dealComplete,
+  dealView,
+} from "../actions/operatorActions.js";
 
 export const operatorScene = new Scenes.BaseScene("operator");
 
@@ -61,142 +71,30 @@ operatorScene.enter(async (ctx) => {
 });
 
 // Статистика
-operatorScene.action("operator_stats", async (ctx) => {
-  const poolToUse = ctx.scene.state.pool || pool;
-  console.log(
-    "[FSM] operator_stats, pool:",
-    !!poolToUse,
-    "user:",
-    ctx.from?.id,
-    "username:",
-    ctx.from?.username,
-  );
-  try {
-    if (!poolToUse) {
-      await ctx.reply(
-        "❌ Ошибка: соединение с базой не установлено. Попробуйте выйти и зайти снова.",
-      );
-      await ctx.scene.leave();
-      await sendMainMenu(ctx);
-      return;
-    }
-    const client = await poolToUse.connect();
-    const userCount = await client.query("SELECT COUNT(*) FROM users");
-    const newUsersToday = await client.query(
-      "SELECT COUNT(*) FROM users WHERE first_seen >= CURRENT_DATE",
-    );
-    const transactionCount = await client.query(
-      "SELECT COUNT(*) FROM transactions",
-    );
-    const blockedUsers = await client.query(
-      "SELECT COUNT(*) FROM users WHERE is_blocked = true",
-    );
-    client.release();
-    const dealsStats = await getDealsStats();
-    const stats = `\n📊 Статистика:\n\n👥 Пользователи: ${userCount.rows[0].count}\n🆕 Новых сегодня: ${newUsersToday.rows[0].count}\n💳 Транзакций: ${transactionCount.rows[0].count}\n🚫 Заблокированных: ${blockedUsers.rows[0].count}\n\n💰 Сделки:\n📈 Всего сделок: ${dealsStats.total_deals}\n✅ Завершённых: ${dealsStats.completed_deals}\n❌ Отменённых: ${dealsStats.cancelled_deals}\n🔄 Активных: ${dealsStats.active_deals}\n💵 Общий объём: ${dealsStats.total_volume || 0} RUB`;
-    await ctx.answerCbQuery();
-    await ctx.reply(stats);
-  } catch (e) {
-    console.error("[FSM] Ошибка статистики:", {
-      error: e.message,
-      stack: e.stack,
-      user_id: ctx.from?.id,
-      username: ctx.from?.username,
-      action: "operator_stats",
-    });
-    await ctx.scene.leave();
-    await sendMainMenu(ctx);
-  }
-});
+operatorScene.action("operator_stats", operatorStats);
 
 // Список пользователей (последние 10)
-operatorScene.action("operator_users", async (ctx) => {
-  const poolToUse = ctx.scene.state.pool || pool;
-  console.log(
-    "[FSM] operator_users, pool:",
-    !!poolToUse,
-    "user:",
-    ctx.from?.id,
-    "username:",
-    ctx.from?.username,
-  );
-  try {
-    if (!poolToUse) {
-      await ctx.reply(
-        "❌ Ошибка: соединение с базой не установлено. Попробуйте выйти и зайти снова.",
-      );
-      await ctx.scene.leave();
-      await sendMainMenu(ctx);
-      return;
-    }
-    const client = await poolToUse.connect();
-    const users = await client.query(
-      "SELECT telegram_id, username, first_name, first_seen, is_blocked FROM users ORDER BY first_seen DESC LIMIT 10",
-    );
-    client.release();
-    let text = "👥 Последние 10 пользователей:\n\n";
-    users.rows.forEach((u, i) => {
-      text += `${i + 1}. ${u.is_blocked ? "🚫" : "✅"} @${u.username || "-"} (ID: ${u.telegram_id})\n   ${u.first_name || ""} | ${new Date(u.first_seen).toLocaleDateString("ru-RU")}\n`;
-    });
-    await ctx.answerCbQuery();
-    await ctx.reply(text);
-  } catch (e) {
-    console.error("[FSM] Ошибка пользователей:", {
-      error: e.message,
-      stack: e.stack,
-      user_id: ctx.from?.id,
-      username: ctx.from?.username,
-      action: "operator_users",
-    });
-    await ctx.scene.leave();
-    await sendMainMenu(ctx);
-  }
-});
+operatorScene.action("operator_users", operatorUsers);
 
-operatorScene.action("operator_block", async (ctx) => {
-  ctx.scene.session.blockingUser = true;
-  await ctx.answerCbQuery();
-  await ctx.reply("🔒 Введите ID пользователя для блокировки:");
-});
+operatorScene.action("operator_block", operatorBlock);
 
-operatorScene.action("operator_unblock", async (ctx) => {
-  ctx.scene.session.unblockingUser = true;
-  await ctx.answerCbQuery();
-  await ctx.reply("🔓 Введите ID пользователя для разблокировки:");
-});
+operatorScene.action("operator_unblock", operatorUnblock);
 
-operatorScene.action("operator_message", async (ctx) => {
-  await ctx.answerCbQuery();
-  await ctx.reply(
-    '📝 Для отправки сообщения клиенту:\n\n1️⃣ Перейдите в раздел "💰 Сделки"\n2️⃣ Нажмите кнопку "✉️ Ответить" у нужной сделки\n3️⃣ Введите ваше сообщение\n\nИли используйте кнопку "Связаться с клиентом" в уведомлениях о новых заявках.',
-  );
-});
+operatorScene.action("operator_message", operatorMessage);
 
 // ВОССТАНОВЛЕННЫЕ ОБРАБОТЧИКИ ДЛЯ КНОПОК СДЕЛОК
 
 // Отправить инструкции клиенту
-operatorScene.action(/^deal_send_instructions_(\d+)$/, async (ctx) => {
-  if (!isOperator(ctx)) return ctx.answerCbQuery("Нет прав");
-  await ctx.answerCbQuery("Инструкция отправлена");
-});
+operatorScene.action(/^deal_send_instructions_(\d+)$/, dealSendInstructions);
 
 // Отмена сделки оператором
-operatorScene.action(/^deal_operator_cancel_(\d+)$/, async (ctx) => {
-  if (!isOperator(ctx)) return ctx.answerCbQuery("Нет прав");
-  await ctx.answerCbQuery("Сделка отменена");
-});
+operatorScene.action(/^deal_operator_cancel_(\d+)$/, dealOperatorCancel);
 
 // Завершение сделки оператором
-operatorScene.action(/^deal_complete_(\d+)$/, async (ctx) => {
-  if (!isOperator(ctx)) return ctx.answerCbQuery("Нет прав");
-  await ctx.answerCbQuery("Сделка завершена");
-});
+operatorScene.action(/^deal_complete_(\d+)$/, dealComplete);
 
 // Просмотр сделки
-operatorScene.action(/^deal_view_(\d+)$/, async (ctx) => {
-  if (!isOperator(ctx)) return ctx.answerCbQuery("Нет прав");
-  await ctx.answerCbQuery("Детали сделки");
-});
+operatorScene.action(/^deal_view_(\d+)$/, dealView);
 
 operatorScene.on("text", async (ctx) => {
   const poolToUse = ctx.scene.state.pool || pool;
