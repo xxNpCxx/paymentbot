@@ -69,7 +69,7 @@ dealScene.action("deal_cancel", dealCancel);
 // Обработка текстовых сообщений
 dealScene.on("message:text", async (ctx) => {
   console.log("[DEBUG] dealScene.on message:text", {
-    sceneCurrent: ctx.scene?.current,
+    sceneCurrent: ctx.scene?.current?.id || ctx.scene?.current,
     session: ctx.session,
     sceneSession: ctx.scene?.session,
     sceneState: ctx.scene?.state,

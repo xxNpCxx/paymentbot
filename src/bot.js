@@ -286,6 +286,10 @@ bot.action("manage_operators", async (ctx) => {
 // Глобальный middleware для логирования и спец. команд ДО stage.middleware()
 bot.use(async (ctx, next) => {
   // Логирование
+  console.log(
+    "[FSM] ctx.scene.current:",
+    ctx.scene?.current?.id || ctx.scene?.current,
+  );
   console.log("[DIAG] update:", JSON.stringify(ctx.update));
   console.log("[DIAG] updateType:", ctx.updateType);
   if (ctx.message) console.log("[DIAG] ctx.message:", ctx.message);

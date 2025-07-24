@@ -99,6 +99,14 @@ buyScene.action("buy_cancel", async (ctx) => {
 
 // Обработка force_reply для суммы
 buyScene.on("message:text", async (ctx) => {
+  console.log("[DEBUG] buyScene.on message:text", {
+    sceneCurrent: ctx.scene?.current?.id || ctx.scene?.current,
+    session: ctx.session,
+    sceneSession: ctx.scene?.session,
+    sceneState: ctx.scene?.state,
+    scenesMeta: ctx.session?.__scenes,
+    message: ctx.message?.text,
+  });
   const { step } = ctx.scene.state || {};
   const { currency } = ctx.session.buy || {};
   if (step === "amount") {
