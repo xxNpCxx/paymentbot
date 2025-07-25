@@ -198,16 +198,16 @@ export async function showDealsPage(ctx, page = 1, filter = "all") {
           }[deal.status] || "Неизвестный статус";
 
         text += `${offset + i + 1}. ${statusEmoji} Сделка #${deal.id}\n`;
-        text += `   ${deal.currency}: ${deal.crypto_amount}\n`;
-        text += `   RUB: ${deal.fiat_amount}\n`;
-        text += `   Статус: ${statusText}\n`;
-        text += `   Дата: ${new Date(deal.created_at).toLocaleDateString("ru-RU")}\n\n`;
+        text += `💰 ${deal.currency}: ${deal.crypto_amount} | 💵 ${deal.fiat_amount} RUB\n`;
+        text += `📊 Статус: ${statusText}\n`;
+        text += `📅 ${new Date(deal.created_at).toLocaleDateString("ru-RU")}\n\n`;
 
-        // Компактные кнопки для каждой сделки
+        // Кнопки для каждой сделки с указанием номера
         const dealButtons = [];
 
+        // Всегда добавляем кнопку просмотра
         dealButtons.push({
-          text: "👁️",
+          text: `👁️ #${deal.id}`,
           callback_data: `deal_view_${deal.id}`,
         });
 
@@ -216,28 +216,39 @@ export async function showDealsPage(ctx, page = 1, filter = "all") {
           case "STATUS_NEW":
           case "STATUS_OPEN":
             dealButtons.push({
-              text: "📋",
+              text: `📋 #${deal.id}`,
               callback_data: `deal_send_instructions_${deal.id}`,
             });
             dealButtons.push({
-              text: "❌",
+              text: `❌ #${deal.id}`,
               callback_data: `deal_operator_cancel_${deal.id}`,
             });
             break;
           case "STATUS_USER_CONFIRM_PAYMENT":
           case "STATUS_PENDING_CHECK":
             dealButtons.push({
-              text: "✅",
+              text: `✅ #${deal.id}`,
               callback_data: `deal_complete_${deal.id}`,
             });
             dealButtons.push({
-              text: "❌",
+              text: `❌ #${deal.id}`,
               callback_data: `deal_operator_cancel_${deal.id}`,
             });
             break;
         }
 
+        // Добавляем кнопки этой сделки
         inline_keyboard.push(dealButtons);
+
+        // Добавляем визуальный разделитель между сделками (кроме последней)
+        if (i < deals.length - 1) {
+          inline_keyboard.push([
+            {
+              text: "─────────────────────",
+              callback_data: "separator",
+            },
+          ]);
+        }
       });
     }
 
