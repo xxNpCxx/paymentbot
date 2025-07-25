@@ -125,11 +125,6 @@ operatorScene.action(/^deals_page_(.+)_(\d+)$/, async (ctx) => {
   await showDealsPage(ctx, page, filter);
 });
 
-// Обработчик для кнопки-разделителя (игнорируем клики)
-operatorScene.action("separator", async (ctx) => {
-  await ctx.answerCbQuery();
-});
-
 operatorScene.on("message:text", async (ctx) => {
   const poolToUse = ctx.scene.state.pool || pool;
   try {

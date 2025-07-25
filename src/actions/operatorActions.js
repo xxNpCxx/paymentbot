@@ -122,7 +122,7 @@ export async function showDealsPage(ctx, page = 1, filter = "all") {
       return;
     }
 
-    const limit = 5; // Показываем по 5 сделок на странице
+    const limit = 1; // Показываем по 1 сделке на странице
     const offset = (page - 1) * limit;
 
     const [deals, totalCount] = await Promise.all([
@@ -146,7 +146,7 @@ export async function showDealsPage(ctx, page = 1, filter = "all") {
         cancelled: "❌",
       }[filter] || "📋";
 
-    let text = `${filterEmoji} Сделки (${totalCount}) - Стр. ${page}/${totalPages}\n\n`;
+    let text = `${filterEmoji} Сделка ${page} из ${totalCount}\n\n`;
 
     const inline_keyboard = [];
 
@@ -239,31 +239,21 @@ export async function showDealsPage(ctx, page = 1, filter = "all") {
 
         // Добавляем кнопки этой сделки
         inline_keyboard.push(dealButtons);
-
-        // Добавляем визуальный разделитель между сделками (кроме последней)
-        if (i < deals.length - 1) {
-          inline_keyboard.push([
-            {
-              text: "─────────────────────",
-              callback_data: "separator",
-            },
-          ]);
-        }
       });
     }
 
-    // Кнопки навигации
+    // Кнопки навигации между сделками
     if (totalPages > 1) {
       const navButtons = [];
       if (page > 1) {
         navButtons.push({
-          text: "◀️",
+          text: "◀️ Предыдущая",
           callback_data: `deals_page_${filter}_${page - 1}`,
         });
       }
       if (page < totalPages) {
         navButtons.push({
-          text: "▶️",
+          text: "Следующая ▶️",
           callback_data: `deals_page_${filter}_${page + 1}`,
         });
       }
