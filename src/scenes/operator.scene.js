@@ -7,6 +7,8 @@ import { logger } from "../utils/logger.js";
 import {
   operatorStats,
   operatorUsers,
+  operatorDeals,
+  operatorEarnings,
   operatorBlock,
   operatorUnblock,
   operatorMessage,
@@ -77,6 +79,12 @@ operatorScene.enter(async (ctx) => {
 
 // Статистика
 operatorScene.action("operator_stats", operatorStats);
+
+// Список сделок
+operatorScene.action("operator_deals", operatorDeals);
+
+// Реферальные выплаты
+operatorScene.action("operator_earnings", operatorEarnings);
 
 // Список пользователей (последние 10)
 operatorScene.action("operator_users", operatorUsers);
