@@ -15,13 +15,14 @@ import {
 import { getCryptoToUsdt } from "../crypto-utils.js";
 import { isOperator, getOperatorChatId } from "../operator-utils.js";
 import { getUserDeals } from "../pg/deals.pg.js";
+import { logger } from "../utils/logger.js";
 
 // ВАЖНО: В проекте должен быть только один обработчик команды /start на одного бота. Если есть несколько — будет конфликт, и сработает только последний зарегистрированный!
 // Не допускайте регистрации нескольких обработчиков /start в разных модулях.
 
 // Проверяем, что pool импортирован корректно
 if (!pool) {
-  console.error("[menu.js] pool не импортирован из config.js");
+  logger.error("[menu.js] pool не импортирован из config.js");
   throw new Error("pool is not defined - импорт из config.js не работает");
 }
 
@@ -85,7 +86,7 @@ export function registerMenuHandlers(bot, stage) {
         keyboard.inline_keyboard.length > 0 ? keyboard : undefined,
       );
     } catch (err) {
-      console.error("[referrals] Ошибка получения статистики:", err);
+      logger.error("[referrals] Ошибка получения статистики:", err);
       await ctx.reply(
         "Ошибка получения статистики рефералов. Попробуйте позже.",
       );
@@ -123,15 +124,15 @@ export function registerMenuHandlers(bot, stage) {
   bot.action(
     new RegExp(`^buy_(${Object.keys(CURRENCIES).join("|")})$`),
     async (ctx) => {
-      console.log("💰 [MEGA] ===== BUY ACTION НАЧАЛО =====");
-      console.log("💰 [MEGA] CALLBACK DATA:", ctx.callbackQuery?.data);
-      console.log("💰 [MEGA] MATCH:", ctx.match);
+      logger.megaBuy("===== BUY ACTION НАЧАЛО =====");
+      logger.megaBuy("CALLBACK DATA:", ctx.callbackQuery?.data);
+      logger.megaBuy("MATCH:", ctx.match);
 
       const currency = ctx.match[1];
       const userId = ctx.from.id;
       const username = ctx.from.username;
 
-      console.log("🚀 [CRITICAL] bot.action buy_ СРАБОТАЛ!", {
+      logger.megaCritical("bot.action buy_ СРАБОТАЛ!", {
         currency,
         userId,
         beforeSession: ctx.session,
@@ -153,31 +154,22 @@ export function registerMenuHandlers(bot, stage) {
       await ctx.answerCbQuery();
       ctx.session.deal = { currency };
 
-      console.log("🚀 [CRITICAL] ВХОДИМ в dealScene! Session:", ctx.session);
-      console.log(
-        "💰 [MEGA] ДО ctx.scene.enter - scene:",
-        ctx.scene?.current?.id,
-      );
-      console.log(
-        "💰 [MEGA] ДО ctx.scene.enter - session:",
+      logger.megaCritical("ВХОДИМ в dealScene! Session:", ctx.session);
+      logger.megaBuy("ДО ctx.scene.enter - scene:", ctx.scene?.current?.id);
+      logger.megaBuy(
+        "ДО ctx.scene.enter - session:",
         JSON.stringify(ctx.session, null, 2),
       );
 
       await ctx.scene.enter("deal", { pool });
 
-      console.log(
-        "🚀 [CRITICAL] ВОШЛИ в dealScene! Scene:",
-        ctx.scene?.current?.id,
-      );
-      console.log(
-        "💰 [MEGA] ПОСЛЕ ctx.scene.enter - scene:",
-        ctx.scene?.current?.id,
-      );
-      console.log(
-        "💰 [MEGA] ПОСЛЕ ctx.scene.enter - session:",
+      logger.megaCritical("ВОШЛИ в dealScene! Scene:", ctx.scene?.current?.id);
+      logger.megaBuy("ПОСЛЕ ctx.scene.enter - scene:", ctx.scene?.current?.id);
+      logger.megaBuy(
+        "ПОСЛЕ ctx.scene.enter - session:",
         JSON.stringify(ctx.session, null, 2),
       );
-      console.log("💰 [MEGA] ===== BUY ACTION ЗАВЕРШЁН =====");
+      logger.megaBuy("===== BUY ACTION ЗАВЕРШЁН =====");
     },
   );
 
@@ -265,7 +257,7 @@ export function registerMenuHandlers(bot, stage) {
     try {
       btcPrice = await getCryptoToUsdt("BTC");
     } catch (e) {
-      console.error(e);
+      logger.error(e);
       btcPrice = "Ошибка получения курса";
     }
     // Формируем и отправляем заявку оператору
@@ -279,7 +271,7 @@ export function registerMenuHandlers(bot, stage) {
       // Сначала пробуем использовать OPERATOR_CHAT_ID
       if (OPERATOR_CHAT_ID) {
         operatorTarget = OPERATOR_CHAT_ID;
-        console.log(`✅ Используем OPERATOR_CHAT_ID: ${OPERATOR_CHAT_ID}`);
+        logger.info(`✅ Используем OPERATOR_CHAT_ID: ${OPERATOR_CHAT_ID}`);
       } else {
         // Если нет chat_id, получаем его по username
         const operatorChatId = await getOperatorChatId(
@@ -292,7 +284,7 @@ export function registerMenuHandlers(bot, stage) {
         } else if (operatorUsername && operatorUsername !== "оператора") {
           // Если не удалось получить chat_id, используем username
           operatorTarget = `@${operatorUsername}`;
-          console.log(
+          logger.warn(
             `⚠️ Используем username @${operatorUsername} вместо chat_id`,
           );
         } else {
@@ -306,8 +298,8 @@ export function registerMenuHandlers(bot, stage) {
       );
       sent = true;
     } catch (e) {
-      console.error(e);
-      console.warn(
+      logger.error(e);
+      logger.warn(
         "Не удалось отправить заявку оператору (sell_btc):",
         e.description || e.message,
       );
@@ -388,7 +380,7 @@ export function registerMenuHandlers(bot, stage) {
 
       await ctx.reply(text);
     } catch (err) {
-      console.error("[menu] Ошибка получения сделок пользователя:", err);
+      logger.error("[menu] Ошибка получения сделок пользователя:", err);
       await ctx.reply("Ошибка получения сделок. Попробуйте позже.");
     }
   });
@@ -428,7 +420,7 @@ export function registerMenuHandlers(bot, stage) {
 
       await ctx.reply(text);
     } catch (err) {
-      console.error("[menu] Ошибка получения начислений:", err);
+      logger.error("[menu] Ошибка получения начислений:", err);
       await ctx.reply("Ошибка получения начислений. Попробуйте позже.");
     }
   });
@@ -483,7 +475,7 @@ export function registerMenuHandlers(bot, stage) {
           `Ожидайте обработки в течение 24 часов.`,
       );
     } catch (err) {
-      console.error("[menu] Ошибка запроса выплаты:", err);
+      logger.error("[menu] Ошибка запроса выплаты:", err);
       await ctx.reply("Ошибка создания заявки на выплату. Попробуйте позже.");
     }
   });
@@ -544,7 +536,7 @@ export function registerMenuHandlers(bot, stage) {
           "\n\n✅ Заявка на выплату отправлена оператору. Ожидайте обработки в течение 24 часов.",
       );
     } catch (err) {
-      console.error("[menu] Ошибка запроса выплаты:", err);
+      logger.error("[menu] Ошибка запроса выплаты:", err);
       await ctx.answerCbQuery("❌ Ошибка создания заявки");
     }
   });

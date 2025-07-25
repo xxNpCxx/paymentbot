@@ -2,6 +2,7 @@ import { Scenes, Markup } from "telegraf";
 import { mainReplyMenu } from "../keyboards.js";
 import { isOperator } from "../operator-utils.js";
 import analytics from "../analytics.js";
+import { logger } from "../utils/logger.js";
 import {
   getCryptoToUsdt,
   getUsdtToRub,
@@ -23,16 +24,16 @@ export const dealScene = new Scenes.BaseScene("deal");
 
 // Вход в сцену: создание новой сделки
 dealScene.enter(async (ctx) => {
-  console.log("🎬 [MEGA] ===== DEALSCENE.ENTER НАЧАЛО =====");
-  console.log("[DEBUG] dealScene.enter", {
+  logger.megaScene("===== DEALSCENE.ENTER НАЧАЛО =====");
+  logger.debug("dealScene.enter", {
     sceneCurrent: ctx.scene?.current,
     session: ctx.session,
     sceneSession: ctx.scene?.session,
     sceneState: ctx.scene?.state,
     scenesMeta: ctx.session?.__scenes,
   });
-  console.log(
-    "🎬 [MEGA] ctx.callbackQuery:",
+  logger.megaScene(
+    "ctx.callbackQuery:",
     JSON.stringify(ctx.callbackQuery || {}, null, 2),
   );
   const data = ctx.callbackQuery?.data;
@@ -67,13 +68,13 @@ dealScene.enter(async (ctx) => {
   ctx.session.deal = { currency };
   ctx.scene.state = { step: "amount", startTime: Date.now() };
 
-  console.log("🎬 [MEGA] DEALSCENE.ENTER ЗАВЕРШЁН:");
-  console.log("🎬 [MEGA] ctx.session:", JSON.stringify(ctx.session, null, 2));
-  console.log(
-    "🎬 [MEGA] ctx.scene.state:",
+  logger.megaScene("DEALSCENE.ENTER ЗАВЕРШЁН:");
+  logger.megaScene("ctx.session:", JSON.stringify(ctx.session, null, 2));
+  logger.megaScene(
+    "ctx.scene.state:",
     JSON.stringify(ctx.scene.state, null, 2),
   );
-  console.log("🎬 [MEGA] ===== DEALSCENE.ENTER КОНЕЦ =====");
+  logger.megaScene("===== DEALSCENE.ENTER КОНЕЦ =====");
 });
 
 // Обработка отмены сделки
@@ -82,13 +83,10 @@ dealScene.action("deal_cancel", dealCancel);
 // ОСНОВНОЙ обработчик текста (заменяет on("message:text"))
 dealScene.hears(/.*/, async (ctx) => {
   try {
-    console.log("💬 [MEGA] ===== DEALSCENE HEARS НАЧАЛО =====");
-    console.log(
-      "🎯 [CRITICAL] dealScene.hears СРАБОТАЛ! Текст:",
-      ctx.message?.text,
-    );
-    console.log(
-      "💬 [MEGA] ctx полностью:",
+    logger.scene("===== DEALSCENE HEARS НАЧАЛО =====");
+    logger.megaCritical("dealScene.hears СРАБОТАЛ! Текст:", ctx.message?.text);
+    logger.scene(
+      "ctx полностью:",
       JSON.stringify(
         {
           scene: ctx.scene?.current?.id,
@@ -100,7 +98,7 @@ dealScene.hears(/.*/, async (ctx) => {
         2,
       ),
     );
-    console.log("[DEBUG] dealScene.hears", {
+    logger.debug("dealScene.hears", {
       sceneCurrent: ctx.scene?.current?.id || ctx.scene?.current,
       session: ctx.session,
       sceneSession: ctx.scene?.session,
@@ -110,7 +108,7 @@ dealScene.hears(/.*/, async (ctx) => {
     });
     const { step } = ctx.scene.state || {};
     const { currency } = ctx.session.deal || {};
-    console.log("🔍 [CRITICAL] step:", step, "currency:", currency);
+    logger.megaCritical("step:", step, "currency:", currency);
 
     // Обработка ввода суммы
     if (step === "amount") {
@@ -120,7 +118,7 @@ dealScene.hears(/.*/, async (ctx) => {
       let amount;
 
       // Остальная логика из on("message:text")...
-      console.log("💰 [MEGA] НАЧИНАЕМ ОБРАБОТКУ СУММЫ:", input);
+      logger.megaBuy("НАЧИНАЕМ ОБРАБОТКУ СУММЫ:", input);
 
       // Определяем, что пользователь ввёл сумму в рублях
       if (
@@ -244,7 +242,7 @@ dealScene.hears(/.*/, async (ctx) => {
       return;
     }
   } catch (error) {
-    console.error("❌ [CRITICAL] Ошибка в dealScene.hears:", error);
+    logger.error("❌ CRITICAL Ошибка в dealScene.hears:", error);
     await ctx.reply(
       "Произошла ошибка при обработке сообщения. Попробуйте ещё раз.",
     );
@@ -265,7 +263,7 @@ dealScene.action("deal_user_cancel", dealUserCancel);
 
 // Очистка сессии при выходе
 dealScene.leave(async (ctx) => {
-  console.log("[DEBUG] dealScene.leave", {
+  logger.debug("dealScene.leave", {
     session: ctx.session,
     sceneSession: ctx.scene?.session,
     sceneState: ctx.scene?.state,

@@ -7,6 +7,7 @@ import {
   DEAL_STATUS,
 } from "../pg/deals.pg.js";
 import { sendMainMenu } from "../utils/send-main-menu.js";
+import { logger } from "../utils/logger.js";
 
 export const userDealsList = async (ctx) => {
   const userId = ctx.from.id;
@@ -116,7 +117,7 @@ export const userDealsList = async (ctx) => {
       await ctx.reply(text, { reply_markup: { inline_keyboard } });
     }
   } catch (e) {
-    console.error("[user-deals] Ошибка получения сделок:", e);
+    logger.error("[user-deals] Ошибка получения сделок:", e);
     await ctx.answerCbQuery();
     await ctx.reply("Ошибка получения сделок.");
   }
@@ -165,7 +166,7 @@ export const userDealsStats = async (ctx) => {
       },
     });
   } catch (e) {
-    console.error("[user-deals] Ошибка получения статистики:", e);
+    logger.error("[user-deals] Ошибка получения статистики:", e);
     await ctx.answerCbQuery();
     await ctx.reply("Ошибка получения статистики.");
   }
@@ -241,7 +242,7 @@ export const userDealView = async (ctx) => {
       reply_markup: { inline_keyboard },
     });
   } catch (e) {
-    console.error("[user-deals] Ошибка просмотра сделки:", e);
+    logger.error("[user-deals] Ошибка просмотра сделки:", e);
     await ctx.answerCbQuery();
     await ctx.reply("Ошибка получения деталей сделки.");
   }
@@ -295,7 +296,7 @@ export const userDealPaid = async (ctx) => {
       },
     );
   } catch (e) {
-    console.error("[user-deals] Ошибка подтверждения оплаты:", e);
+    logger.error("[user-deals] Ошибка подтверждения оплаты:", e);
     await ctx.answerCbQuery();
     await ctx.reply("Ошибка подтверждения оплаты.");
   }
@@ -354,7 +355,7 @@ export const userDealCancel = async (ctx) => {
       },
     );
   } catch (e) {
-    console.error("[user-deals] Ошибка отмены сделки:", e);
+    logger.error("[user-deals] Ошибка отмены сделки:", e);
     await ctx.answerCbQuery();
     await ctx.reply("Ошибка отмены сделки.");
   }

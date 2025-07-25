@@ -10,6 +10,7 @@ import {
   DEAL_STATUS,
 } from "../pg/deals.pg.js";
 import { Markup } from "telegraf";
+import { logger } from "../utils/logger.js";
 
 export const dealCancel = async (ctx) => {
   const userId = ctx.from.id;
@@ -37,7 +38,7 @@ export const dealCancel = async (ctx) => {
     try {
       await cancelDeal(dealId, "user", "Пользователь отменил сделку");
     } catch (err) {
-      console.error("[deal-fsm] Ошибка отмены сделки:", err);
+      logger.error("[deal-fsm] Ошибка отмены сделки:", err);
     }
   }
   await ctx.answerCbQuery();
@@ -97,7 +98,7 @@ export const dealCreate = async (ctx) => {
       try {
         await ctx.telegram.sendMessage(opId, notifyText, notifyMarkup);
       } catch (e) {
-        console.error(
+        logger.error(
           `[deal-fsm] [DEBUG] Не удалось отправить уведомление оператору ${opId}:`,
           e.message,
           e,
@@ -113,7 +114,7 @@ export const dealCreate = async (ctx) => {
     );
     ctx.scene.state.step = "waiting_instructions";
   } catch (err) {
-    console.error("[deal-fsm] Ошибка создания сделки:", err);
+    logger.error("[deal-fsm] Ошибка создания сделки:", err);
     analytics.trackError(userId, err, {
       step: "deal_create",
       currency,
@@ -192,7 +193,7 @@ export const dealUserPaid = async (ctx) => {
       try {
         await ctx.telegram.sendMessage(opId, paidText, paidMarkup);
       } catch (e) {
-        console.error(
+        logger.error(
           `[deal-fsm] Не удалось отправить уведомление оператору ${opId}:`,
           e.message,
         );
@@ -205,7 +206,7 @@ export const dealUserPaid = async (ctx) => {
     );
     ctx.scene.state.step = "waiting_operator_check";
   } catch (err) {
-    console.error("[deal-fsm] Ошибка подтверждения оплаты:", err);
+    logger.error("[deal-fsm] Ошибка подтверждения оплаты:", err);
     analytics.trackError(userId, err, {
       step: "deal_user_paid",
       deal_id: dealId,
@@ -246,7 +247,7 @@ export const dealUserCancel = async (ctx) => {
       try {
         await ctx.telegram.sendMessage(opId, cancelText);
       } catch (e) {
-        console.error(
+        logger.error(
           `[deal-fsm] Не удалось отправить уведомление оператору ${opId}:`,
           e.message,
         );
@@ -256,7 +257,7 @@ export const dealUserCancel = async (ctx) => {
     await ctx.reply("Выберите действие:", mainInlineMenu());
     ctx.scene.leave();
   } catch (err) {
-    console.error("[deal-fsm] Ошибка отмены сделки:", err);
+    logger.error("[deal-fsm] Ошибка отмены сделки:", err);
     analytics.trackError(userId, err, {
       step: "deal_user_cancel",
       deal_id: dealId,

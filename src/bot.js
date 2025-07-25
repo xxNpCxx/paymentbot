@@ -2,6 +2,7 @@ import { Telegraf, session, Scenes } from "telegraf";
 import express from "express";
 import { BOT_TOKEN, pool } from "./config.js";
 import { sendMainMenu } from "./utils/send-main-menu.js";
+import { logger, megaLog } from "./utils/logger.js";
 // Импорт команд
 import { registerStartCommand } from "./commands/start.js";
 import { registerMyIdCommand } from "./commands/myid.js";
@@ -74,50 +75,46 @@ bot.use(session({ defaultSession: () => ({}) }));
 
 // МАКСИМАЛЬНЫЕ ЛОГИ - ОБЛОЖИЛИ ВСЁ!
 bot.use(async (ctx, next) => {
-  console.log("🚀 ===== НОВОЕ СОБЫТИЕ НАЧАЛО =====");
-  console.log("🚀 [MEGA] Время:", new Date().toISOString());
-  console.log("🚀 [MEGA] updateType:", ctx.updateType);
-  console.log("🚀 [MEGA] update:", JSON.stringify(ctx.update, null, 2));
+  megaLog.start();
+  logger.mega("Время:", new Date().toISOString());
+  logger.mega("updateType:", ctx.updateType);
+  logger.mega("update:", JSON.stringify(ctx.update, null, 2));
 
   // Детальное логирование
-  console.log(
-    "[FSM] ctx.scene.current:",
+  logger.fsm(
+    "ctx.scene.current:",
     ctx.scene?.current?.id || ctx.scene?.current,
   );
   if (ctx.message) {
-    console.log("📨 [MEGA] MESSAGE DETECTED!");
-    console.log("📨 [MEGA] ctx.message:", JSON.stringify(ctx.message, null, 2));
+    logger.mega("📨 MESSAGE DETECTED!");
+    logger.mega("📨 ctx.message:", JSON.stringify(ctx.message, null, 2));
   }
   if (ctx.callbackQuery) {
-    console.log("🔘 [MEGA] CALLBACK_QUERY DETECTED!");
-    console.log("🔘 [MEGA] data:", ctx.callbackQuery.data);
-    console.log(
-      "🔘 [MEGA] callbackQuery:",
+    logger.mega("🔘 CALLBACK_QUERY DETECTED!");
+    logger.mega("🔘 data:", ctx.callbackQuery.data);
+    logger.mega(
+      "🔘 callbackQuery:",
       JSON.stringify(ctx.callbackQuery, null, 2),
     );
   }
-  if (ctx.startPayload)
-    console.log("▶️ [MEGA] startPayload:", ctx.startPayload);
+  if (ctx.startPayload) logger.mega("▶️ startPayload:", ctx.startPayload);
 
-  console.log(
-    "📦 [MEGA] session BEFORE:",
-    JSON.stringify(ctx.session || {}, null, 2),
-  );
-  console.log("👤 [MEGA] from:", JSON.stringify(ctx.from, null, 2));
-  console.log("💬 [MEGA] chat:", JSON.stringify(ctx.chat, null, 2));
+  logger.mega("📦 session BEFORE:", JSON.stringify(ctx.session || {}, null, 2));
+  logger.mega("👤 from:", JSON.stringify(ctx.from, null, 2));
+  logger.mega("💬 chat:", JSON.stringify(ctx.chat, null, 2));
 
   // Проверяем сцену по сессии, а не по ctx.scene (которая ещё не инициализирована)
   if (ctx.session?.__scenes?.current) {
-    console.log(
-      "[FSM] Пользователь в сцене по сессии:",
+    logger.fsm(
+      "Пользователь в сцене по сессии:",
       ctx.session.__scenes.current,
       "- передаём управление сценам",
     );
-    console.log(
-      "[FSM] КРИТИЧНО: вызываем return await next() для передачи в stage.middleware()",
+    logger.fsm(
+      "КРИТИЧНО: вызываем return await next() для передачи в stage.middleware()",
     );
     const result = await next();
-    console.log("[FSM] КРИТИЧНО: next() завершён, результат:", result);
+    logger.fsm("КРИТИЧНО: next() завершён, результат:", result);
     return result;
   }
 
@@ -158,15 +155,15 @@ bot.use(async (ctx, next) => {
     return;
   }
   // Для всех остальных сообщений
-  console.log(
-    "🔄 [MEGA] ГЛОБАЛЬНЫЙ MIDDLEWARE: передаём управление дальше через next()",
+  logger.megaGlobal(
+    "ГЛОБАЛЬНЫЙ MIDDLEWARE: передаём управление дальше через next()",
   );
   const nextResult = await next();
-  console.log(
-    "🔄 [MEGA] ГЛОБАЛЬНЫЙ MIDDLEWARE: next() завершён, результат:",
+  logger.megaGlobal(
+    "ГЛОБАЛЬНЫЙ MIDDLEWARE: next() завершён, результат:",
     nextResult,
   );
-  console.log("🚀 ===== СОБЫТИЕ ЗАВЕРШЕНО =====");
+  megaLog.end();
   return nextResult;
 });
 
@@ -175,22 +172,22 @@ bot.use(stage.middleware());
 
 // МЕГА ОТЛАДОЧНЫЙ middleware СРАЗУ после stage для проверки
 bot.use(async (ctx, next) => {
-  console.log("🎭 [MEGA] ПОСЛЕ stage.middleware():");
-  console.log("🎭 [MEGA] ctx.scene.current:", ctx.scene?.current?.id);
-  console.log(
-    "🎭 [MEGA] ctx.scene:",
+  logger.megaStage("ПОСЛЕ stage.middleware():");
+  logger.megaStage("ctx.scene.current:", ctx.scene?.current?.id);
+  logger.megaStage(
+    "ctx.scene:",
     JSON.stringify(ctx.scene?.current || {}, null, 2),
   );
-  console.log(
-    "🎭 [MEGA] ctx.session.__scenes:",
+  logger.megaStage(
+    "ctx.session.__scenes:",
     JSON.stringify(ctx.session?.__scenes || {}, null, 2),
   );
-  console.log(
-    "🎭 [MEGA] ctx.session AFTER stage:",
+  logger.megaStage(
+    "ctx.session AFTER stage:",
     JSON.stringify(ctx.session || {}, null, 2),
   );
   const nextResult = await next();
-  console.log("🎭 [MEGA] ПОСЛЕ stage next() завершён, результат:", nextResult);
+  logger.megaStage("ПОСЛЕ stage next() завершён, результат:", nextResult);
   return nextResult;
 });
 
@@ -215,7 +212,7 @@ app.get("/health", (req, res) => {
 if (process.env.NODE_ENV !== "test") {
   const PORT = process.env.PORT || 3000;
   app.listen(PORT, async () => {
-    console.log(`Server running on port ${PORT}`);
+    logger.info(`Server running on port ${PORT}`);
     // ... запуск планировщиков, установка webhook и т.д.
   });
 }
@@ -224,22 +221,18 @@ if (process.env.NODE_ENV !== "test") {
 // --- Универсальная функция для отправки главного меню (баннер + inline меню) ---
 // Удалить локальную функцию sendMainMenu(ctx)
 
-console.log("=== DIAGNOSTICS START ===");
-console.log("BOT_TOKEN:", BOT_TOKEN);
-console.log("NODE_ENV:", process.env.NODE_ENV);
-console.log("REVIEW_GROUP_URL:", process.env.REVIEW_GROUP_URL);
-console.log("NEWS_CHANNEL_URL:", process.env.NEWS_CHANNEL_URL);
-console.log("=== DIAGNOSTICS END ===");
+logger.debug("=== DIAGNOSTICS START ===");
+logger.debug("BOT_TOKEN:", BOT_TOKEN);
+logger.debug("NODE_ENV:", process.env.NODE_ENV);
+logger.debug("REVIEW_GROUP_URL:", process.env.REVIEW_GROUP_URL);
+logger.debug("NEWS_CHANNEL_URL:", process.env.NEWS_CHANNEL_URL);
+logger.debug("=== DIAGNOSTICS END ===");
 
 // Удалён дублированный middleware - логирование теперь в едином middleware ниже
 
 // --- Логика старта вынесена в отдельную функцию ---
 async function handleStart(ctx) {
-  console.log(
-    "[DEBUG] handleStart вызван, user:",
-    ctx.from?.id,
-    ctx.from?.username,
-  );
+  logger.debug("handleStart вызван, user:", ctx.from?.id, ctx.from?.username);
   try {
     const payload =
       ctx.startPayload ||
@@ -252,7 +245,7 @@ async function handleStart(ctx) {
         const { addReferral } = await import("./referrals.pg.js");
         const added = await addReferral(referrerId, userId);
         if (added) {
-          console.log(
+          logger.info(
             `[referrals] Пользователь ${userId} пришёл по рефералу ${referrerId}`,
           );
           let newUser = username ? `@${username}` : `tg://user?id=${userId}`;
@@ -262,25 +255,25 @@ async function handleStart(ctx) {
               `У вас новый реферал: ${newUser}`,
             );
           } catch (notifyErr) {
-            console.warn(
+            logger.warn(
               `[referrals] Не удалось отправить уведомление рефереру ${referrerId}:`,
               notifyErr.message,
             );
           }
         }
       } else {
-        console.log(`[referrals] Самореферал: ${userId}`);
+        logger.info(`[referrals] Самореферал: ${userId}`);
       }
     }
   } catch (err) {
-    console.error("[referrals] Ошибка работы с базой рефералов:", err);
+    logger.error("[referrals] Ошибка работы с базой рефералов:", err);
   }
   const userId = String(ctx.from.id);
   const isOwner = await checkRole(userId, "owner");
   const isAdmin = await checkRole(userId, "admin");
   const isOperatorRole = await checkRole(userId, "operator");
   const isOp = isOperatorRole || isAdmin || isOwner;
-  console.log(
+  logger.debug(
     "[handleStart] userId:",
     userId,
     "isOwner:",
@@ -295,16 +288,16 @@ async function handleStart(ctx) {
 }
 
 bot.start(async (ctx) => {
-  console.log(
-    "[DEBUG] /start обработчик вызван, user:",
+  logger.debug(
+    "/start обработчик вызван, user:",
     ctx.from?.id,
     ctx.from?.username,
   );
   await handleStart(ctx);
 });
 bot.command("start", async (ctx) => {
-  console.log(
-    "[DEBUG] /start через command() вызван, user:",
+  logger.debug(
+    "/start через command() вызван, user:",
     ctx.from?.id,
     ctx.from?.username,
   );

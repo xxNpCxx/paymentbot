@@ -8,6 +8,7 @@ import {
 } from "../config.js";
 import { getOperatorChatId, isOperator } from "../operator-utils.js";
 import analytics from "../analytics.js";
+import { logger } from "../utils/logger.js";
 import {
   getCryptoToUsdt,
   getUsdtToRub,
@@ -21,7 +22,7 @@ export const buyScene = new Scenes.BaseScene("buy");
 
 // Очистка сессии при выходе
 buyScene.leave(async (ctx) => {
-  console.log("[DEBUG] buyScene.leave", {
+  logger.debug("buyScene.leave", {
     session: ctx.session,
     sceneSession: ctx.scene?.session,
     sceneState: ctx.scene?.state,
@@ -99,7 +100,7 @@ buyScene.action("buy_cancel", async (ctx) => {
 
 // Обработка force_reply для суммы
 buyScene.on("message:text", async (ctx) => {
-  console.log("[DEBUG] buyScene.on message:text", {
+  logger.debug("buyScene.on message:text", {
     sceneCurrent: ctx.scene?.current?.id || ctx.scene?.current,
     session: ctx.session,
     sceneSession: ctx.scene?.session,
@@ -293,7 +294,7 @@ buyScene.action("buy_confirm", async (ctx) => {
     // Сначала пробуем использовать OPERATOR_CHAT_ID
     if (OPERATOR_CHAT_ID) {
       operatorTarget = OPERATOR_CHAT_ID;
-      console.log(`✅ Используем OPERATOR_CHAT_ID: ${OPERATOR_CHAT_ID}`);
+      logger.info(`✅ Используем OPERATOR_CHAT_ID: ${OPERATOR_CHAT_ID}`);
     } else {
       // Если нет chat_id, получаем его по username
       const operatorChatId = await getOperatorChatId(
@@ -306,7 +307,7 @@ buyScene.action("buy_confirm", async (ctx) => {
       } else if (operatorUsername && operatorUsername !== "оператора") {
         // Если не удалось получить chat_id, используем username
         operatorTarget = `@${operatorUsername}`;
-        console.log(
+        logger.warn(
           `⚠️ Используем username @${operatorUsername} вместо chat_id`,
         );
       } else {
@@ -332,7 +333,7 @@ buyScene.action("buy_confirm", async (ctx) => {
     );
     sent = true;
   } catch (e) {
-    console.warn(
+    logger.warn(
       "Не удалось отправить сообщение оператору:",
       e.description || e.message,
     );
@@ -359,12 +360,12 @@ buyScene.action("buy_confirm", async (ctx) => {
           [userId, amount, currency],
         );
       } else {
-        console.warn(
+        logger.warn(
           "[transactions] Не удалось получить pool для записи транзакции",
         );
       }
     } catch (e) {
-      console.error("[transactions] Ошибка при добавлении транзакции:", e);
+      logger.error("[transactions] Ошибка при добавлении транзакции:", e);
     }
     // Сообщаем пользователю, не удаляя предыдущее сообщение и не вызывая главное меню
     await ctx.reply(

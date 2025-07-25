@@ -1,4 +1,5 @@
 import { sendMainMenu } from "../utils/send-main-menu.js";
+import { logger } from "../utils/logger.js";
 
 export async function handleBlockUser(ctx, pool) {
   const text = ctx.message.text.trim();
@@ -18,7 +19,7 @@ export async function handleBlockUser(ctx, pool) {
     await ctx.scene.leave();
     await sendMainMenu(ctx);
   } catch (e) {
-    console.error("[FSM] Ошибка блокировки:", e);
+    logger.error("[FSM] Ошибка блокировки:", e);
     await ctx.reply("❌ Ошибка блокировки");
   }
   delete ctx.scene.session.blockingUser;
@@ -42,7 +43,7 @@ export async function handleUnblockUser(ctx, pool) {
     await ctx.scene.leave();
     await sendMainMenu(ctx);
   } catch (e) {
-    console.error("[FSM] Ошибка разблокировки:", e);
+    logger.error("[FSM] Ошибка разблокировки:", e);
     await ctx.reply("❌ Ошибка разблокировки");
   }
   delete ctx.scene.session.unblockingUser;

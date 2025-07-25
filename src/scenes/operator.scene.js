@@ -3,6 +3,7 @@ import { isOperator } from "../operator-utils.js";
 import { mainInlineMenu } from "../keyboards.js";
 import { pool } from "../config.js";
 import { sendMainMenu } from "../utils/send-main-menu.js";
+import { logger } from "../utils/logger.js";
 import {
   operatorStats,
   operatorUsers,
@@ -23,8 +24,8 @@ export const operatorScene = new Scenes.BaseScene("operator");
 
 // Вход в сцену оператора
 operatorScene.enter(async (ctx) => {
-  console.log(
-    "[FSM] enter, pool:",
+  logger.fsm(
+    "enter, pool:",
     !!ctx.scene.state.pool,
     "user:",
     ctx.from?.id,
@@ -125,7 +126,7 @@ operatorScene.on("message:text", async (ctx) => {
       return;
     }
   } catch (e) {
-    console.error("[FSM] Ошибка on_text:", e);
+    logger.error("[FSM] Ошибка on_text:", e);
     await ctx.scene.leave();
     await sendMainMenu(ctx);
   }

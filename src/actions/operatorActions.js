@@ -3,11 +3,12 @@ import { isOperator } from "../operator-utils.js";
 import { pool } from "../config.js";
 import { getDealsStats } from "../pg/deals.pg.js";
 import { sendMainMenu } from "../utils/send-main-menu.js";
+import { logger } from "../utils/logger.js";
 
 export const operatorStats = async (ctx) => {
   const poolToUse = ctx.scene.state.pool || pool;
-  console.log(
-    "[FSM] operator_stats, pool:",
+  logger.fsm(
+    "operator_stats, pool:",
     !!poolToUse,
     "user:",
     ctx.from?.id,
@@ -40,7 +41,7 @@ export const operatorStats = async (ctx) => {
     await ctx.answerCbQuery();
     await ctx.reply(stats);
   } catch (e) {
-    console.error("[FSM] Ошибка статистики:", {
+    logger.error("[FSM] Ошибка статистики:", {
       error: e.message,
       stack: e.stack,
       user_id: ctx.from?.id,
@@ -54,8 +55,8 @@ export const operatorStats = async (ctx) => {
 
 export const operatorUsers = async (ctx) => {
   const poolToUse = ctx.scene.state.pool || pool;
-  console.log(
-    "[FSM] operator_users, pool:",
+  logger.fsm(
+    "operator_users, pool:",
     !!poolToUse,
     "user:",
     ctx.from?.id,
@@ -83,7 +84,7 @@ export const operatorUsers = async (ctx) => {
     await ctx.answerCbQuery();
     await ctx.reply(text);
   } catch (e) {
-    console.error("[FSM] Ошибка пользователей:", {
+    logger.error("[FSM] Ошибка пользователей:", {
       error: e.message,
       stack: e.stack,
       user_id: ctx.from?.id,

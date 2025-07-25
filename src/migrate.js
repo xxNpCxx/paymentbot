@@ -1,6 +1,7 @@
-import fs from 'fs';
-import path from 'path';
-import { pool } from './config.js';
+import fs from "fs";
+import path from "path";
+import { pool } from "./config.js";
+import { logger } from "./utils/logger.js";
 
 async function ensureMigrationsTable() {
   await pool.query(`
@@ -13,20 +14,20 @@ async function ensureMigrationsTable() {
 }
 
 async function getAppliedMigrations() {
-  const res = await pool.query('SELECT name FROM migrations');
-  return new Set(res.rows.map(r => r.name));
+  const res = await pool.query("SELECT name FROM migrations");
+  return new Set(res.rows.map((r) => r.name));
 }
 
 async function applyMigration(name, sql) {
-  await pool.query('BEGIN');
+  await pool.query("BEGIN");
   try {
     await pool.query(sql);
-    await pool.query('INSERT INTO migrations (name) VALUES ($1)', [name]);
-    await pool.query('COMMIT');
-    console.log(`✅ Миграция применена: ${name}`);
+    await pool.query("INSERT INTO migrations (name) VALUES ($1)", [name]);
+    await pool.query("COMMIT");
+    logger.info(`✅ Миграция применена: ${name}`);
   } catch (err) {
-    await pool.query('ROLLBACK');
-    console.error(`❌ Ошибка миграции ${name}:`, err);
+    await pool.query("ROLLBACK");
+    logger.error(`❌ Ошибка миграции ${name}:`, err);
     throw err;
   }
 }
@@ -34,22 +35,23 @@ async function applyMigration(name, sql) {
 async function runMigrations() {
   await ensureMigrationsTable();
   const applied = await getAppliedMigrations();
-  const dir = path.resolve('migrations');
-  const files = fs.readdirSync(dir)
-    .filter(f => f.endsWith('.sql'))
+  const dir = path.resolve("migrations");
+  const files = fs
+    .readdirSync(dir)
+    .filter((f) => f.endsWith(".sql"))
     .sort();
   for (const file of files) {
     if (!applied.has(file)) {
-      const sql = fs.readFileSync(path.join(dir, file), 'utf8');
+      const sql = fs.readFileSync(path.join(dir, file), "utf8");
       await applyMigration(file, sql);
     } else {
-      console.log(`↪️  Уже применена: ${file}`);
+      logger.info(`↪️  Уже применена: ${file}`);
     }
   }
   await pool.end();
 }
 
-runMigrations().catch(e => {
-  console.error('Ошибка миграций:', e);
+runMigrations().catch((e) => {
+  logger.error("Ошибка миграций:", e);
   process.exit(1);
-}); 
+});
