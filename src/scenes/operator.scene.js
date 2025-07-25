@@ -21,6 +21,7 @@ import {
   handleBlockUser,
   handleUnblockUser,
 } from "../actions/operatorTextHandlers.js";
+import { handleSendInstructions } from "../actions/operatorActions.js";
 
 export const operatorScene = new Scenes.BaseScene("operator");
 
@@ -109,11 +110,28 @@ operatorScene.action(/^deal_complete_(\d+)$/, dealComplete);
 // Просмотр сделки
 operatorScene.action(/^deal_view_(\d+)$/, dealView);
 
+// Обработчики пагинации и фильтров
+operatorScene.action(/^deals_filter_(.+)_(\d+)$/, async (ctx) => {
+  const filter = ctx.match[1];
+  const page = parseInt(ctx.match[2]);
+  const { showDealsPage } = await import("../actions/operatorActions.js");
+  await showDealsPage(ctx, page, filter);
+});
+
+operatorScene.action(/^deals_page_(.+)_(\d+)$/, async (ctx) => {
+  const filter = ctx.match[1];
+  const page = parseInt(ctx.match[2]);
+  const { showDealsPage } = await import("../actions/operatorActions.js");
+  await showDealsPage(ctx, page, filter);
+});
+
 operatorScene.on("message:text", async (ctx) => {
   const poolToUse = ctx.scene.state.pool || pool;
   try {
     if (
-      (ctx.scene.session.blockingUser || ctx.scene.session.unblockingUser) &&
+      (ctx.scene.session.blockingUser ||
+        ctx.scene.session.unblockingUser ||
+        ctx.scene.session.sendingInstructionsForDeal) &&
       !poolToUse
     ) {
       await ctx.reply(
@@ -121,14 +139,22 @@ operatorScene.on("message:text", async (ctx) => {
       );
       delete ctx.scene.session.blockingUser;
       delete ctx.scene.session.unblockingUser;
+      delete ctx.scene.session.sendingInstructionsForDeal;
       await ctx.scene.leave();
       await sendMainMenu(ctx);
       return;
     }
+
+    if (ctx.scene.session.sendingInstructionsForDeal) {
+      await handleSendInstructions(ctx, poolToUse);
+      return;
+    }
+
     if (ctx.scene.session.blockingUser) {
       await handleBlockUser(ctx, poolToUse);
       return;
     }
+
     if (ctx.scene.session.unblockingUser) {
       await handleUnblockUser(ctx, poolToUse);
       return;
@@ -147,5 +173,6 @@ operatorScene.leave(async (ctx) => {
   if (ctx.scene.session) {
     delete ctx.scene.session.blockingUser;
     delete ctx.scene.session.unblockingUser;
+    delete ctx.scene.session.sendingInstructionsForDeal;
   }
 });

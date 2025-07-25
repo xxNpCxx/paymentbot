@@ -200,16 +200,23 @@ export async function completeDeal(dealId, transactionUrl = null) {
   }
 }
 
-// Получение всех сделок для оператора
-export async function getAllDeals(limit = 20, offset = 0, status = null) {
+// Получение всех сделок для оператора с пагинацией и фильтрами
+export async function getAllDeals(limit = 5, offset = 0, statusFilter = null) {
   try {
     let query = "SELECT * FROM deals";
     const values = [];
     let paramIndex = 1;
 
-    if (status) {
+    // Фильтры по статусу
+    if (statusFilter === "active") {
+      query += ` WHERE status IN ('STATUS_NEW', 'STATUS_OPEN', 'STATUS_USER_CONFIRM_PAYMENT', 'STATUS_PENDING_CHECK')`;
+    } else if (statusFilter === "completed") {
+      query += ` WHERE status = 'STATUS_SUCCESS'`;
+    } else if (statusFilter === "cancelled") {
+      query += ` WHERE status IN ('STATUS_OPERATOR_CANCEL_PAYMENT', 'STATUS_USER_CANCEL_PAYMENT')`;
+    } else if (statusFilter && statusFilter !== "all") {
       query += ` WHERE status = $${paramIndex++}`;
-      values.push(status);
+      values.push(statusFilter);
     }
 
     query += ` ORDER BY created_at DESC LIMIT $${paramIndex++} OFFSET $${paramIndex}`;
@@ -219,6 +226,31 @@ export async function getAllDeals(limit = 20, offset = 0, status = null) {
     return result.rows;
   } catch (err) {
     console.error("[deals] Ошибка получения всех сделок:", err);
+    throw err;
+  }
+}
+
+// Получение общего количества сделок для пагинации
+export async function getDealsCount(statusFilter = null) {
+  try {
+    let query = "SELECT COUNT(*) as count FROM deals";
+    const values = [];
+
+    if (statusFilter === "active") {
+      query += ` WHERE status IN ('STATUS_NEW', 'STATUS_OPEN', 'STATUS_USER_CONFIRM_PAYMENT', 'STATUS_PENDING_CHECK')`;
+    } else if (statusFilter === "completed") {
+      query += ` WHERE status = 'STATUS_SUCCESS'`;
+    } else if (statusFilter === "cancelled") {
+      query += ` WHERE status IN ('STATUS_OPERATOR_CANCEL_PAYMENT', 'STATUS_USER_CANCEL_PAYMENT')`;
+    } else if (statusFilter && statusFilter !== "all") {
+      query += ` WHERE status = $1`;
+      values.push(statusFilter);
+    }
+
+    const result = await pool.query(query, values);
+    return parseInt(result.rows[0].count);
+  } catch (err) {
+    console.error("[deals] Ошибка получения количества сделок:", err);
     throw err;
   }
 }

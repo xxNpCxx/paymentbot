@@ -1,7 +1,12 @@
 // Action-обработчики для operatorScene
 import { isOperator } from "../operator-utils.js";
 import { pool } from "../config.js";
-import { getDealsStats, getAllDeals, getDeal } from "../pg/deals.pg.js";
+import {
+  getDealsStats,
+  getAllDeals,
+  getDeal,
+  getDealsCount,
+} from "../pg/deals.pg.js";
 import { sendMainMenu } from "../utils/send-main-menu.js";
 import { logger } from "../utils/logger.js";
 
@@ -97,11 +102,19 @@ export const operatorUsers = async (ctx) => {
 };
 
 export const operatorDeals = async (ctx) => {
+  const page = 1;
+  const filter = "all";
+  return showDealsPage(ctx, page, filter);
+};
+
+export async function showDealsPage(ctx, page = 1, filter = "all") {
   logger.fsm(
-    "operator_deals, user:",
+    "showDealsPage, user:",
     ctx.from?.id,
-    "username:",
-    ctx.from?.username,
+    "page:",
+    page,
+    "filter:",
+    filter,
   );
   try {
     if (!isOperator(ctx)) {
@@ -109,101 +122,169 @@ export const operatorDeals = async (ctx) => {
       return;
     }
 
-    const deals = await getAllDeals(10); // Получаем последние 10 сделок
+    const limit = 5; // Показываем по 5 сделок на странице
+    const offset = (page - 1) * limit;
 
-    if (deals.length === 0) {
+    const [deals, totalCount] = await Promise.all([
+      getAllDeals(limit, offset, filter),
+      getDealsCount(filter),
+    ]);
+
+    const totalPages = Math.ceil(totalCount / limit);
+
+    if (deals.length === 0 && page === 1) {
       await ctx.answerCbQuery();
       await ctx.reply("📋 Сделок пока нет.");
       return;
     }
 
-    let text = "💰 Последние сделки:\n\n";
+    const filterEmoji =
+      {
+        all: "📋",
+        active: "🔄",
+        completed: "✅",
+        cancelled: "❌",
+      }[filter] || "📋";
+
+    let text = `${filterEmoji} Сделки (${totalCount}) - Стр. ${page}/${totalPages}\n\n`;
 
     const inline_keyboard = [];
 
-    deals.forEach((deal, i) => {
-      const statusEmoji =
-        {
-          STATUS_NEW: "🆕",
-          STATUS_OPEN: "🔄",
-          STATUS_USER_CONFIRM_PAYMENT: "💰",
-          STATUS_SUCCESS: "✅",
-          STATUS_OPERATOR_CANCEL_PAYMENT: "❌",
-          STATUS_USER_CANCEL_PAYMENT: "❌",
-          STATUS_PENDING_CHECK: "⏰",
-        }[deal.status] || "❓";
+    // Кнопки фильтров
+    const filterButtons = [
+      {
+        text: filter === "all" ? "📋 Все" : "📋",
+        callback_data: "deals_filter_all_1",
+      },
+      {
+        text: filter === "active" ? "🔄 Активные" : "🔄",
+        callback_data: "deals_filter_active_1",
+      },
+      {
+        text: filter === "completed" ? "✅ Завершённые" : "✅",
+        callback_data: "deals_filter_completed_1",
+      },
+      {
+        text: filter === "cancelled" ? "❌ Отменённые" : "❌",
+        callback_data: "deals_filter_cancelled_1",
+      },
+    ];
+    inline_keyboard.push(filterButtons.slice(0, 2), filterButtons.slice(2));
 
-      const statusText =
-        {
-          STATUS_NEW: "Новая",
-          STATUS_OPEN: "Ожидает оплаты",
-          STATUS_USER_CONFIRM_PAYMENT: "Ожидает проверки",
-          STATUS_SUCCESS: "Завершена",
-          STATUS_OPERATOR_CANCEL_PAYMENT: "Отменена оператором",
-          STATUS_USER_CANCEL_PAYMENT: "Отменена пользователем",
-          STATUS_PENDING_CHECK: "Ожидает проверки",
-        }[deal.status] || "Неизвестный статус";
+    if (deals.length === 0) {
+      text += "Нет сделок с выбранным фильтром.";
+    } else {
+      deals.forEach((deal, i) => {
+        const statusEmoji =
+          {
+            STATUS_NEW: "🆕",
+            STATUS_OPEN: "🔄",
+            STATUS_USER_CONFIRM_PAYMENT: "💰",
+            STATUS_SUCCESS: "✅",
+            STATUS_OPERATOR_CANCEL_PAYMENT: "❌",
+            STATUS_USER_CANCEL_PAYMENT: "❌",
+            STATUS_PENDING_CHECK: "⏰",
+          }[deal.status] || "❓";
 
-      text += `${i + 1}. ${statusEmoji} Сделка #${deal.id}\n`;
-      text += `   ${deal.currency}: ${deal.crypto_amount}\n`;
-      text += `   RUB: ${deal.fiat_amount}\n`;
-      text += `   Статус: ${statusText}\n`;
-      text += `   Дата: ${new Date(deal.created_at).toLocaleDateString("ru-RU")}\n\n`;
+        const statusText =
+          {
+            STATUS_NEW: "Новая",
+            STATUS_OPEN: "Ожидает оплаты",
+            STATUS_USER_CONFIRM_PAYMENT: "Ожидает проверки",
+            STATUS_SUCCESS: "Завершена",
+            STATUS_OPERATOR_CANCEL_PAYMENT: "Отменена оператором",
+            STATUS_USER_CANCEL_PAYMENT: "Отменена пользователем",
+            STATUS_PENDING_CHECK: "Ожидает проверки",
+          }[deal.status] || "Неизвестный статус";
 
-      // Кнопки для каждой сделки
-      const dealButtons = [];
+        text += `${offset + i + 1}. ${statusEmoji} Сделка #${deal.id}\n`;
+        text += `   ${deal.currency}: ${deal.crypto_amount}\n`;
+        text += `   RUB: ${deal.fiat_amount}\n`;
+        text += `   Статус: ${statusText}\n`;
+        text += `   Дата: ${new Date(deal.created_at).toLocaleDateString("ru-RU")}\n\n`;
 
-      dealButtons.push({
-        text: "👁️ Просмотр",
-        callback_data: `deal_view_${deal.id}`,
+        // Компактные кнопки для каждой сделки
+        const dealButtons = [];
+
+        dealButtons.push({
+          text: "👁️",
+          callback_data: `deal_view_${deal.id}`,
+        });
+
+        // Кнопки в зависимости от статуса
+        switch (deal.status) {
+          case "STATUS_NEW":
+          case "STATUS_OPEN":
+            dealButtons.push({
+              text: "📋",
+              callback_data: `deal_send_instructions_${deal.id}`,
+            });
+            dealButtons.push({
+              text: "❌",
+              callback_data: `deal_operator_cancel_${deal.id}`,
+            });
+            break;
+          case "STATUS_USER_CONFIRM_PAYMENT":
+          case "STATUS_PENDING_CHECK":
+            dealButtons.push({
+              text: "✅",
+              callback_data: `deal_complete_${deal.id}`,
+            });
+            dealButtons.push({
+              text: "❌",
+              callback_data: `deal_operator_cancel_${deal.id}`,
+            });
+            break;
+        }
+
+        inline_keyboard.push(dealButtons);
       });
+    }
 
-      // Кнопки в зависимости от статуса
-      switch (deal.status) {
-        case "STATUS_NEW":
-        case "STATUS_OPEN":
-          dealButtons.push({
-            text: "📋 Инструкции",
-            callback_data: `deal_send_instructions_${deal.id}`,
-          });
-          dealButtons.push({
-            text: "❌ Отменить",
-            callback_data: `deal_operator_cancel_${deal.id}`,
-          });
-          break;
-        case "STATUS_USER_CONFIRM_PAYMENT":
-        case "STATUS_PENDING_CHECK":
-          dealButtons.push({
-            text: "✅ Завершить",
-            callback_data: `deal_complete_${deal.id}`,
-          });
-          dealButtons.push({
-            text: "❌ Отменить",
-            callback_data: `deal_operator_cancel_${deal.id}`,
-          });
-          break;
+    // Кнопки навигации
+    if (totalPages > 1) {
+      const navButtons = [];
+      if (page > 1) {
+        navButtons.push({
+          text: "◀️",
+          callback_data: `deals_page_${filter}_${page - 1}`,
+        });
       }
-
-      inline_keyboard.push(dealButtons);
-    });
+      if (page < totalPages) {
+        navButtons.push({
+          text: "▶️",
+          callback_data: `deals_page_${filter}_${page + 1}`,
+        });
+      }
+      if (navButtons.length > 0) {
+        inline_keyboard.push(navButtons);
+      }
+    }
 
     await ctx.answerCbQuery();
-    await ctx.reply(text, {
-      reply_markup: { inline_keyboard },
-    });
+
+    if (ctx.updateType === "callback_query" && ctx.callbackQuery.message) {
+      await ctx.editMessageText(text, {
+        reply_markup: { inline_keyboard },
+      });
+    } else {
+      await ctx.reply(text, {
+        reply_markup: { inline_keyboard },
+      });
+    }
   } catch (e) {
     logger.error("[FSM] Ошибка получения сделок:", {
       error: e.message,
       stack: e.stack,
       user_id: ctx.from?.id,
       username: ctx.from?.username,
-      action: "operator_deals",
+      action: "showDealsPage",
     });
     console.error(e);
     await ctx.answerCbQuery();
     await ctx.reply("❌ Ошибка получения списка сделок.");
   }
-};
+}
 
 export const operatorEarnings = async (ctx) => {
   logger.fsm(
@@ -277,10 +358,11 @@ export const dealSendInstructions = async (ctx) => {
       return;
     }
 
-    // Здесь можно добавить логику отправки инструкций
-    await ctx.answerCbQuery("📋 Функция отправки инструкций в разработке");
+    // Сохраняем ID сделки в сессии для отправки инструкций
+    ctx.scene.session.sendingInstructionsForDeal = dealId;
+    await ctx.answerCbQuery();
     await ctx.reply(
-      `📋 Отправка инструкций для сделки #${dealId}\n\nЭта функция будет реализована позже.`,
+      `📋 Введите инструкции для сделки #${dealId}:\n\n(Эти инструкции будут отправлены пользователю)`,
     );
   } catch (e) {
     logger.error("[FSM] Ошибка отправки инструкций:", e);
@@ -389,5 +471,51 @@ export const dealView = async (ctx) => {
     logger.error("[FSM] Ошибка просмотра сделки:", e);
     console.error(e);
     await ctx.answerCbQuery("❌ Ошибка");
+  }
+};
+
+export const handleSendInstructions = async (ctx, poolToUse) => {
+  const dealId = ctx.scene.session.sendingInstructionsForDeal;
+  const instructions = ctx.message.text;
+
+  try {
+    // Получаем сделку
+    const deal = await getDeal(dealId);
+    if (!deal) {
+      await ctx.reply("❌ Сделка не найдена.");
+      delete ctx.scene.session.sendingInstructionsForDeal;
+      return;
+    }
+
+    // Обновляем сделку с инструкциями
+    const { updateDealStatus } = await import("../pg/deals.pg.js");
+    await updateDealStatus(dealId, deal.status, {
+      payment_instructions: instructions,
+    });
+
+    // Отправляем инструкции пользователю
+    try {
+      await ctx.telegram.sendMessage(
+        deal.user_id,
+        `📋 Инструкции по оплате для сделки #${dealId}:\n\n${instructions}\n\n💡 После выполнения оплаты нажмите кнопку "✅ Я оплатил" в боте.`,
+      );
+
+      await ctx.reply(
+        `✅ Инструкции для сделки #${dealId} отправлены пользователю!`,
+      );
+    } catch (sendError) {
+      logger.error("[FSM] Ошибка отправки инструкций пользователю:", sendError);
+      console.error(sendError);
+      await ctx.reply(
+        `⚠️ Инструкции сохранены, но не удалось отправить пользователю. Возможно, пользователь заблокировал бота.`,
+      );
+    }
+
+    delete ctx.scene.session.sendingInstructionsForDeal;
+  } catch (e) {
+    logger.error("[FSM] Ошибка обработки инструкций:", e);
+    console.error(e);
+    await ctx.reply("❌ Ошибка отправки инструкций.");
+    delete ctx.scene.session.sendingInstructionsForDeal;
   }
 };
