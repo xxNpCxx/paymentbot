@@ -6,7 +6,6 @@ import {
   CURRENCIES,
   pool,
 } from "../config.js";
-import analytics from "../analytics.js";
 import { getReferralCount, getReferralLink } from "../pg/referrals.pg.js";
 import {
   getReferralEarnings,
@@ -45,12 +44,6 @@ export function registerMenuHandlers(bot, stage) {
       // Затем начисления
       const stats = await getReferralEarningsStats(userId);
       const earnings = await getReferralEarnings(userId, null, 10);
-      analytics.trackReferralEarningsViewed(
-        userId,
-        ctx.from.username,
-        stats.total_earnings,
-        stats.pending_amount || 0,
-      );
       let text = "💰 Ваши реферальные начисления:\n\n";
       text += `📊 Статистика:\n`;
       text += `• Всего начислений: ${stats.total_earnings}\n`;
@@ -130,7 +123,6 @@ export function registerMenuHandlers(bot, stage) {
 
       const currency = ctx.match[1];
       const userId = ctx.from.id;
-      const username = ctx.from.username;
 
       logger.megaCritical("bot.action buy_ СРАБОТАЛ!", {
         currency,
@@ -138,18 +130,6 @@ export function registerMenuHandlers(bot, stage) {
         beforeSession: ctx.session,
         beforeScene: ctx.scene?.current?.id,
       });
-
-      // Отслеживаем начало покупки
-      analytics.trackPurchaseStart(userId, currency);
-      analytics.trackButtonClickWithDetails(
-        userId,
-        username,
-        `buy_${currency}`,
-        {
-          currency: currency,
-          action_type: "start_purchase",
-        },
-      );
 
       await ctx.answerCbQuery();
       ctx.session.deal = { currency };
@@ -174,29 +154,11 @@ export function registerMenuHandlers(bot, stage) {
   );
 
   bot.action("support", async (ctx) => {
-    const userId = ctx.from.id;
-    const username = ctx.from.username;
-
-    // Отслеживаем обращение в поддержку
-    analytics.trackSupportRequest(userId);
-    analytics.trackButtonClickWithDetails(userId, username, "support", {
-      action_type: "contact_support",
-    });
-
     await ctx.answerCbQuery();
     await ctx.reply("Связь с оператором:", operatorInlineKb());
   });
 
   bot.action("rules", async (ctx) => {
-    const userId = ctx.from.id;
-    const username = ctx.from.username;
-
-    // Отслеживаем просмотр правил
-    analytics.trackRulesView(userId);
-    analytics.trackButtonClickWithDetails(userId, username, "rules", {
-      action_type: "view_rules",
-    });
-
     await ctx.answerCbQuery();
     await ctx.reply(
       `📌 Правила пользования обменным сервисом
@@ -235,16 +197,6 @@ export function registerMenuHandlers(bot, stage) {
   });
 
   bot.action("sell_btc", async (ctx) => {
-    const userId = ctx.from.id;
-    const username = ctx.from.username;
-
-    // Отслеживаем заявку на продажу
-    analytics.trackSellRequest(userId, "BTC");
-    analytics.trackButtonClickWithDetails(userId, username, "sell_btc", {
-      action_type: "sell_request",
-      currency: "BTC",
-    });
-
     await ctx.answerCbQuery();
     // Получаем ник пользователя для отправки оператору
     const userDisplayName = ctx.from?.username
@@ -483,7 +435,6 @@ export function registerMenuHandlers(bot, stage) {
   // Обработчик кнопки "Запросить выплату"
   bot.action("request_withdrawal", async (ctx) => {
     const userId = ctx.from.id;
-    const username = ctx.from.username;
     try {
       const stats = await getReferralEarningsStats(userId);
 
@@ -491,14 +442,6 @@ export function registerMenuHandlers(bot, stage) {
         await ctx.answerCbQuery("❌ Минимальная сумма для выплаты: 100 RUB");
         return;
       }
-
-      // Отслеживаем запрос на выплату
-      analytics.trackReferralWithdrawalRequested(
-        userId,
-        username,
-        stats.pending_amount,
-        stats.pending_earnings,
-      );
 
       // Уведомляем оператора
       const operatorUsername = OPERATOR_USERNAME

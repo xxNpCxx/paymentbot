@@ -1,8 +1,15 @@
 import { Scenes, Markup } from "telegraf";
 import { mainReplyMenu } from "../keyboards.js";
 import { isOperator } from "../operator-utils.js";
-import analytics from "../analytics.js";
+// import analytics from "../analytics.js"; // УДАЛЕНО
 import { logger } from "../utils/logger.js";
+
+// Заглушка для analytics (аналитика удалена)
+const analytics = {
+  trackPurchaseStep: () => {},
+  trackError: () => {},
+};
+
 import {
   getCryptoToUsdt,
   getUsdtToRub,

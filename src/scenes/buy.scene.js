@@ -7,8 +7,19 @@ import {
   pool,
 } from "../config.js";
 import { getOperatorChatId, isOperator } from "../operator-utils.js";
-import analytics from "../analytics.js";
+// import analytics from "../analytics.js"; // УДАЛЕНО
 import { logger } from "../utils/logger.js";
+
+// Заглушка для analytics (аналитика удалена)
+const analytics = {
+  trackPurchaseStep: () => {},
+  trackPurchaseCancelled: () => {},
+  trackButtonClickWithDetails: () => {},
+  trackStepTime: () => {},
+  trackError: () => {},
+  trackPurchaseComplete: () => {},
+};
+
 import {
   getCryptoToUsdt,
   getUsdtToRub,

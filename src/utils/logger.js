@@ -33,9 +33,6 @@ export const logger = {
   fsm: createLogger("FSM_LOGS", "[FSM]", "\x1b[35m"), // Magenta
   scene: createLogger("FSM_LOGS", "💬 [SCENE]", "\x1b[36m"), // Cyan
 
-  // Аналитика
-  analytics: createLogger("ANALYTICS_LOGS", "🔍", "\x1b[33m"), // Yellow
-
   // Всегда включенные логи (ошибки, важные события)
   error: (...args) => console.error("\x1b[31m❌ [ERROR]", ...args, "\x1b[0m"),
   info: (...args) => console.log("\x1b[32m✅ [INFO]", ...args, "\x1b[0m"),

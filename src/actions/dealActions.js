@@ -1,6 +1,5 @@
 import { mainInlineMenu, mainReplyMenu } from "../keyboards.js";
 import { isOperator } from "../operator-utils.js";
-import analytics from "../analytics.js";
 import {
   createDeal,
   getDeal,
@@ -13,27 +12,7 @@ import { Markup } from "telegraf";
 import { logger } from "../utils/logger.js";
 
 export const dealCancel = async (ctx) => {
-  const userId = ctx.from.id;
-  const username = ctx.from.username;
   const { dealId } = ctx.session.deal || {};
-  const { startTime } = ctx.scene.state || {};
-  analytics.trackPurchaseCancelled(
-    userId,
-    username,
-    ctx.session.deal?.currency,
-    ctx.session.deal?.amount,
-    "deal_cancelled",
-    "user_cancelled",
-  );
-  if (startTime) {
-    const timeSpent = Date.now() - startTime;
-    analytics.trackStepTime(
-      userId,
-      "deal_cancelled",
-      ctx.session.deal?.currency,
-      timeSpent,
-    );
-  }
   if (dealId) {
     try {
       await cancelDeal(dealId, "user", "Пользователь отменил сделку");
@@ -51,12 +30,6 @@ export const dealCreate = async (ctx) => {
   const userId = ctx.from.id;
   const username = ctx.from.username;
   const { currency, amount, wallet, totalRub } = ctx.session.deal;
-  analytics.trackButtonClickWithDetails(userId, username, "deal_create", {
-    action_type: "create_deal",
-    currency: currency,
-    amount: amount,
-    totalRub: totalRub,
-  });
   await ctx.answerCbQuery();
   try {
     const deal = await createDeal(userId, currency, amount, totalRub, wallet);
@@ -115,11 +88,6 @@ export const dealCreate = async (ctx) => {
     ctx.scene.state.step = "waiting_instructions";
   } catch (err) {
     logger.error("[deal-fsm] Ошибка создания сделки:", err);
-    analytics.trackError(userId, err, {
-      step: "deal_create",
-      currency,
-      amount,
-    });
     await ctx.reply(
       "Ошибка создания сделки. Попробуйте позже.",
       mainInlineMenu(),
@@ -149,10 +117,6 @@ export const dealUserPaid = async (ctx) => {
     await ctx.reply("Ошибка: сделка не найдена.", mainInlineMenu());
     return ctx.scene.leave();
   }
-  analytics.trackButtonClickWithDetails(userId, username, "deal_user_paid", {
-    action_type: "confirm_payment",
-    deal_id: dealId,
-  });
   await ctx.answerCbQuery();
   try {
     await updateDealStatus(dealId, DEAL_STATUS.USER_CONFIRM_PAYMENT);
@@ -207,10 +171,6 @@ export const dealUserPaid = async (ctx) => {
     ctx.scene.state.step = "waiting_operator_check";
   } catch (err) {
     logger.error("[deal-fsm] Ошибка подтверждения оплаты:", err);
-    analytics.trackError(userId, err, {
-      step: "deal_user_paid",
-      deal_id: dealId,
-    });
     await ctx.reply("Ошибка подтверждения оплаты. Попробуйте позже.");
   }
 };
@@ -223,10 +183,6 @@ export const dealUserCancel = async (ctx) => {
     await ctx.reply("Ошибка: сделка не найдена.", mainInlineMenu());
     return ctx.scene.leave();
   }
-  analytics.trackButtonClickWithDetails(userId, username, "deal_user_cancel", {
-    action_type: "cancel_deal",
-    deal_id: dealId,
-  });
   await ctx.answerCbQuery();
   try {
     await cancelDeal(dealId, "user", "Пользователь отменил сделку");
@@ -258,10 +214,6 @@ export const dealUserCancel = async (ctx) => {
     ctx.scene.leave();
   } catch (err) {
     logger.error("[deal-fsm] Ошибка отмены сделки:", err);
-    analytics.trackError(userId, err, {
-      step: "deal_user_cancel",
-      deal_id: dealId,
-    });
     await ctx.reply("Ошибка отмены сделки. Попробуйте позже.");
   }
 };

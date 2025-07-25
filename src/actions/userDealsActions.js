@@ -1,4 +1,3 @@
-import analytics from "../analytics.js";
 import {
   getDeal,
   cancelDeal,
@@ -251,7 +250,6 @@ export const userDealView = async (ctx) => {
 export const userDealPaid = async (ctx) => {
   const dealId = parseInt(ctx.match[1]);
   const userId = ctx.from.id;
-  const username = ctx.from.username;
   try {
     const deal = await getDeal(dealId);
     if (!deal) {
@@ -270,17 +268,6 @@ export const userDealPaid = async (ctx) => {
       return;
     }
     await updateDealStatus(dealId, DEAL_STATUS.USER_CONFIRM_PAYMENT);
-    analytics.trackUserEventWithDetails(
-      "user_deal_payment_confirmed",
-      userId,
-      username,
-      {
-        deal_id: dealId,
-        currency: deal.currency,
-        amount: deal.crypto_amount,
-        total_rub: deal.fiat_amount,
-      },
-    );
     await ctx.answerCbQuery();
     await ctx.reply(
       `✅ Оплата подтверждена!\n\n` +
@@ -305,7 +292,6 @@ export const userDealPaid = async (ctx) => {
 export const userDealCancel = async (ctx) => {
   const dealId = parseInt(ctx.match[1]);
   const userId = ctx.from.id;
-  const username = ctx.from.username;
   try {
     const deal = await getDeal(dealId);
     if (!deal) {
@@ -330,18 +316,6 @@ export const userDealCancel = async (ctx) => {
       return;
     }
     await cancelDeal(dealId, "user", "Отменено пользователем");
-    analytics.trackUserEventWithDetails(
-      "user_deal_cancelled",
-      userId,
-      username,
-      {
-        deal_id: dealId,
-        currency: deal.currency,
-        amount: deal.crypto_amount,
-        total_rub: deal.fiat_amount,
-        reason: "user_cancelled",
-      },
-    );
     await ctx.answerCbQuery();
     await ctx.reply(
       `❌ Сделка #${dealId} отменена.\n\n` +

@@ -1,6 +1,12 @@
 import { Scenes } from "telegraf";
-import analytics from "../analytics.js";
+// import analytics from "../analytics.js"; // УДАЛЕНО
 import { sendMainMenu } from "../utils/send-main-menu.js";
+
+// Заглушка для analytics (аналитика удалена)
+const analytics = {
+  trackUserEventWithDetails: () => {},
+};
+
 import {
   userDealsList,
   userDealsStats,

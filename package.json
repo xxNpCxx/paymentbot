@@ -22,7 +22,6 @@
     "test:deals": "node tests/deal-system-test.mjs",
     "test:all": "npm run test:smoke && npm run test:unit",
     "migrate": "node src/migrate.js",
-    "report:new_users": "node src/report_new_users.js",
     "lint": "eslint src/ --ext .js",
     "lint:fix": "eslint src/ --ext .js --fix",
     "format": "prettier --write src/**/*.js",
@@ -38,8 +37,7 @@
     "referral",
     "earnings",
     "commission",
-    "postgresql",
-    "mixpanel"
+    "postgresql"
   ],
   "author": "Your Name",
   "license": "MIT",
@@ -47,7 +45,6 @@
     "axios": "^1.6.8",
     "dotenv": "^17.2.1",
     "express": "^5.1.0",
-    "mixpanel": "^0.18.1",
     "pg": "^8.16.3",
     "telegraf": "^4.16.3"
   },

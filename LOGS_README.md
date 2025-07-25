@@ -37,7 +37,6 @@ ANALYTICS_LOGS=true
 DEBUG_LOGS=false
 MEGA_LOGS=false
 FSM_LOGS=false
-ANALYTICS_LOGS=false
 ```
 
 ## 🚀 Текущая конфигурация
@@ -46,7 +45,6 @@ ANALYTICS_LOGS=false
 - `DEBUG_LOGS=false` ✅
 - `MEGA_LOGS=false` ✅ 
 - `FSM_LOGS=false` ✅
-- `ANALYTICS_LOGS=false` ✅ **(отключена аналитика)**
 
 **Активны только критичные логи:** `error`, `info`, `warn`
 
