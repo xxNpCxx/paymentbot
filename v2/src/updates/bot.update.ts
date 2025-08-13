@@ -4,7 +4,7 @@ import { Update, Start, Ctx, Hears } from 'nestjs-telegraf';
 export class BotUpdate {
   @Start()
   async onStart(@Ctx() ctx: any) {
-    await ctx.reply('Привет! Это v2 на NestJS.');
+    await ctx.reply('🏠 Главное меню');
   }
 
   @Hears('Купить')
