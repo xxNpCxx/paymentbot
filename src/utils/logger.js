@@ -33,6 +33,10 @@ export const logger = {
   fsm: createLogger("FSM_LOGS", "[FSM]", "\x1b[35m"), // Magenta
   scene: createLogger("FSM_LOGS", "💬 [SCENE]", "\x1b[36m"), // Cyan
 
+  // Комментарии-выводы по шагам логики (включаются COMMENT_LOGS=true)
+  comment: createLogger("COMMENT_LOGS", "🧠 [ВЫВОД]", "\x1b[96m"),
+  inference: createLogger("COMMENT_LOGS", "🧠 [ВЫВОД]", "\x1b[96m"),
+
   // Всегда включенные логи (ошибки, важные события)
   error: (...args) => console.error("\x1b[31m❌ [ERROR]", ...args, "\x1b[0m"),
   info: (...args) => console.log("\x1b[32m✅ [INFO]", ...args, "\x1b[0m"),

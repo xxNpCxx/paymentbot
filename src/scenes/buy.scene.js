@@ -154,6 +154,11 @@ buyScene.on("message:text", async (ctx) => {
     try {
       priceUsdt = await getCryptoToUsdt(currency);
       usdtRub = await getUsdtToRub();
+      logger.comment(
+        "Курсы получены",
+        `BTC/USDT=${priceUsdt}, USDT/RUB=${usdtRub} — считаем промежуточные суммы`,
+        { currency },
+      );
       if (isRub) {
         // Пользователь ввёл сумму в рублях — пересчитываем в криптовалюту
         cryptoAmount = Math.round((amount / (priceUsdt * usdtRub)) * 1e8) / 1e8;
@@ -179,8 +184,20 @@ buyScene.on("message:text", async (ctx) => {
       await ctx.reply(
         "Минимальная сумма покупки — 1500 RUB (без учёта наценки). Введите сумму больше.",
       );
+      logger.comment(
+        "Проверка минимума",
+        "Сумма меньше 1500 RUB — останавливаемся",
+        { totalRub },
+      );
       return;
     }
+    logger.comment(
+      "Промежуточный расчёт",
+      isRub
+        ? `На ${totalRub} RUB это ~${cryptoAmount} ${currency} (без наценок)`
+        : `${cryptoAmount} ${currency} ~ ${totalRub} RUB (без наценок)`,
+      { priceUsdt, usdtRub },
+    );
     ctx.session.buy = {
       ...ctx.session.buy,
       amount: cryptoAmount,
@@ -197,6 +214,18 @@ buyScene.on("message:text", async (ctx) => {
       ? `Вы хотите купить на ${totalRub} RUB. Это ${cryptoAmount} ${currency}.`
       : `Вы хотите купить ${cryptoAmount} ${currency}. Это ${totalRub} RUB.`;
     const commissionPercent = await getCommissionPercent();
+    logger.comment(
+      "Применение наценок",
+      `BTC +${Math.round(commissionPercent * 100)}%, Rapira +5% — считаем итог`,
+      {
+        calcRub: calcTotalRub(
+          cryptoAmount,
+          priceUsdt,
+          usdtRub,
+          commissionPercent,
+        ),
+      },
+    );
     await ctx.reply(
       infoMsg +
         `\nКурс обмена: ${cryptoAmount} ${currency} = ${calcTotalRub(cryptoAmount, priceUsdt, usdtRub, commissionPercent)})`,

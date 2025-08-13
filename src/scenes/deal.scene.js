@@ -156,6 +156,11 @@ dealScene.hears(/.*/, async (ctx) => {
       try {
         priceUsdt = await getCryptoToUsdt(currency);
         usdtRub = await getUsdtToRub();
+        logger.comment(
+          "Курсы получены",
+          `BTC/USDT=${priceUsdt}, USDT/RUB=${usdtRub} — считаем промежуточные суммы`,
+          { currency },
+        );
         if (isRub) {
           cryptoAmount =
             Math.round((amount / (priceUsdt * usdtRub)) * 1e8) / 1e8;
@@ -182,8 +187,21 @@ dealScene.hears(/.*/, async (ctx) => {
         await ctx.reply(
           "Минимальная сумма покупки — 1500 RUB (без учёта наценки). Введите сумму больше.",
         );
+        logger.comment(
+          "Проверка минимума",
+          "Сумма меньше 1500 RUB — останавливаемся",
+          { totalRub },
+        );
         return;
       }
+
+      logger.comment(
+        "Промежуточный расчёт",
+        isRub
+          ? `На ${totalRub} RUB это ~${cryptoAmount} ${currency} (без наценок)`
+          : `${cryptoAmount} ${currency} ~ ${totalRub} RUB (без наценок)`,
+        { priceUsdt, usdtRub },
+      );
 
       ctx.session.deal = {
         ...ctx.session.deal,
@@ -203,6 +221,18 @@ dealScene.hears(/.*/, async (ctx) => {
         : `Вы хотите купить ${cryptoAmount} ${currency}. Это ${totalRub} RUB.`;
 
       const commissionPercent = await getCommissionPercent();
+      logger.comment(
+        "Применение наценок",
+        `BTC +${Math.round(commissionPercent * 100)}%, Rapira +5% — считаем итог`,
+        {
+          calcRub: calcTotalRub(
+            cryptoAmount,
+            priceUsdt,
+            usdtRub,
+            commissionPercent,
+          ),
+        },
+      );
       await ctx.reply(
         infoMsg +
           `\nКурс обмена: ${cryptoAmount} ${currency} = ${calcTotalRub(cryptoAmount, priceUsdt, usdtRub, commissionPercent)} RUB`,
@@ -221,6 +251,11 @@ dealScene.hears(/.*/, async (ctx) => {
 
       // Валидация кошелька
       if (!validateWalletAddress(currency, wallet)) {
+        logger.comment(
+          "Проверка кошелька",
+          "Адрес не прошёл валидацию для выбранной валюты",
+          { currency, wallet },
+        );
         analytics.trackError(userId, new Error("Невалидный адрес кошелька"), {
           step: "wallet",
           currency,
@@ -232,6 +267,10 @@ dealScene.hears(/.*/, async (ctx) => {
         );
         return;
       }
+      logger.comment("Проверка кошелька", "Адрес валиден — продолжаем", {
+        currency,
+        wallet,
+      });
 
       ctx.session.deal.wallet = wallet;
       ctx.scene.state.step = "confirm";
