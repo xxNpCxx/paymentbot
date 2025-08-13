@@ -5,7 +5,7 @@ services:
     env: node
     rootDirectory: v2
     branch: v2
-    preDeployCommand: node ../src/migrate.js
+    preDeployCommand: 'npm ci --prefix .. --omit=dev && cd .. && node src/migrate.js'
     buildCommand: npm ci --include=dev && npm run build
     startCommand: node dist/main.js
     healthCheckPath: /health
@@ -29,7 +29,7 @@ services:
       - key: MIXPANEL_TOKEN
         sync: false
       - key: WEBHOOK_URL
-        value: https://tgpaybot.onrender.com
+        sync: false
       - key: LOG_LEVEL
         value: info
     autoDeploy: true

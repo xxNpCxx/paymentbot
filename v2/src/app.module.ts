@@ -10,7 +10,7 @@ import { HealthController } from './health.controller';
       launchOptions: {
         webhook: {
           domain:
-            process.env.WEBHOOK_URL || process.env.RENDER_EXTERNAL_URL || '',
+            process.env.RENDER_EXTERNAL_URL || process.env.WEBHOOK_URL || '',
           hookPath: '/webhook',
         },
       },
