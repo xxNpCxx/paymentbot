@@ -5,6 +5,7 @@ services:
     env: node
     rootDirectory: v2
     branch: v2
+    preDeployCommand: node ../src/migrate.js
     buildCommand: npm ci --include=dev && npm run build
     startCommand: node dist/main.js
     healthCheckPath: /health
