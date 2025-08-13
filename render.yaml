@@ -1,12 +1,13 @@
 services:
   # Основное веб-сервис приложение
-  - type: worker
+  - type: web
     name: tgpaybot
     env: node
     rootDirectory: v2
     branch: v2
     buildCommand: npm ci --include=dev && npm run build
     startCommand: node dist/main.js
+    healthCheckPath: /health
     envVars:
       - key: NODE_VERSION
         value: 22.17.1
