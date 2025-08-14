@@ -2,6 +2,7 @@ import { Action, Ctx, Hears, Update } from 'nestjs-telegraf';
 import { DealsService, DealStatus } from '../deals/deals.service';
 import { PricingService } from '../pricing/pricing.service';
 import { SettingsService } from '../settings/settings.service';
+import { KeyboardsService } from '../keyboards/keyboards.service';
 
 @Update()
 export class BuyUpdate {
@@ -9,16 +10,26 @@ export class BuyUpdate {
     private readonly deals: DealsService,
     private readonly pricing: PricingService,
     private readonly settings: SettingsService,
+    private readonly kb: KeyboardsService,
   ) {}
+
+  @Action(/^buy_(BTC|LTC)$/)
+  async startBuyAction(@Ctx() ctx: any) {
+    await ctx.answerCbQuery();
+    const currency = ctx.match[1];
+    return this.startBuyWithCurrency(ctx, currency);
+  }
 
   @Hears(/^Купить (BTC|LTC)$/)
   async startBuy(@Ctx() ctx: any) {
     const currency = ctx.match[1];
+    return this.startBuyWithCurrency(ctx, currency);
+  }
+
+  private async startBuyWithCurrency(ctx: any, currency: string) {
     const userId = Number(ctx.from.id);
     ctx.session.buy = { step: 'amount', currency };
-    await ctx.reply(
-      `Укажите сумму в ${currency} или в RUB (например: 0.001 или 5000).`,
-    );
+    await ctx.reply(`Укажите сумму в ${currency} или в RUB (например: 0.001 или 5000).`, this.kb.mainReply(false));
   }
 
   @Hears(/^[0-9]+([\.,][0-9]+)?(\s*RUB)?$/)
@@ -34,11 +45,9 @@ export class BuyUpdate {
     const commission = await this.settings.getCommissionPercent();
     const cryptoAmount = isRub ? Math.round((num / (priceUsdt * usdtRub)) * 1e8) / 1e8 : num;
     const fiatAmount = this.pricing.calcTotalRub(cryptoAmount, priceUsdt, usdtRub, commission);
-    if (fiatAmount < 1500) return ctx.reply('Минимальная сумма покупки — 1500 RUB.');
+    if (fiatAmount < 1500) return ctx.reply('Минимальная сумма покупки — 1500 RUB.', this.kb.mainReply(false));
     ctx.session.buy = { ...ctx.session.buy, step: 'wallet', cryptoAmount, fiatAmount };
-    await ctx.reply(
-      `Вы покупаете ${cryptoAmount} ${currency} на сумму ${fiatAmount} RUB.\nТеперь отправьте адрес кошелька ${currency}.`,
-    );
+    await ctx.reply(`Вы покупаете ${cryptoAmount} ${currency} на сумму ${fiatAmount} RUB.\nТеперь отправьте адрес кошелька ${currency}.`, this.kb.mainReply(false));
   }
 
   @Hears(/.*/)
@@ -79,6 +88,14 @@ export class BuyUpdate {
     ctx.session.buy = undefined;
     await ctx.reply(
       `✅ Заявка #${deal.id} создана. Ожидайте инструкции от оператора.\nСумма: ${fiatAmount} RUB\nКошелёк: ${address}`,
+      {
+        reply_markup: {
+          inline_keyboard: [
+            [{ text: '💰 Мои сделки', callback_data: 'user_deals_panel' }],
+            [{ text: '🏠 Главное меню', callback_data: 'main_menu' }],
+          ],
+        },
+      },
     );
   }
 
