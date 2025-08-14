@@ -13,6 +13,7 @@ import { AutoCancelModule } from './auto-cancel/auto-cancel.module';
 import { ReferralUpdate } from './updates/referral.update';
 import { KeyboardsModule } from './keyboards/keyboards.module';
 import { MenuModule } from './menu/menu.module';
+import { OperatorModule } from './operator/operator.module';
 import { DealsUpdate } from './updates/deals.update';
 import { BuyUpdate } from './updates/buy.update';
 
@@ -28,6 +29,7 @@ import { BuyUpdate } from './updates/buy.update';
     AutoCancelModule,
     KeyboardsModule,
     MenuModule,
+    OperatorModule,
     TelegrafModule.forRoot({
       token: process.env.BOT_TOKEN || '',
       launchOptions: {
