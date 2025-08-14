@@ -17,6 +17,16 @@ async function bootstrap() {
   app.use(hookPath, express.json({ limit: '1mb' }), async (req: any, res: any) => {
     try {
       console.log('[webhook] update received');
+      // Подробное логирование апдейта
+      try {
+        const upd = req.body || {};
+        const type = upd.update_id ? (upd.message ? 'message' : (upd.callback_query ? 'callback_query' : 'other')) : 'unknown';
+        const userId = upd.message?.from?.id || upd.callback_query?.from?.id;
+        const username = upd.message?.from?.username || upd.callback_query?.from?.username;
+        const text = upd.message?.text;
+        const cb = upd.callback_query?.data;
+        console.log('[webhook] type:', type, 'userId:', userId, 'username:', username, 'text:', text, 'callback:', cb);
+      } catch {}
       await (bot as any).handleUpdate(req.body);
       res.status(200).send('OK');
     } catch (err) {

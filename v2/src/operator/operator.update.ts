@@ -23,8 +23,9 @@ export class OperatorUpdate {
     return (await this.settings.checkRole(userId, 'operator')) || isAdmin || isOwner;
   }
 
-  @Hears(['👨‍💼 Панель управления', 'Панель управления'])
+  @Hears(/^(?:👨‍💼\s*)?Панель управления$/i)
   async onPanel(@Ctx() ctx: any) {
+    console.log('[operator] onPanel hears text:', ctx.message?.text, 'from:', ctx.from?.id, ctx.from?.username);
     if (!(await this.isOperator(ctx))) {
       await ctx.reply('❌ У вас нет прав оператора');
       return;
@@ -47,17 +48,20 @@ export class OperatorUpdate {
   // Дополнительные триггеры открытия панели
   @Action('operator_panel')
   async onPanelAction(@Ctx() ctx: any) {
+    console.log('[operator] onPanel action:', ctx.callbackQuery?.data, 'from:', ctx.from?.id);
     await ctx.answerCbQuery();
     return this.onPanel(ctx);
   }
 
   @Command('operator')
   async onPanelCommand(@Ctx() ctx: any) {
+    console.log('[operator] onPanel command /operator from:', ctx.from?.id);
     return this.onPanel(ctx);
   }
 
   @Hears(/панель\s*управ/i)
   async onPanelRegex(@Ctx() ctx: any) {
+    console.log('[operator] onPanel regex text:', ctx.message?.text);
     return this.onPanel(ctx);
   }
 

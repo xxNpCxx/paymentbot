@@ -34,6 +34,7 @@ export class BuyUpdate {
 
   @Hears(/^[0-9]+([\.,][0-9]+)?(\s*RUB)?$/)
   async amountInput(@Ctx() ctx: any) {
+    console.log('[buy] amountInput text:', ctx.message?.text, 'user:', ctx.from?.id);
     if (!ctx.session?.buy || ctx.session.buy.step !== 'amount') return;
     const currency = ctx.session.buy.currency;
     const raw = String(ctx.message.text).trim();
@@ -52,6 +53,7 @@ export class BuyUpdate {
 
   @Hears(/.*/)
   async walletInput(@Ctx() ctx: any) {
+    console.log('[buy] walletInput text:', ctx.message?.text, 'user:', ctx.from?.id);
     if (!ctx.session?.buy || ctx.session.buy.step !== 'wallet') return;
     const currency = ctx.session.buy.currency as string;
     const address = String(ctx.message.text).trim();
