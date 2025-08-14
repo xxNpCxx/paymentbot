@@ -19,7 +19,8 @@
     "dotenv": "^16.4.5",
     "pg": "^8.16.3",
     "mixpanel": "^0.18.1",
-    "axios": "^1.7.7"
+    "axios": "^1.7.7",
+    "ioredis": "^5.4.1"
   },
   "devDependencies": {
     "typescript": "^5.9.2",

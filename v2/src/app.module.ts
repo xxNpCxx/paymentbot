@@ -16,6 +16,7 @@ import { KeyboardsModule } from './keyboards/keyboards.module';
 import { MenuModule } from './menu/menu.module';
 import { OperatorModule } from './operator/operator.module';
 import { PricingModule } from './pricing/pricing.module';
+import { RedisModule } from './redis/redis.module';
 import { DealsUpdate } from './updates/deals.update';
 import { BuyUpdate } from './updates/buy.update';
 
@@ -32,6 +33,7 @@ import { BuyUpdate } from './updates/buy.update';
     KeyboardsModule,
     MenuModule,
     OperatorModule,
+    RedisModule,
     PricingModule,
     TelegrafModule.forRoot({
       token: process.env.BOT_TOKEN || '',

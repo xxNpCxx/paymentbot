@@ -1,8 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import axios from 'axios';
+import { REDIS_TOKEN } from '../redis/redis.module';
 
 @Injectable()
 export class PricingService {
+  constructor(@Inject(REDIS_TOKEN) private readonly redis: any) {}
   private coingeckoCache: Record<string, number> | null = null;
   private coingeckoTs = 0;
   private readonly COINGECKO_TTL = 30_000;
@@ -16,6 +18,19 @@ export class PricingService {
   private async getAllCryptoToUsdt(): Promise<Record<string, number>> {
     const now = Date.now();
     if (this.coingeckoCache && now - this.coingeckoTs < this.COINGECKO_TTL) return this.coingeckoCache;
+    // Попробуем взять из Redis
+    const redisKey = 'price:coingecko:BTC_LTC_USD';
+    if (this.redis) {
+      const cached = await this.redis.get(redisKey);
+      if (cached) {
+        try {
+          const parsed = JSON.parse(cached);
+          this.coingeckoCache = parsed;
+          this.coingeckoTs = now;
+          return parsed;
+        } catch {}
+      }
+    }
     const url = 'https://api.coingecko.com/api/v3/simple/price';
     const symbols = ['btc', 'ltc'];
     const params = { vs_currencies: 'usd', ids: symbols.join(',') } as any;
@@ -27,6 +42,7 @@ export class PricingService {
       if (typeof data.litecoin?.usd === 'number') result['LTC'] = Number(data.litecoin.usd);
       this.coingeckoCache = result;
       this.coingeckoTs = Date.now();
+      if (this.redis) await this.redis.set(redisKey, JSON.stringify(result), 'EX', Math.floor(this.COINGECKO_TTL / 1000));
       return result;
     } catch (e) {
       // Fallback на кэш при rate limit 429
@@ -41,6 +57,18 @@ export class PricingService {
   async getUsdtToRub(): Promise<number> {
     const now = Date.now();
     if (this.rapiraCache && now - this.rapiraTs < this.RAPIRA_TTL) return this.rapiraCache;
+    const redisKey = 'price:rapira:USDT_RUB';
+    if (this.redis) {
+      const cached = await this.redis.get(redisKey);
+      if (cached) {
+        const val = Number(cached);
+        if (!Number.isNaN(val)) {
+          this.rapiraCache = val;
+          this.rapiraTs = now;
+          return val;
+        }
+      }
+    }
     const url = 'https://api.rapira.net/open/market/rates';
     try {
       const { data } = await axios.get(url, { timeout: 10_000 });
@@ -49,6 +77,7 @@ export class PricingService {
       if (!usdt || typeof usdt.askPrice !== 'number') throw new Error('Некорректный ответ Rapira');
       this.rapiraCache = Number(usdt.askPrice);
       this.rapiraTs = Date.now();
+      if (this.redis) await this.redis.set(redisKey, String(this.rapiraCache), 'EX', Math.floor(this.RAPIRA_TTL / 1000));
       return this.rapiraCache;
     } catch (e) {
       if (this.rapiraCache) return this.rapiraCache;
