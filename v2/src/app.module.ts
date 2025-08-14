@@ -14,6 +14,7 @@ import { ReferralUpdate } from './updates/referral.update';
 import { KeyboardsModule } from './keyboards/keyboards.module';
 import { MenuModule } from './menu/menu.module';
 import { DealsUpdate } from './updates/deals.update';
+import { BuyUpdate } from './updates/buy.update';
 
 @Module({
   imports: [
@@ -38,7 +39,7 @@ import { DealsUpdate } from './updates/deals.update';
       },
     }),
   ],
-  providers: [BotUpdate, ReferralUpdate, DealsUpdate],
+  providers: [BotUpdate, ReferralUpdate, DealsUpdate, BuyUpdate],
   controllers: [HealthController],
 })
 export class AppModule {}
