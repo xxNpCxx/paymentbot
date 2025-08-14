@@ -1,0 +1,32 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { PG_POOL } from '../database/database.module';
+
+@Injectable()
+export class ReferralsService {
+  constructor(@Inject(PG_POOL) private readonly pool: any) {}
+
+  async addReferral(referrerId: number, referredId: number): Promise<boolean> {
+    if (referrerId === referredId) return false;
+    try {
+      await this.pool.query(
+        'INSERT INTO referrals (referrer_id, referred_id) VALUES ($1, $2) ON CONFLICT DO NOTHING',
+        [referrerId, referredId],
+      );
+      return true;
+    } catch (err) {
+      console.error('[referrals] addReferral error:', err);
+      return false;
+    }
+  }
+
+  async getReferralCount(referrerId: number): Promise<number> {
+    const res = await this.pool.query('SELECT COUNT(*) FROM referrals WHERE referrer_id = $1', [referrerId]);
+    return Number(res.rows[0].count);
+  }
+
+  getReferralLink(botUsername: string, userId: number): string {
+    return `https://t.me/${botUsername}?start=${userId}`;
+  }
+}
+
+

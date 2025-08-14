@@ -2,9 +2,29 @@ import { Module } from '@nestjs/common';
 import { TelegrafModule } from 'nestjs-telegraf';
 import { BotUpdate } from './updates/bot.update';
 import { HealthController } from './health.controller';
+import { DatabaseModule } from './database/database.module';
+import { SettingsModule } from './settings/settings.module';
+import { UsersModule } from './users/users.module';
+import { DealsModule } from './deals/deals.module';
+import { ReferralsModule } from './referrals/referrals.module';
+import { ReferralEarningsModule } from './referral-earnings/referral-earnings.module';
+import { AnalyticsModule } from './analytics/analytics.module';
+import { AutoCancelModule } from './auto-cancel/auto-cancel.module';
+import { KeyboardsModule } from './keyboards/keyboards.module';
+import { MenuModule } from './menu/menu.module';
 
 @Module({
   imports: [
+    DatabaseModule,
+    SettingsModule,
+    UsersModule,
+    DealsModule,
+    ReferralsModule,
+    ReferralEarningsModule,
+    AnalyticsModule,
+    AutoCancelModule,
+    KeyboardsModule,
+    MenuModule,
     TelegrafModule.forRoot({
       token: process.env.BOT_TOKEN || '',
       launchOptions: {
