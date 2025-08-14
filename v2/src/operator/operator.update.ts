@@ -1,4 +1,4 @@
-import { Action, Ctx, Hears, On, Update } from 'nestjs-telegraf';
+import { Action, Command, Ctx, Hears, On, Update } from 'nestjs-telegraf';
 import { SettingsService } from '../settings/settings.service';
 import { KeyboardsService } from '../keyboards/keyboards.service';
 import { Inject } from '@nestjs/common';
@@ -42,6 +42,23 @@ export class OperatorUpdate {
         ],
       },
     });
+  }
+
+  // Дополнительные триггеры открытия панели
+  @Action('operator_panel')
+  async onPanelAction(@Ctx() ctx: any) {
+    await ctx.answerCbQuery();
+    return this.onPanel(ctx);
+  }
+
+  @Command('operator')
+  async onPanelCommand(@Ctx() ctx: any) {
+    return this.onPanel(ctx);
+  }
+
+  @Hears(/панель\s*управ/i)
+  async onPanelRegex(@Ctx() ctx: any) {
+    return this.onPanel(ctx);
   }
 
   // --- Статистика ---
