@@ -11,10 +11,7 @@ export class BotUpdate {
     await this.menu.sendMainMenu(ctx);
   }
 
-  @On('message')
-  async onAny(@Ctx() ctx: any) {
-    await this.users.upsertFromContext(ctx);
-  }
+  // Убираем глобальный перехват всех сообщений, чтобы не блокировать другие @Hears
 
   @Hears('💰 Мои сделки')
   async onMyDeals(@Ctx() ctx: any) {
@@ -23,6 +20,7 @@ export class BotUpdate {
 
   @Hears(['🏠 Главное меню', 'Главное меню'])
   async onMainMenu(@Ctx() ctx: any) {
+    await this.users.upsertFromContext(ctx);
     await this.menu.sendMainMenu(ctx);
   }
 
