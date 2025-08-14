@@ -108,6 +108,28 @@ export class ReferralEarningsService {
     );
     return res.rows;
   }
+
+  async getPendingForReferrer(referrerId: number) {
+    const res = await this.pool.query(
+      `SELECT * FROM referral_earnings WHERE referrer_id = $1 AND status = 'PENDING' ORDER BY created_at ASC`,
+      [referrerId],
+    );
+    return res.rows;
+  }
+
+  async payAllPendingForReferrer(referrerId: number) {
+    const pending = await this.getPendingForReferrer(referrerId);
+    let paidCount = 0;
+    let totalAmount = 0;
+    for (const earning of pending) {
+      try {
+        const updated = await this.markEarningAsPaid(earning.id, referrerId);
+        paidCount++;
+        totalAmount += Number(updated.commission_amount);
+      } catch {}
+    }
+    return { paidCount, totalAmount };
+  }
 }
 
 

@@ -16,6 +16,11 @@ export class BotUpdate {
     await this.users.upsertFromContext(ctx);
   }
 
+  @Hears('💰 Мои сделки')
+  async onMyDeals(@Ctx() ctx: any) {
+    await ctx.reply('Раздел Мои сделки в разработке в v2.');
+  }
+
   @Hears('🏠 Главное меню')
   async onMainMenu(@Ctx() ctx: any) {
     await this.menu.sendMainMenu(ctx);

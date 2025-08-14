@@ -55,6 +55,31 @@ export class ReferralUpdate {
       await ctx.reply(`❌ Ошибка: ${e.message || 'не удалось выплатить'}`);
     }
   }
+
+  @Hears(/^pay_earnings_(\d+)$/)
+  async payAll(@Ctx() ctx: any) {
+    const userId = String(ctx.from.id);
+    const isOwner = await this.settings.checkRole(userId, 'owner');
+    const isAdmin = await this.settings.checkRole(userId, 'admin');
+    const isOperator = (await this.settings.checkRole(userId, 'operator')) || isAdmin || isOwner;
+    if (!isOperator) {
+      await ctx.reply('❌ У вас нет прав оператора');
+      return;
+    }
+    const refId = Number(ctx.match[1]);
+    const { paidCount, totalAmount } = await this.earnings.payAllPendingForReferrer(refId);
+    if (paidCount === 0) {
+      await ctx.reply(`❌ У пользователя ${refId} нет невыплаченных начислений.`);
+      return;
+    }
+    await ctx.reply(`✅ Выплачено ${paidCount} начислений на сумму ${totalAmount.toFixed(2)} RUB пользователю ${refId}.`);
+    try {
+      await ctx.telegram.sendMessage(
+        refId,
+        `💰 Все ваши реферальные начисления выплачены!\n\nСумма: ${totalAmount.toFixed(2)} RUB\nКоличество: ${paidCount}`,
+      );
+    } catch {}
+  }
 }
 
 
