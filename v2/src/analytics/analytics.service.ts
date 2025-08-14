@@ -6,7 +6,7 @@ export class AnalyticsService {
   private readonly mp: mixpanel.Mixpanel;
 
   constructor() {
-    const token = process.env.MIXPANEL_TOKEN;
+    const token = process.env.MIXPANEL_TOKEN || '';
     this.mp = mixpanel.init(token);
   }
 

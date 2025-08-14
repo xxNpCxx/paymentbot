@@ -37,8 +37,7 @@ import { MenuModule } from './menu/menu.module';
       },
     }),
   ],
-  providers: [BotUpdate],
+  providers: [BotUpdate, ReferralUpdate],
   controllers: [HealthController],
-  providers: [ReferralUpdate],
 })
 export class AppModule {}
