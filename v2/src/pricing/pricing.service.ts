@@ -32,8 +32,9 @@ export class PricingService {
       }
     }
     const url = 'https://api.coingecko.com/api/v3/simple/price';
-    const symbols = ['btc', 'ltc'];
-    const params = { vs_currencies: 'usd', ids: symbols.join(',') } as any;
+    // CoinGecko ожидает ids проектов, а не тикеры
+    const ids = ['bitcoin', 'litecoin'];
+    const params = { vs_currencies: 'usd', ids: ids.join(',') } as any;
     const headers: Record<string, string> = {};
     try {
       const { data } = await axios.get(url, { params, headers, timeout: 10_000 });
