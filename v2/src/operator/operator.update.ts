@@ -23,7 +23,7 @@ export class OperatorUpdate {
     return (await this.settings.checkRole(userId, 'operator')) || isAdmin || isOwner;
   }
 
-  @Hears('👨‍💼 Панель управления')
+  @Hears(['👨‍💼 Панель управления', 'Панель управления'])
   async onPanel(@Ctx() ctx: any) {
     if (!(await this.isOperator(ctx))) {
       await ctx.reply('❌ У вас нет прав оператора');

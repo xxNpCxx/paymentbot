@@ -20,13 +20,19 @@ export class PricingService {
     const symbols = ['btc', 'ltc'];
     const params = { vs_currencies: 'usd', ids: symbols.join(',') } as any;
     const headers: Record<string, string> = {};
-    const { data } = await axios.get(url, { params, headers, timeout: 10_000 });
-    const result: Record<string, number> = {};
-    if (typeof data.bitcoin?.usd === 'number') result['BTC'] = Number(data.bitcoin.usd);
-    if (typeof data.litecoin?.usd === 'number') result['LTC'] = Number(data.litecoin.usd);
-    this.coingeckoCache = result;
-    this.coingeckoTs = Date.now();
-    return result;
+    try {
+      const { data } = await axios.get(url, { params, headers, timeout: 10_000 });
+      const result: Record<string, number> = {};
+      if (typeof data.bitcoin?.usd === 'number') result['BTC'] = Number(data.bitcoin.usd);
+      if (typeof data.litecoin?.usd === 'number') result['LTC'] = Number(data.litecoin.usd);
+      this.coingeckoCache = result;
+      this.coingeckoTs = Date.now();
+      return result;
+    } catch (e) {
+      // Fallback на кэш при rate limit 429
+      if (this.coingeckoCache) return this.coingeckoCache;
+      throw e;
+    }
   }
 
   private rapiraCache: number | null = null;
@@ -36,13 +42,18 @@ export class PricingService {
     const now = Date.now();
     if (this.rapiraCache && now - this.rapiraTs < this.RAPIRA_TTL) return this.rapiraCache;
     const url = 'https://api.rapira.net/open/market/rates';
-    const { data } = await axios.get(url, { timeout: 10_000 });
-    const arr = data && data.data;
-    const usdt = Array.isArray(arr) ? arr.find((x: any) => x.symbol === 'USDT/RUB') : null;
-    if (!usdt || typeof usdt.askPrice !== 'number') throw new Error('Некорректный ответ Rapira');
-    this.rapiraCache = Number(usdt.askPrice);
-    this.rapiraTs = Date.now();
-    return this.rapiraCache;
+    try {
+      const { data } = await axios.get(url, { timeout: 10_000 });
+      const arr = data && data.data;
+      const usdt = Array.isArray(arr) ? arr.find((x: any) => x.symbol === 'USDT/RUB') : null;
+      if (!usdt || typeof usdt.askPrice !== 'number') throw new Error('Некорректный ответ Rapira');
+      this.rapiraCache = Number(usdt.askPrice);
+      this.rapiraTs = Date.now();
+      return this.rapiraCache;
+    } catch (e) {
+      if (this.rapiraCache) return this.rapiraCache;
+      throw e;
+    }
   }
 
   calcTotalRub(amount: number, priceUsdt: number, usdtRub: number, percent: number) {
