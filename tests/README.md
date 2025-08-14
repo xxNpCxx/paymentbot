@@ -29,7 +29,7 @@ tests/
 ### 2. Моки внешних зависимостей
 - `telegraf` - мокается Telegraf, Scenes, session
 - `pg` - мокается Pool, query, connect
-- `mixpanel` - мокается init, track, people.set
+- `mixpanel` - удалён из проекта
 - `express` - мокается express(), json()
 
 ### 3. Проверка бизнес-логики

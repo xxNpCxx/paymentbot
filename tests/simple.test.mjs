@@ -15,8 +15,6 @@ const telegrafMock = {
 };
 // pg
 const pgMock = { Pool: mockClass };
-// mixpanel
-const mixpanelMock = { init: () => ({ track: mockFn, people: { set: mockFn } }) };
 // express
 const expressMock = () => mockFn;
 expressMock.json = () => mockFn;
@@ -27,7 +25,6 @@ const require = createRequire(import.meta.url);
 require.cache = require.cache || {};
 require.cache['telegraf'] = { exports: telegrafMock };
 require.cache['pg'] = { exports: pgMock };
-require.cache['mixpanel'] = { exports: mixpanelMock };
 require.cache['express'] = { exports: expressMock };
 
 // --- Smoke-тесты импорта ---

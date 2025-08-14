@@ -35,7 +35,7 @@ Telegram бот для обмена криптовалют с реферальн
    BOT_USERNAME=your_bot_username
    OPERATOR_USERNAME=your_operator_username
    OPERATOR_CHAT_ID=your_operator_chat_id
-   MIXPANEL_TOKEN=your_mixpanel_token
+   # MIXPANEL_TOKEN removed
    WEBHOOK_URL=https://your-app-name.onrender.com
    ```
 

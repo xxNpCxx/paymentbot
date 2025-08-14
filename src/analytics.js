@@ -1,23 +1,19 @@
-import mixpanel from 'mixpanel';
+// Mixpanel removed
 import { getCommissionPercent } from './utils/settings.pg.js';
 
 // Класс для работы с аналитикой
 class Analytics {
   constructor() {
     // Инициализация Mixpanel внутри класса
-    const mixpanelToken = process.env.MIXPANEL_TOKEN;
-    this.mixpanel = mixpanel.init(mixpanelToken);
+    this.mixpanel = null;
     
     // Проверяем инициализацию
-    if (!this.mixpanel) {
-      console.error('❌ Ошибка инициализации Mixpanel');
-    } else {
-      console.log('✅ Mixpanel инициализирован успешно');
-    }
+    console.log('Analytics stub active');
     
     // Защищаем метод track от undefined событий
-    const originalTrack = this.mixpanel.track;
-    this.mixpanel.track = (eventName, properties) => {
+      const originalTrack = (..._args) => {};
+      this.mixpanel = { track: originalTrack, people: { set: () => {} }, increment: () => {} };
+      this.mixpanel.track = (eventName, properties) => {
       // Проверяем все возможные случаи undefined
       if (!eventName || 
           eventName === 'undefined' || 
@@ -43,11 +39,11 @@ class Analytics {
           }
         };
         
-        return originalTrack.call(this.mixpanel, errorEvent.event, errorEvent.properties);
+        return originalTrack(errorEvent.event, errorEvent.properties);
       }
       
       // Если все нормально, отправляем событие
-      return originalTrack.call(this.mixpanel, eventName, properties);
+      return originalTrack(eventName, properties);
     };
   }
 
@@ -75,7 +71,7 @@ class Analytics {
         console.warn(`⚠️ Не удалось установить distinct_id для user_id: ${properties.user_id}`);
       }
       
-      this.mixpanel.track(eventName, eventProperties);
+      // no-op
       console.log(`✅ Analytics отправлено: ${eventName} с distinct_id: ${eventProperties.distinct_id || 'нет'}`);
     } catch (error) {
       console.error('❌ Ошибка отправки аналитики:', error);

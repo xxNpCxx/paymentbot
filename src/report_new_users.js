@@ -10,7 +10,7 @@ const bot = new Telegraf(BOT_TOKEN);
 async function getNewUsersCount(date) {
   const from_date = date;
   const to_date = date;
-  const url = `https://eu.mixpanel.com/api/2.0/segmentation`;
+  const url = `https://example.com/analytics-disabled`;
   const params = {
     event: 'new_user',
     from_date,
