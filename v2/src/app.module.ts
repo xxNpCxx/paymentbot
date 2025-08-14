@@ -10,6 +10,7 @@ import { ReferralsModule } from './referrals/referrals.module';
 import { ReferralEarningsModule } from './referral-earnings/referral-earnings.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { AutoCancelModule } from './auto-cancel/auto-cancel.module';
+import { ReferralUpdate } from './updates/referral.update';
 import { KeyboardsModule } from './keyboards/keyboards.module';
 import { MenuModule } from './menu/menu.module';
 
@@ -38,5 +39,6 @@ import { MenuModule } from './menu/menu.module';
   ],
   providers: [BotUpdate],
   controllers: [HealthController],
+  providers: [ReferralUpdate],
 })
 export class AppModule {}

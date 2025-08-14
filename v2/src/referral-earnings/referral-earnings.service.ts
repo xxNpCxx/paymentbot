@@ -53,6 +53,61 @@ export class ReferralEarningsService {
     if (res.rows.length === 0) throw new Error('Начисление не найдено или уже обработано');
     return res.rows[0];
   }
+
+  async getReferralEarnings(referrerId: number, status?: EarningStatus, limit = 50) {
+    let query = 'SELECT * FROM referral_earnings WHERE referrer_id = $1';
+    const values: any[] = [referrerId];
+    let idx = 2;
+    if (status) {
+      query += ` AND status = $${idx++}`;
+      values.push(status);
+    }
+    query += ` ORDER BY created_at DESC LIMIT $${idx}`;
+    values.push(limit);
+    const res = await this.pool.query(query, values);
+    return res.rows;
+  }
+
+  async getReferralEarningsStats(referrerId: number) {
+    const res = await this.pool.query(
+      `SELECT 
+         COUNT(*) as total_earnings,
+         COUNT(CASE WHEN status = 'PENDING' THEN 1 END) as pending_earnings,
+         COUNT(CASE WHEN status = 'PAID' THEN 1 END) as paid_earnings,
+         SUM(CASE WHEN status = 'PENDING' THEN commission_amount ELSE 0 END) as pending_amount,
+         SUM(CASE WHEN status = 'PAID' THEN commission_amount ELSE 0 END) as paid_amount,
+         SUM(commission_amount) as total_amount
+       FROM referral_earnings 
+       WHERE referrer_id = $1`,
+      [referrerId],
+    );
+    return res.rows[0];
+  }
+
+  async markEarningAsPaid(earningId: number, referrerId: number) {
+    const res = await this.pool.query(
+      `UPDATE referral_earnings 
+         SET status = $3, paid_at = NOW()
+       WHERE id = $1 AND referrer_id = $2 AND status = 'PENDING'
+       RETURNING *`,
+      [earningId, referrerId, EarningStatus.PAID],
+    );
+    if (res.rows.length === 0) throw new Error('Начисление не найдено или уже выплачено');
+    return res.rows[0];
+  }
+
+  async getPendingEarnings(limit = 100) {
+    const res = await this.pool.query(
+      `SELECT re.*, u.username, u.first_name
+         FROM referral_earnings re
+         JOIN users u ON re.referrer_id = u.telegram_id
+        WHERE re.status = 'PENDING'
+     ORDER BY re.created_at ASC
+        LIMIT $1`,
+      [limit],
+    );
+    return res.rows;
+  }
 }
 
 
