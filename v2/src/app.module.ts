@@ -13,6 +13,7 @@ import { AutoCancelModule } from './auto-cancel/auto-cancel.module';
 import { ReferralUpdate } from './updates/referral.update';
 import { KeyboardsModule } from './keyboards/keyboards.module';
 import { MenuModule } from './menu/menu.module';
+import { DealsUpdate } from './updates/deals.update';
 
 @Module({
   imports: [
@@ -37,7 +38,7 @@ import { MenuModule } from './menu/menu.module';
       },
     }),
   ],
-  providers: [BotUpdate, ReferralUpdate],
+  providers: [BotUpdate, ReferralUpdate, DealsUpdate],
   controllers: [HealthController],
 })
 export class AppModule {}
