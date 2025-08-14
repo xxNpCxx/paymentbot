@@ -1,0 +1,53 @@
+import { Injectable } from '@nestjs/common';
+import axios from 'axios';
+
+@Injectable()
+export class PricingService {
+  private coingeckoCache: Record<string, number> | null = null;
+  private coingeckoTs = 0;
+  private readonly COINGECKO_TTL = 30_000;
+
+  async getCryptoToUsdt(symbol: string): Promise<number> {
+    const all = await this.getAllCryptoToUsdt();
+    if (!all[symbol]) throw new Error('Нет курса для ' + symbol);
+    return all[symbol];
+  }
+
+  private async getAllCryptoToUsdt(): Promise<Record<string, number>> {
+    const now = Date.now();
+    if (this.coingeckoCache && now - this.coingeckoTs < this.COINGECKO_TTL) return this.coingeckoCache;
+    const url = 'https://api.coingecko.com/api/v3/simple/price';
+    const symbols = ['btc', 'ltc'];
+    const params = { vs_currencies: 'usd', ids: symbols.join(',') } as any;
+    const headers: Record<string, string> = {};
+    const { data } = await axios.get(url, { params, headers, timeout: 10_000 });
+    const result: Record<string, number> = {};
+    if (typeof data.bitcoin?.usd === 'number') result['BTC'] = Number(data.bitcoin.usd);
+    if (typeof data.litecoin?.usd === 'number') result['LTC'] = Number(data.litecoin.usd);
+    this.coingeckoCache = result;
+    this.coingeckoTs = Date.now();
+    return result;
+  }
+
+  private rapiraCache: number | null = null;
+  private rapiraTs = 0;
+  private readonly RAPIRA_TTL = 30_000;
+  async getUsdtToRub(): Promise<number> {
+    const now = Date.now();
+    if (this.rapiraCache && now - this.rapiraTs < this.RAPIRA_TTL) return this.rapiraCache;
+    const url = 'https://api.rapira.net/open/market/rates';
+    const { data } = await axios.get(url, { timeout: 10_000 });
+    const arr = data && data.data;
+    const usdt = Array.isArray(arr) ? arr.find((x: any) => x.symbol === 'USDT/RUB') : null;
+    if (!usdt || typeof usdt.askPrice !== 'number') throw new Error('Некорректный ответ Rapira');
+    this.rapiraCache = Number(usdt.askPrice);
+    this.rapiraTs = Date.now();
+    return this.rapiraCache;
+  }
+
+  calcTotalRub(amount: number, priceUsdt: number, usdtRub: number, percent: number) {
+    return Math.round(amount * priceUsdt * usdtRub * (1 + percent) * 100) / 100;
+  }
+}
+
+

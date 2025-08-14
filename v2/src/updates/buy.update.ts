@@ -1,15 +1,27 @@
 import { Action, Ctx, Hears, Update } from 'nestjs-telegraf';
 import { DealsService, DealStatus } from '../deals/deals.service';
+import { PricingService } from '../pricing/pricing.service';
+import { SettingsService } from '../settings/settings.service';
 
 @Update()
 export class BuyUpdate {
-  constructor(private readonly deals: DealsService) {}
+  constructor(
+    private readonly deals: DealsService,
+    private readonly pricing: PricingService,
+    private readonly settings: SettingsService,
+  ) {}
 
   @Hears(/^Купить (BTC|LTC)$/)
   async startBuy(@Ctx() ctx: any) {
     const currency = ctx.match[1];
     const userId = Number(ctx.from.id);
-    const deal = await this.deals.createDeal(userId, currency, 0, 0, '');
+    // Простейший расчёт стоимости по рынку с комиссией
+    const priceUsdt = await this.pricing.getCryptoToUsdt(currency);
+    const usdtRub = await this.pricing.getUsdtToRub();
+    const commission = await this.settings.getCommissionPercent();
+    const cryptoAmount = 0.001; // заготовка под ввод суммы в будущей версии
+    const fiatAmount = this.pricing.calcTotalRub(cryptoAmount, priceUsdt, usdtRub, commission);
+    const deal = await this.deals.createDeal(userId, currency, cryptoAmount, fiatAmount, '');
     await this.deals.setDealExpiration(deal.id, 15);
     await ctx.reply(`Создана заявка #${deal.id} на покупку ${currency}. Ожидайте инструкций.`);
   }
