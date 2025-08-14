@@ -53,6 +53,29 @@ export class BuyUpdate {
     const { cryptoAmount, fiatAmount } = ctx.session.buy;
     const deal = await this.deals.createDeal(userId, currency, cryptoAmount, fiatAmount, address);
     await this.deals.setDealExpiration(deal.id, 15);
+    // Назначаем первого доступного оператора и оповещаем его
+    try {
+      const operatorIds = await this.settings.getOperatorIds();
+      const operatorId = operatorIds.length ? Number(operatorIds[0]) : null;
+      if (operatorId) {
+        await this.deals.updateDealStatus(deal.id, DealStatus.NEW, { operator_id: operatorId });
+        try {
+          await ctx.telegram.sendMessage(
+            operatorId,
+            `🆕 Новая заявка #${deal.id}\nВалюта: ${currency}\nСумма: ${cryptoAmount} ${currency}\nRUB: ${fiatAmount}\nКошелёк: ${address}`,
+            {
+              reply_markup: {
+                inline_keyboard: [
+                  [{ text: '📝 Инструкции', callback_data: `deal_send_instructions_${deal.id}` }],
+                  [{ text: '✉️ Ответить', callback_data: `reply_deal_${deal.id}` }],
+                  [{ text: '❌ Отменить', callback_data: `deal_operator_cancel_${deal.id}` }],
+                ],
+              },
+            },
+          );
+        } catch {}
+      }
+    } catch {}
     ctx.session.buy = undefined;
     await ctx.reply(
       `✅ Заявка #${deal.id} создана. Ожидайте инструкции от оператора.\nСумма: ${fiatAmount} RUB\nКошелёк: ${address}`,
