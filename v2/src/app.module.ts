@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TelegrafModule } from 'nestjs-telegraf';
+import { session } from 'telegraf';
 import { BotUpdate } from './updates/bot.update';
 import { HealthController } from './health.controller';
 import { DatabaseModule } from './database/database.module';
@@ -41,6 +42,7 @@ import { BuyUpdate } from './updates/buy.update';
           hookPath: '/webhook',
         },
       },
+      middlewares: [session()],
     }),
   ],
   providers: [BotUpdate, ReferralUpdate, DealsUpdate, BuyUpdate],

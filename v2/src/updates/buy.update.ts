@@ -15,15 +15,60 @@ export class BuyUpdate {
   async startBuy(@Ctx() ctx: any) {
     const currency = ctx.match[1];
     const userId = Number(ctx.from.id);
-    // Простейший расчёт стоимости по рынку с комиссией
+    ctx.session.buy = { step: 'amount', currency };
+    await ctx.reply(
+      `Укажите сумму в ${currency} или в RUB (например: 0.001 или 5000).`,
+    );
+  }
+
+  @Hears(/^[0-9]+([\.,][0-9]+)?(\s*RUB)?$/)
+  async amountInput(@Ctx() ctx: any) {
+    if (!ctx.session?.buy || ctx.session.buy.step !== 'amount') return;
+    const currency = ctx.session.buy.currency;
+    const raw = String(ctx.message.text).trim();
+    const isRub = /rub|руб/i.test(raw);
+    const num = Number(raw.replace(/[^0-9.,]/g, '').replace(',', '.'));
+    if (!isFinite(num) || num <= 0) return ctx.reply('Введите корректное число.');
     const priceUsdt = await this.pricing.getCryptoToUsdt(currency);
     const usdtRub = await this.pricing.getUsdtToRub();
     const commission = await this.settings.getCommissionPercent();
-    const cryptoAmount = 0.001; // заготовка под ввод суммы в будущей версии
+    const cryptoAmount = isRub ? Math.round((num / (priceUsdt * usdtRub)) * 1e8) / 1e8 : num;
     const fiatAmount = this.pricing.calcTotalRub(cryptoAmount, priceUsdt, usdtRub, commission);
-    const deal = await this.deals.createDeal(userId, currency, cryptoAmount, fiatAmount, '');
+    if (fiatAmount < 1500) return ctx.reply('Минимальная сумма покупки — 1500 RUB.');
+    ctx.session.buy = { ...ctx.session.buy, step: 'wallet', cryptoAmount, fiatAmount };
+    await ctx.reply(
+      `Вы покупаете ${cryptoAmount} ${currency} на сумму ${fiatAmount} RUB.\nТеперь отправьте адрес кошелька ${currency}.`,
+    );
+  }
+
+  @Hears(/.*/)
+  async walletInput(@Ctx() ctx: any) {
+    if (!ctx.session?.buy || ctx.session.buy.step !== 'wallet') return;
+    const currency = ctx.session.buy.currency as string;
+    const address = String(ctx.message.text).trim();
+    // Простая валидация по валютам
+    const ok = this.validateWallet(currency, address);
+    if (!ok) return ctx.reply('Некорректный адрес кошелька. Введите ещё раз.');
+    const userId = Number(ctx.from.id);
+    const { cryptoAmount, fiatAmount } = ctx.session.buy;
+    const deal = await this.deals.createDeal(userId, currency, cryptoAmount, fiatAmount, address);
     await this.deals.setDealExpiration(deal.id, 15);
-    await ctx.reply(`Создана заявка #${deal.id} на покупку ${currency}. Ожидайте инструкций.`);
+    ctx.session.buy = undefined;
+    await ctx.reply(
+      `✅ Заявка #${deal.id} создана. Ожидайте инструкции от оператора.\nСумма: ${fiatAmount} RUB\nКошелёк: ${address}`,
+    );
+  }
+
+  private validateWallet(currency: string, address: string): boolean {
+    const a = address.trim();
+    switch (currency.toUpperCase()) {
+      case 'BTC':
+        return /^([13][a-km-zA-HJ-NP-Z1-9]{25,34}|bc1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{39,59})$/.test(a);
+      case 'LTC':
+        return /^([LM3][a-km-zA-HJ-NP-Z1-9]{26,33}|ltc1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{39,59})$/.test(a);
+      default:
+        return false;
+    }
   }
 
   // Пользователь подтвердил оплату
