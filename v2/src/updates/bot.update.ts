@@ -16,8 +16,8 @@ export class BotUpdate {
     await this.users.upsertFromContext(ctx);
   }
 
-  @Hears('Купить')
-  async onBuy(@Ctx() ctx: any) {
-    await ctx.reply('Сцены будут добавлены позже.');
+  @Hears('🏠 Главное меню')
+  async onMainMenu(@Ctx() ctx: any) {
+    await this.menu.sendMainMenu(ctx);
   }
 }
