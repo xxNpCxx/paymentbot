@@ -1,4 +1,4 @@
-import { Update, Start, Ctx, Hears, On } from 'nestjs-telegraf';
+import { Update, Start, Ctx, Hears, On, Action } from 'nestjs-telegraf';
 import { UsersService } from '../users/users.service';
 import { MenuService } from '../menu/menu.service';
 
@@ -21,8 +21,14 @@ export class BotUpdate {
     await ctx.reply('Раздел Мои сделки в разработке в v2.');
   }
 
-  @Hears('🏠 Главное меню')
+  @Hears(['🏠 Главное меню', 'Главное меню'])
   async onMainMenu(@Ctx() ctx: any) {
+    await this.menu.sendMainMenu(ctx);
+  }
+
+  @Action('main_menu')
+  async onMainMenuAction(@Ctx() ctx: any) {
+    await ctx.answerCbQuery();
     await this.menu.sendMainMenu(ctx);
   }
 }
