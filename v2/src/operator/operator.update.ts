@@ -65,6 +65,15 @@ export class OperatorUpdate {
     return this.onPanel(ctx);
   }
 
+  // Последний барьер: если кто-то ещё обрабатывает, явно перехватим кнопку
+  @On('text')
+  async onAnyText(@Ctx() ctx: any) {
+    const txt = String(ctx.message?.text || '');
+    if (/Панель управления/i.test(txt)) {
+      return this.onPanel(ctx);
+    }
+  }
+
   // --- Статистика ---
   @Action('operator_stats')
   async stats(@Ctx() ctx: any) {

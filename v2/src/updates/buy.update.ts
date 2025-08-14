@@ -51,10 +51,14 @@ export class BuyUpdate {
     await ctx.reply(`Вы покупаете ${cryptoAmount} ${currency} на сумму ${fiatAmount} RUB.\nТеперь отправьте адрес кошелька ${currency}.`, this.kb.mainReply(false));
   }
 
-  @Hears(/.*/)
+  // Принимаем только "похожие на адрес" строки: без пробелов и длиной >=10
+  @Hears(/^\S{10,}$/)
   async walletInput(@Ctx() ctx: any) {
     console.log('[buy] walletInput text:', ctx.message?.text, 'user:', ctx.from?.id);
     if (!ctx.session?.buy || ctx.session.buy.step !== 'wallet') return;
+    // Если пользователь нажал системные кнопки, не перехватываем
+    const t = String(ctx.message.text || '');
+    if (/Панель управления/i.test(t) || /Главное меню/i.test(t)) return;
     const currency = ctx.session.buy.currency as string;
     const address = String(ctx.message.text).trim();
     // Простая валидация по валютам
