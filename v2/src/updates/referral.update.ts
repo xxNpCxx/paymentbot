@@ -1,4 +1,4 @@
-import { Ctx, Hears, Update, Action } from 'nestjs-telegraf';
+import { Ctx, Hears, Update, Action, Command } from 'nestjs-telegraf';
 import { ReferralEarningsService } from '../referral-earnings/referral-earnings.service';
 import { SettingsService } from '../settings/settings.service';
 import { ReferralsService } from '../referrals/referrals.service';
@@ -53,6 +53,17 @@ export class ReferralUpdate {
       } catch {}
     } catch (e: any) {
       await ctx.reply(`❌ Ошибка: ${e.message || 'не удалось выплатить'}`);
+    }
+  }
+
+  // Обработка через команду /pay_earning_123
+  @Command(/pay_earning_(\d+)/)
+  async payEarningCmd(@Ctx() ctx: any) {
+    // Проксируем в тот же обработчик
+    const match = ctx.match as RegExpMatchArray | undefined;
+    if (match) {
+      (ctx as any).match = match;
+      return this.payEarning(ctx);
     }
   }
 

@@ -56,9 +56,9 @@ export class BuyUpdate {
   async walletInput(@Ctx() ctx: any) {
     console.log('[buy] walletInput text:', ctx.message?.text, 'user:', ctx.from?.id);
     if (!ctx.session?.buy || ctx.session.buy.step !== 'wallet') return;
-    // Если пользователь нажал системные кнопки, не перехватываем
+    // Если пользователь нажал системные кнопки или ввёл команду, не перехватываем
     const t = String(ctx.message.text || '');
-    if (/Панель управления/i.test(t) || /Главное меню/i.test(t)) return;
+    if (/^\//.test(t) || /Панель управления/i.test(t) || /Главное меню/i.test(t)) return;
     const currency = ctx.session.buy.currency as string;
     const address = String(ctx.message.text).trim();
     // Простая валидация по валютам
