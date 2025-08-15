@@ -475,13 +475,10 @@ console.log('=== DIAGNOSTICS END ===');
 
 // Глобальный логгер всех update
 bot.use(async (ctx, next) => {
-  console.log('[DIAG] update:', JSON.stringify(ctx.update));
   console.log('[DIAG] updateType:', ctx.updateType);
-  if (ctx.message) console.log('[DIAG] ctx.message:', ctx.message);
   if (ctx.startPayload) console.log('[DIAG] ctx.startPayload:', ctx.startPayload);
-  if (ctx.session) console.log('[DIAG] ctx.session:', ctx.session);
-  if (ctx.from) console.log('[DIAG] ctx.from:', ctx.from);
-  if (ctx.chat) console.log('[DIAG] ctx.chat:', ctx.chat);
+  if (ctx.from) console.log('[DIAG] ctx.from.id:', ctx.from.id, 'username:', ctx.from.username);
+  if (ctx.chat) console.log('[DIAG] ctx.chat.id:', ctx.chat.id, 'type:', ctx.chat.type);
   return next();
 });
 
@@ -638,7 +635,7 @@ bot.command('users', async (ctx) => {
     let message = '👥 Список пользователей:\n\n';
     users.forEach((user, index) => {
       const displayName = user.username ? `@${user.username}` : `${user.first_name || 'Пользователь'} ${user.last_name || ''}`.trim();
-      const roles = user.roles || 'user';
+      const roles = Array.isArray(user.roles) ? user.roles.join(', ') : (user.roles || 'user');
       const lastActive = user.last_active ? new Date(user.last_active).toLocaleDateString('ru-RU') : 'Неизвестно';
       
       message += `${index + 1}. ${displayName}\n`;
@@ -747,13 +744,10 @@ bot.command(/^refresh_(\d+)$/, async (ctx) => {
 // Перемещённый обработчик текста — ДОЛЖЕН быть после всех команд!
 bot.on('text', async (ctx, next) => {
   console.log('[DEBUG] Любой текст:', ctx.message.text, ctx.from?.id, ctx.from?.username);
-  console.log('[DIAG] ctx:', ctx);
-  console.log('[DIAG] ctx.message:', ctx.message);
   console.log('[DIAG] ctx.updateType:', ctx.updateType);
   console.log('[DIAG] ctx.startPayload:', ctx.startPayload);
-  console.log('[DIAG] ctx.session:', ctx.session);
-  console.log('[DIAG] ctx.from:', ctx.from);
-  console.log('[DIAG] ctx.chat:', ctx.chat);
+  console.log('[DIAG] ctx.from.id:', ctx.from?.id);
+  console.log('[DIAG] ctx.chat.id:', ctx.chat?.id);
   if (ctx.message && typeof ctx.message.text === 'string' && ctx.message.text.startsWith('/start')) {
     console.log('[DEBUG] /start обработан вручную через on(text), user:', ctx.from?.id, ctx.from?.username);
     await handleStart(ctx);

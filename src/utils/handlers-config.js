@@ -79,7 +79,7 @@ const commandHandlers = {
         let message = '👥 Список пользователей:\n\n';
         users.forEach((user, index) => {
           const displayName = user.username ? `@${user.username}` : `${user.first_name || 'Пользователь'} ${user.last_name || ''}`.trim();
-          const roles = user.roles || 'user';
+          const roles = Array.isArray(user.roles) ? user.roles.join(', ') : (user.roles || 'user');
           const lastActive = user.last_active ? new Date(user.last_active).toLocaleDateString('ru-RU') : 'Неизвестно';
           
           message += `${index + 1}. ${displayName}\n`;
