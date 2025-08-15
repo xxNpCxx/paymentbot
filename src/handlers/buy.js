@@ -5,6 +5,7 @@ import { getOperatorChatId, isOperator } from '../operator-utils.js';
 import analytics from '../analytics.js';
 import { getCryptoToUsdt, getUsdtToRub, validateAmount, calcTotalRub, validateWalletAddress } from '../crypto-utils.js';
 import { getCommissionPercent } from '../utils/settings.pg.js';
+import { sendExchangeStartImage, sendPaymentInstructionsImage } from '../utils/exchange-images.js';
 
 export const buyScene = new Scenes.BaseScene('buy');
 
@@ -28,6 +29,10 @@ buyScene.enter(async (ctx) => {
   analytics.trackPurchaseStep(userId, 'enter', currency);
   
   await ctx.editMessageText?.(`Вы выбрали: ${currency}`);
+  
+  // Отправляем картинку начала обмена
+  await sendExchangeStartImage(ctx, currency, '...', '...');
+  
   await ctx.reply(
     `Укажите сумму в ${currency} или же RUB:\nПример: 0.001 или 0,001 или 5030`,
     mainReplyMenu(isOperator(ctx) || ctx.from.id === 161693997)
@@ -190,8 +195,12 @@ buyScene.action('buy_pay', async (ctx) => {
   
   await ctx.answerCbQuery();
   ctx.scene.state.step = 'wallet';
-  await ctx.editMessageText?.('Скопируйте и отправьте боту свой кошелек ' + ctx.session.buy.currency);
-  await ctx.reply('Введите адрес кошелька:', mainReplyMenu(isOperator(ctx) || ctx.from.id === 161693997));
+      await ctx.editMessageText?.('Скопируйте и отправьте боту свой кошелек ' + ctx.session.buy.currency);
+    
+    // Отправляем картинку с инструкциями по оплате
+    await sendPaymentInstructionsImage(ctx, 'pending', ctx.session.buy.currency, ctx.session.buy.amount, ctx.session.buy.totalRub, '...');
+    
+    await ctx.reply('Введите адрес кошелька:', mainReplyMenu(isOperator(ctx) || ctx.from.id === 161693997));
 });
 
 // Обработка нажатия "Подтвердить"

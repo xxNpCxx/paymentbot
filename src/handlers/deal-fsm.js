@@ -13,6 +13,7 @@ import {
 import { getCryptoToUsdt, getUsdtToRub, validateAmount, calcTotalRub, validateWalletAddress } from '../crypto-utils.js';
 import { getCommissionPercent } from '../utils/settings.pg.js';
 import { sendMainMenu } from '../utils/send-main-menu.js';
+import { sendExchangeStartImage, sendPaymentConfirmationImage } from '../utils/exchange-images.js';
 
 export const dealScene = new Scenes.BaseScene('deal');
 
@@ -37,6 +38,10 @@ dealScene.enter(async (ctx) => {
   analytics.trackPurchaseStep(userId, 'deal_enter', currency);
   
   await ctx.editMessageText?.(`Вы выбрали: ${currency}`);
+  
+  // Отправляем картинку начала обмена
+  await sendExchangeStartImage(ctx, currency, '...', '...');
+  
   await ctx.reply(
     `Укажите сумму в ${currency} или же RUB:\nПример: 0.001 или 0,001 или 5030`,
     mainReplyMenu(isOperator(ctx) || ctx.from.id === 161693997)
@@ -337,6 +342,9 @@ dealScene.action('deal_user_paid', async (ctx) => {
         console.error(`[deal-fsm] Не удалось отправить уведомление оператору ${opId}:`, e.message);
       }
     }
+    
+    // Отправляем картинку подтверждения оплаты
+    await sendPaymentConfirmationImage(ctx, dealId);
     
     await ctx.editMessageText?.(
       `✅ Оплата подтверждена!\n\n` +

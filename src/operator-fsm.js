@@ -15,6 +15,7 @@ import {
   getPendingEarnings 
 } from './referral-earnings.pg.js';
 import { sendMainMenu } from './utils/send-main-menu.js';
+// import { sendExchangeCompleteImage } from './utils/exchange-images.js';
 
 /**
  * FSM оператора для панели управления
@@ -331,14 +332,30 @@ operatorScene.on('text', async (ctx) => {
         // Завершаем сделку
         await completeDeal(dealId, transactionUrl);
         
-        // Уведомляем клиента
-        await ctx.telegram.sendMessage(
-          deal.user_id,
-          `✅ Сделка #${dealId} завершена!\n\n` +
-          `💰 Ваша криптовалюта отправлена на кошелек.\n` +
-          `🔗 Ссылка на транзакцию: ${transactionUrl}\n\n` +
-          `Спасибо за использование нашего сервиса!`
-        );
+        // Отправляем клиенту картинку завершения обмена
+        try {
+          await ctx.telegram.sendPhoto(
+            deal.user_id,
+            { source: 'complete-exchange.jpg' },
+            {
+              caption: `✅ Сделка #${dealId} завершена!\n\n` +
+                      `💰 Ваша криптовалюта отправлена на кошелек.\n` +
+                      `🔗 Ссылка на транзакцию: ${transactionUrl}\n\n` +
+                      `Спасибо за использование нашего сервиса!`,
+              parse_mode: 'Markdown'
+            }
+          );
+        } catch {
+          // Если картинки нет, отправляем текстовое сообщение
+          console.log('[EXCHANGE] Картинка complete-exchange.jpg не найдена, отправляем текст');
+          await ctx.telegram.sendMessage(
+            deal.user_id,
+            `✅ Сделка #${dealId} завершена!\n\n` +
+            `💰 Ваша криптовалюта отправлена на кошелек.\n` +
+            `🔗 Ссылка на транзакцию: ${transactionUrl}\n\n` +
+            `Спасибо за использование нашего сервиса!`
+          );
+        }
         
         await ctx.reply(`✅ Сделка #${dealId} успешно завершена с ссылкой на транзакцию!`);
         await ctx.scene.leave();
