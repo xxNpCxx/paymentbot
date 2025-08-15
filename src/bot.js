@@ -18,6 +18,9 @@ import { checkRole } from './utils/settings.pg.js';
 import { getOperatorIds, setSetting } from './utils/settings.pg.js';
 import { createRequire } from 'module';
 import { sendMainMenu } from './utils/send-main-menu.js';
+import { authMiddleware } from './utils/auth-middleware.js';
+import permissionsService from './utils/permissions.service.js';
+import { registerAllProtectedHandlers } from './utils/auto-handler-registry.js';
 const require = createRequire(import.meta.url);
 // Удалён импорт Telegraf package.json и логирование версии
 
@@ -82,6 +85,7 @@ bot.use(async (ctx, next) => {
 // FSM: сцена для покупки, сделок, пользователей и оператора
 const stage = new Scenes.Stage([buyScene, dealScene, userDealsScene, operatorScene]);
 bot.use(session());
+bot.use(authMiddleware);
 bot.use(stage.middleware());
 
 // Добавляю сцену в stage
@@ -203,8 +207,10 @@ bot.hears('💰 Мои сделки', async (ctx) => {
 
 // Кнопка "Панель управления" - вход в FSM оператора
 bot.hears('👨‍💼 Панель управления', async (ctx) => {
-  if (!isOperator(ctx)) {
-    await ctx.reply('❌ У вас нет прав оператора');
+  const { canAccess } = await import('./utils/auth-middleware.js');
+  
+  if (!canAccess(ctx, 'operator_panel')) {
+    await ctx.reply('❌ У вас нет доступа к панели оператора');
     return;
   }
   console.log('[FSM] Перед входом в сцену, pool:', !!pool, 'user:', ctx.from?.id, 'username:', ctx.from?.username);
@@ -233,8 +239,10 @@ bot.action('user_deals_panel', async (ctx) => {
 // Обработчик для кнопки "Панель управления" (inline)
 bot.action('operator_panel', async (ctx) => {
   await ctx.answerCbQuery();
-  if (!isOperator(ctx)) {
-    await ctx.reply('❌ У вас нет прав оператора');
+  const { canAccess } = await import('./utils/auth-middleware.js');
+  
+  if (!canAccess(ctx, 'operator_panel')) {
+    await ctx.reply('❌ У вас нет доступа к панели оператора');
     return;
   }
   if (ctx.scene) {
@@ -252,6 +260,12 @@ bot.hears(new RegExp(`^Купить (${Object.keys(CURRENCIES).join('|')})$`, 'i
 
 // Вход в FSM оператора по команде
 bot.command('operator', async (ctx) => {
+  const { canAccess } = await import('./utils/auth-middleware.js');
+  
+  if (!canAccess(ctx, 'operator')) {
+    await ctx.reply('❌ У вас нет доступа к панели оператора');
+    return;
+  }
   console.log('[FSM] Перед входом в сцену, pool:', !!pool, 'user:', ctx.from?.id, 'username:', ctx.from?.username);
   await ctx.scene.enter('operator', { pool });
 });
@@ -274,8 +288,10 @@ bot.command('myid', async (ctx) => {
 
 // Команда для выплаты реферального начисления (только для операторов)
 bot.command(/^pay_earning_(\d+)$/, async (ctx) => {
-  if (!isOperator(ctx)) {
-    await ctx.reply('❌ У вас нет прав оператора');
+  const { canAccess } = await import('./utils/auth-middleware.js');
+  
+  if (!canAccess(ctx, 'operator_panel')) {
+    await ctx.reply('❌ У вас нет доступа к панели оператора');
     return;
   }
   
@@ -453,8 +469,10 @@ bot.hears('🏠 Главное меню', async (ctx) => {
 });
 // Глобальный обработчик перехода в панель управления из любой сцены
 bot.command('operator', async (ctx) => {
-  if (!isOperator(ctx)) {
-    await ctx.reply('❌ У вас нет прав оператора');
+  const { canAccess } = await import('./utils/auth-middleware.js');
+  
+  if (!canAccess(ctx, 'operator')) {
+    await ctx.reply('❌ У вас нет доступа к панели оператора');
     return;
   }
   if (ctx.scene && ctx.scene.current) {
@@ -463,14 +481,36 @@ bot.command('operator', async (ctx) => {
   await ctx.scene.enter('operator', { pool });
 });
 bot.hears('👨‍💼 Панель управления', async (ctx) => {
-  if (!isOperator(ctx)) {
-    await ctx.reply('❌ У вас нет прав оператора');
+  const { canAccess } = await import('./utils/auth-middleware.js');
+  
+  if (!canAccess(ctx, 'operator_panel')) {
+    await ctx.reply('❌ У вас нет доступа к панели оператора');
     return;
   }
   if (ctx.scene && ctx.scene.current) {
     await ctx.scene.leave();
   }
   await ctx.scene.enter('operator', { pool });
+});
+
+// Обработчик кнопки "Настройки" для администраторов
+bot.hears('⚙️ Настройки', async (ctx) => {
+  const { canAccess } = await import('./utils/auth-middleware.js');
+  
+  if (!canAccess(ctx, 'admin_settings')) {
+    await ctx.reply('❌ У вас нет доступа к настройкам');
+    return;
+  }
+  
+  await ctx.reply('⚙️ Настройки\n\nВыберите действие:', {
+    reply_markup: {
+      inline_keyboard: [
+        [{ text: 'Управление операторами', callback_data: 'manage_operators' }],
+        [{ text: '⚡ Команды управления', callback_data: 'admin_commands' }],
+        [{ text: '⬅️ Назад', callback_data: 'admin_settings_back' }]
+      ]
+    }
+  });
 });
 
 const REVIEW_GROUP_URL = process.env.REVIEW_GROUP_URL || 'https://t.me/your_review_group';
@@ -523,13 +563,9 @@ async function handleStart(ctx) {
   } catch (err) {
     console.error('[referrals] Ошибка работы с базой рефералов:', err);
   }
-  const userId = String(ctx.from.id);
-  const isOwner = await checkRole(userId, 'owner');
-  const isAdmin = await checkRole(userId, 'admin');
-  const isOperatorRole = await checkRole(userId, 'operator');
-  const isOp = isOperatorRole || isAdmin || isOwner;
-  console.log('[handleStart] userId:', userId, 'isOwner:', isOwner, 'isAdmin:', isAdmin, 'isOperator:', isOp);
-  // Убрана строка с пустым сообщением
+  
+  // Права пользователя уже проверены в middleware и сохранены в сессии
+  console.log('[handleStart] Права пользователя из сессии:', ctx.session?.userRights);
   await sendMainMenu(ctx);
 }
 
@@ -543,12 +579,6 @@ bot.command('start', async (ctx) => {
 });
 
 bot.hears('🏠 Главное меню', async (ctx) => {
-  const userId = String(ctx.from.id);
-  const isOwner = await checkRole(userId, 'owner');
-  const isAdmin = await checkRole(userId, 'admin');
-  const isOperatorRole = await checkRole(userId, 'operator');
-  const isOp = isOperatorRole || isAdmin || isOwner;
-  console.log('[bot.hears Главное меню] userId:', userId, 'isOwner:', isOwner, 'isAdmin:', isAdmin, 'isOperator:', isOp);
   if (ctx.scene) {
     await ctx.scene.leave();
   }
@@ -556,9 +586,9 @@ bot.hears('🏠 Главное меню', async (ctx) => {
 });
 
 bot.action('admin_settings', async (ctx) => {
-  const userId = String(ctx.from.id);
-  const isOwner = await checkRole(userId, 'owner');
-  if (!isOwner) {
+  const { canAccess } = await import('./utils/auth-middleware.js');
+  
+  if (!canAccess(ctx, 'admin_settings')) {
     await ctx.answerCbQuery('Нет доступа');
     return;
   }
@@ -568,6 +598,7 @@ bot.action('admin_settings', async (ctx) => {
       reply_markup: {
         inline_keyboard: [
           [{ text: 'Управление операторами', callback_data: 'manage_operators' }],
+          [{ text: '⚡ Команды управления', callback_data: 'admin_commands' }],
           [{ text: '⬅️ Назад', callback_data: 'admin_settings_back' }]
         ]
       }
@@ -576,14 +607,191 @@ bot.action('admin_settings', async (ctx) => {
 });
 
 bot.action('manage_operators', async (ctx) => {
-  const userId = String(ctx.from.id);
-  const isOwner = await checkRole(userId, 'owner');
-  if (!isOwner) {
+  const { canAccess } = await import('./utils/auth-middleware.js');
+  
+  if (!canAccess(ctx, 'manage_operators')) {
     await ctx.answerCbQuery('Нет доступа');
     return;
   }
   await ctx.answerCbQuery();
   await ctx.scene.enter('manage_operators');
+});
+
+// Обработчик кнопки "Команды управления"
+bot.action('admin_commands', async (ctx) => {
+  const { canAccess } = await import('./utils/auth-middleware.js');
+  
+  if (!canAccess(ctx, 'admin_settings')) {
+    await ctx.answerCbQuery('Нет доступа');
+    return;
+  }
+  
+  await ctx.editMessageText(
+    '⚡ Команды управления\n\n' +
+    'Используйте эти команды для управления ролями пользователей:\n\n' +
+    '👥 <b>Просмотр пользователей</b>\n' +
+    '<code>/users</code> - список всех пользователей с ролями\n\n' +
+    '🎭 <b>Статистика ролей</b>\n' +
+    '<code>/roles</code> - количество пользователей в каждой роли\n\n' +
+    '➕ <b>Назначение ролей</b>\n' +
+    '<code>/role_123456789_admin</code> - назначить роль admin\n' +
+    '<code>/role_123456789_operator</code> - назначить роль operator\n\n' +
+    '➖ <b>Удаление ролей</b>\n' +
+    '<code>/unrole_123456789_admin</code> - удалить роль admin\n\n' +
+    '🔄 <b>Обновление прав</b>\n' +
+    '<code>/refresh_123456789</code> - обновить права пользователя\n\n' +
+    '💡 <b>Примеры использования:</b>\n' +
+    '• <code>/role_987654321_operator</code> - назначить роль оператора\n' +
+    '• <code>/unrole_555666777_admin</code> - удалить роль администратора\n' +
+    '• <code>/refresh_123456789</code> - обновить права пользователя',
+    {
+      parse_mode: 'HTML',
+      reply_markup: {
+        inline_keyboard: [
+          [{ text: '⬅️ Назад к настройкам', callback_data: 'admin_settings' }]
+        ]
+      }
+    }
+  );
+});
+
+// Обработчик кнопки "Назад" в настройках
+bot.action('admin_settings_back', async (ctx) => {
+  const { canAccess } = await import('./utils/auth-middleware.js');
+  
+  if (!canAccess(ctx, 'admin_settings')) {
+    await ctx.answerCbQuery('Нет доступа');
+    return;
+  }
+  
+  // Возвращаемся в главное меню
+  await sendMainMenu(ctx);
+});
+
+// Команды для управления ролями пользователей
+bot.command('users', async (ctx) => {
+  const { canAccess } = await import('./utils/auth-middleware.js');
+  
+  if (!canAccess(ctx, 'manage_operators')) {
+    await ctx.reply('❌ У вас нет доступа к управлению пользователями');
+    return;
+  }
+  
+  try {
+    const users = await permissionsService.getAllUsersWithRoles();
+    
+    if (users.length === 0) {
+      await ctx.reply('📝 Пользователи не найдены');
+      return;
+    }
+    
+    let message = '👥 Список пользователей:\n\n';
+    users.forEach((user, index) => {
+      const displayName = user.username ? `@${user.username}` : `${user.first_name || 'Пользователь'} ${user.last_name || ''}`.trim();
+      const roles = user.roles || 'user';
+      const lastActive = user.last_active ? new Date(user.last_active).toLocaleDateString('ru-RU') : 'Неизвестно';
+      
+      message += `${index + 1}. ${displayName}\n`;
+      message += `   ID: ${user.telegram_id}\n`;
+      message += `   Роли: ${roles}\n`;
+      message += `   Активность: ${lastActive}\n\n`;
+    });
+    
+    await ctx.reply(message);
+  } catch (error) {
+    console.error('[USERS] Ошибка получения списка пользователей:', error);
+    await ctx.reply('❌ Ошибка получения списка пользователей');
+  }
+});
+
+bot.command('roles', async (ctx) => {
+  const { canAccess } = await import('./utils/auth-middleware.js');
+  
+  if (!canAccess(ctx, 'manage_operators')) {
+    await ctx.reply('❌ У вас нет доступа к управлению ролями');
+    return;
+  }
+  
+  try {
+    const stats = await permissionsService.getRolesStatistics();
+    
+    let message = '🎭 Статистика ролей:\n\n';
+    stats.forEach(role => {
+      message += `• ${role.role_name}: ${role.users_count} пользователей\n`;
+      message += `  ${role.description}\n\n`;
+    });
+    
+    await ctx.reply(message);
+  } catch (error) {
+    console.error('[ROLES] Ошибка получения статистики ролей:', error);
+    await ctx.reply('❌ Ошибка получения статистики ролей');
+  }
+});
+
+// Команда для назначения роли пользователю
+bot.command(/^role_(\d+)_(\w+)$/, async (ctx) => {
+  const { canAccess } = await import('./utils/auth-middleware.js');
+  
+  if (!canAccess(ctx, 'manage_operators')) {
+    await ctx.reply('❌ У вас нет доступа к управлению ролями');
+    return;
+  }
+  
+  const userId = ctx.match[1];
+  const roleName = ctx.match[2];
+  
+  try {
+    await permissionsService.updateUserRole(userId, roleName, ctx.from.id);
+    await ctx.reply(`✅ Роль '${roleName}' назначена пользователю ${userId}`);
+  } catch (error) {
+    console.error(`[ROLE] Ошибка назначения роли ${roleName} пользователю ${userId}:`, error);
+    await ctx.reply(`❌ Ошибка назначения роли: ${error.message}`);
+  }
+});
+
+// Команда для удаления роли у пользователя
+bot.command(/^unrole_(\d+)_(\w+)$/, async (ctx) => {
+  const { canAccess } = await import('./utils/auth-middleware.js');
+  
+  if (!canAccess(ctx, 'manage_operators')) {
+    await ctx.reply('❌ У вас нет доступа к управлению ролями');
+    return;
+  }
+  
+  const userId = ctx.match[1];
+  const roleName = ctx.match[2];
+  
+  try {
+    const removed = await permissionsService.removeUserRole(userId, roleName);
+    if (removed) {
+      await ctx.reply(`✅ Роль '${roleName}' удалена у пользователя ${userId}`);
+    } else {
+      await ctx.reply(`ℹ️ Роль '${roleName}' не была назначена пользователю ${userId}`);
+    }
+  } catch (error) {
+    console.error(`[UNROLE] Ошибка удаления роли ${roleName} у пользователя ${userId}:`, error);
+    await ctx.reply(`❌ Ошибка удаления роли: ${error.message}`);
+  }
+});
+
+// Команда для обновления прав пользователя
+bot.command(/^refresh_(\d+)$/, async (ctx) => {
+  const { canAccess } = await import('./utils/auth-middleware.js');
+  
+  if (!canAccess(ctx, 'manage_operators')) {
+    await ctx.reply('❌ У вас нет доступа к управлению ролями');
+    return;
+  }
+  
+  const userId = ctx.match[1];
+  
+  try {
+    await permissionsService.refreshUserPermissions(userId);
+    await ctx.reply(`✅ Права пользователя ${userId} обновлены`);
+  } catch (error) {
+    console.error(`[REFRESH] Ошибка обновления прав пользователя ${userId}:`, error);
+    await ctx.reply(`❌ Ошибка обновления прав: ${error.message}`);
+  }
 });
 
 // Перемещённый обработчик текста — ДОЛЖЕН быть после всех команд!
@@ -629,8 +837,10 @@ bot.on('text', async (ctx, next) => {
 });
 
 bot.command('adminmenu', async (ctx) => {
-  if (ctx.from.id !== 161693997) {
-    await ctx.reply('❌ Нет доступа');
+  const { canAccess } = await import('./utils/auth-middleware.js');
+  
+  if (!canAccess(ctx, 'adminmenu')) {
+    await ctx.reply('❌ У вас нет доступа к админ меню');
     return;
   }
   // Удаляем старую клавиатуру
@@ -647,11 +857,10 @@ bot.command('adminmenu', async (ctx) => {
 });
 
 bot.command('forcekeyboard', async (ctx) => {
-  const userId = String(ctx.from.id);
-  const isOwner = await checkRole(userId, 'owner');
-  const isAdmin = await checkRole(userId, 'admin');
-  if (!isOwner && !isAdmin) {
-    await ctx.reply('❌ Нет доступа');
+  const { canAccess } = await import('./utils/auth-middleware.js');
+  
+  if (!canAccess(ctx, 'forcekeyboard')) {
+    await ctx.reply('❌ У вас нет доступа к этой команде');
     return;
   }
   await ctx.reply(' ', { reply_markup: { remove_keyboard: true } });
@@ -664,6 +873,37 @@ bot.command('forcekeyboard', async (ctx) => {
     }
   });
 });
+
+// Инициализация сервиса прав доступа
+async function initializePermissions() {
+  try {
+    await permissionsService.initialize();
+    console.log('[BOT] Сервис прав доступа инициализирован');
+  } catch (error) {
+    console.error('[BOT] Ошибка инициализации сервиса прав:', error);
+  }
+}
+
+// Инициализируем сервис прав при запуске
+initializePermissions();
+
+// Автоматически регистрируем все защищенные обработчики
+async function initializeHandlers() {
+  try {
+    // Ждем инициализации сервиса прав
+    await permissionsService.initialize();
+    
+    // Регистрируем все защищенные обработчики
+    registerAllProtectedHandlers(bot);
+    
+    console.log('[BOT] Все защищенные обработчики зарегистрированы автоматически');
+  } catch (error) {
+    console.error('[BOT] Ошибка инициализации обработчиков:', error);
+  }
+}
+
+// Инициализируем обработчики
+initializeHandlers();
 
 // --- WEBHOOK SETUP ---
 const app = express();

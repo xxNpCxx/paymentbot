@@ -3,21 +3,11 @@
  * Экспортирует функции для проверки прав оператора
  */
 
-// Проверка прав оператора (та же логика, что и в operator-fsm.js)
+import { isAnyOperator } from './utils/auth-middleware.js';
+
+// Проверка прав оператора (использует новую систему прав из сессии)
 export function isOperator(ctx) {
-  const operatorUsername = process.env.OPERATOR_USERNAME;
-  const operatorChatId = process.env.OPERATOR_CHAT_ID;
-  
-  // Список дополнительных операторов (chat_id)
-  const additionalOperators = [
-    '161693997' // Дополнительный оператор
-  ];
-  
-  return (
-    (ctx.from?.username === operatorUsername) ||
-    (ctx.from?.id?.toString() === operatorChatId) ||
-    (additionalOperators.includes(ctx.from?.id?.toString()))
-  );
+  return isAnyOperator(ctx);
 }
 
 // Получение списка всех операторов
