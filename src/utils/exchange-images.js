@@ -11,9 +11,9 @@
  */
 export async function sendExchangeStartImage(ctx, currency, amount, fiatAmount) {
   try {
-    // Если есть картинка start-exchange.jpg, отправляем её
+    // Если есть картинка exchange_start.jpg, отправляем её
     await ctx.replyWithPhoto(
-      { source: 'start-exchange.jpg' },
+      { source: 'v2/images/exchange_start.jpg' },
       {
         caption: `🚀 Начинаем обмен!\n\n` +
                 `💎 Валюта: ${currency}\n` +
@@ -25,7 +25,7 @@ export async function sendExchangeStartImage(ctx, currency, amount, fiatAmount) 
     );
   } catch {
     // Если картинки нет, отправляем текстовое сообщение
-    console.log('[EXCHANGE] Картинка start-exchange.jpg не найдена, отправляем текст');
+    console.log('[EXCHANGE] Картинка exchange_start.jpg не найдена, отправляем текст');
     await ctx.reply(
       `🚀 Начинаем обмен!\n\n` +
       `💎 Валюта: ${currency}\n` +
@@ -48,7 +48,7 @@ export async function sendExchangeCompleteImage(ctx, dealId, currency, amount, t
   try {
     // Если есть картинка complete-exchange.jpg, отправляем её
     await ctx.replyWithPhoto(
-      { source: 'complete-exchange.jpg' },
+      { source: 'v2/images/complete-exchange.jpg' },
       {
         caption: `🎉 Обмен завершен!\n\n` +
                 `✅ Сделка #${dealId}\n` +

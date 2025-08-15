@@ -7,7 +7,7 @@ const NEWS_CHANNEL_URL = process.env.NEWS_CHANNEL_URL || 'https://t.me/your_news
 export function sendMainMenu(ctx) {
   // Сначала отправляем фото с inline клавиатурой
   const photoMessage = ctx.replyWithPhoto(
-    { source: 'exchange-banner.jpg' },
+    { source: 'v2/images/banner.jpg' },
     {
       caption: `💱 ОБМЕН ВАЛЮТ\n\n` +
                 `✅ НАДЕЖНО • БЫСТРО • 24/7\n\n` +

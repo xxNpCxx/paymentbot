@@ -336,7 +336,7 @@ operatorScene.on('text', async (ctx) => {
         try {
           await ctx.telegram.sendPhoto(
             deal.user_id,
-            { source: 'complete-exchange.jpg' },
+            { source: 'v2/images/complete-exchange.jpg' },
             {
               caption: `✅ Сделка #${dealId} завершена!\n\n` +
                       `💰 Ваша криптовалюта отправлена на кошелек.\n` +
