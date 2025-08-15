@@ -51,7 +51,17 @@ export class ReferralEarningsService {
       [earningId, referrerId, EarningStatus.CANCELLED],
     );
     if (res.rows.length === 0) throw new Error('Начисление не найдено или уже обработано');
-    return res.rows[0];
+    const row = res.rows[0];
+    try {
+      await this.pool.query(
+        `INSERT INTO referral_earning_logs (earning_id, action, actor_user_id, meta)
+         VALUES ($1, $2, $3, $4)`,
+        [earningId, 'CANCELLED', null, JSON.stringify({ referrerId })],
+      );
+    } catch (e) {
+      console.warn('[referral-earnings] failed to log earning cancel:', (e as any)?.message);
+    }
+    return row;
   }
 
   async getReferralEarnings(referrerId: number, status?: EarningStatus, limit = 50) {
@@ -93,7 +103,17 @@ export class ReferralEarningsService {
       [earningId, referrerId, EarningStatus.PAID],
     );
     if (res.rows.length === 0) throw new Error('Начисление не найдено или уже выплачено');
-    return res.rows[0];
+    const row = res.rows[0];
+    try {
+      await this.pool.query(
+        `INSERT INTO referral_earning_logs (earning_id, action, actor_user_id, meta)
+         VALUES ($1, $2, $3, $4)`,
+        [earningId, 'PAID', null, JSON.stringify({ referrerId })],
+      );
+    } catch (e) {
+      console.warn('[referral-earnings] failed to log earning paid:', (e as any)?.message);
+    }
+    return row;
   }
 
   async getPendingEarnings(limit = 100) {
