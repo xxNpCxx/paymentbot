@@ -31,6 +31,23 @@ export class ReferralUpdate {
     return this.onReferral(ctx);
   }
 
+  @Command('my_referrals')
+  async onMyReferralsCmd(@Ctx() ctx: any) {
+    return this.onReferral(ctx);
+  }
+
+  @Command('my_earnings')
+  async onMyEarningsCmd(@Ctx() ctx: any) {
+    const userId = Number(ctx.from.id);
+    const stats = await this.earnings.getReferralEarningsStats(userId);
+    await ctx.reply(
+      `💰 Ваши реферальные начисления:\n\n` +
+        `• Всего: ${stats?.total_earnings || 0}\n` +
+        `• Ожидает: ${Number(stats?.pending_amount || 0).toFixed(2)} RUB\n` +
+        `• Выплачено: ${Number(stats?.paid_amount || 0).toFixed(2)} RUB`,
+    );
+  }
+
   @Hears(/^pay_earning_(\d+)$/)
   async payEarning(@Ctx() ctx: any) {
     const userId = String(ctx.from.id);
@@ -90,6 +107,39 @@ export class ReferralUpdate {
         `💰 Все ваши реферальные начисления выплачены!\n\nСумма: ${totalAmount.toFixed(2)} RUB\nКоличество: ${paidCount}`,
       );
     } catch {}
+  }
+
+  @Command('withdraw_earnings')
+  async withdrawCmd(@Ctx() ctx: any) {
+    return this.requestWithdrawal(ctx, true);
+  }
+
+  @Action('request_withdrawal')
+  async requestWithdrawalAction(@Ctx() ctx: any) {
+    await ctx.answerCbQuery();
+    return this.requestWithdrawal(ctx, false);
+  }
+
+  private async requestWithdrawal(ctx: any, replyOnError: boolean) {
+    const userId = Number(ctx.from.id);
+    const stats = await this.earnings.getReferralEarningsStats(userId);
+    const pending = Number(stats?.pending_amount || 0);
+    if (!pending || pending < 100) {
+      const msg = '❌ Минимальная сумма для выплаты: 100 RUB';
+      if (replyOnError) await ctx.reply(`${msg}\nВаш баланс: ${pending.toFixed(2)} RUB`);
+      return;
+    }
+    const ops = await this.settings.getOperatorIds();
+    const userDisplayName = ctx.from?.username ? `@${ctx.from.username}` : (ctx.from?.id ? `tg://user?id=${ctx.from.id}` : 'неизвестно');
+    for (const op of ops) {
+      try {
+        await ctx.telegram.sendMessage(
+          op,
+          `💰 Запрос на выплату реферальных начислений!\n\nПользователь: ${userDisplayName}\nСумма к выплате: ${pending.toFixed(2)} RUB`,
+        );
+      } catch {}
+    }
+    await ctx.reply(`✅ Заявка на выплату ${pending.toFixed(2)} RUB отправлена оператору.\nОжидайте обработки в течение 24 часов.`);
   }
 }
 

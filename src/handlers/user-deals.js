@@ -1,4 +1,5 @@
 import { Scenes } from 'telegraf';
+/* eslint-disable no-unused-vars, unused-imports/no-unused-imports */
 import { mainInlineMenu, mainReplyMenu } from '../keyboards.js';
 import analytics from '../analytics.js';
 import { 
@@ -422,7 +423,6 @@ userDealsScene.action('main_menu', async (ctx) => {
   await ctx.answerCbQuery();
   await ctx.scene.leave();
   const isAdmin = ctx.from.id === 161693997;
-  const isOp = isOperator(ctx) || isAdmin;
   await sendMainMenu(ctx);
 });
 
@@ -434,7 +434,6 @@ userDealsScene.on('text', async (ctx) => {
   if (text === '🏠 Главное меню') {
     await ctx.scene.leave();
     const isAdmin = ctx.from.id === 161693997;
-    const isOp = isOperator(ctx) || isAdmin;
     await sendMainMenu(ctx);
     return;
   }

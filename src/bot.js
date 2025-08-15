@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars, unused-imports/no-unused-imports */
 import { Telegraf, session, Scenes } from 'telegraf';
 import express from 'express';
 import { BOT_TOKEN, CURRENCIES, pool } from './config.js';

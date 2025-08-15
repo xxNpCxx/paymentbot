@@ -19,6 +19,8 @@ import { PricingModule } from './pricing/pricing.module';
 import { RedisModule } from './redis/redis.module';
 import { DealsUpdate } from './updates/deals.update';
 import { BuyUpdate } from './updates/buy.update';
+import { MenuUpdate } from './updates/menu.update';
+import { AdminUpdate } from './updates/admin.update';
 
 @Module({
   imports: [
@@ -47,7 +49,7 @@ import { BuyUpdate } from './updates/buy.update';
       middlewares: [session()],
     }),
   ],
-  providers: [BotUpdate, ReferralUpdate, DealsUpdate, BuyUpdate],
+  providers: [BotUpdate, ReferralUpdate, DealsUpdate, BuyUpdate, MenuUpdate, AdminUpdate],
   controllers: [HealthController],
 })
 export class AppModule {}

@@ -13,6 +13,10 @@ export class MenuService {
     const isOperator = (await this.settings.checkRole(userId, 'operator')) || isAdmin || isOwner;
     await ctx.reply('🏠 Главное меню', this.kb.mainReply(isOperator, isAdmin));
     await ctx.reply('Действия:', { reply_markup: this.kb.mainInline().reply_markup });
+    // Подсказка оператору о команде
+    if (isOperator) {
+      await ctx.reply('Для входа в панель также доступна команда /operator');
+    }
   }
 }
 

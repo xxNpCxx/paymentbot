@@ -1,4 +1,4 @@
-import { Action, Ctx, Hears, Update } from 'nestjs-telegraf';
+import { Action, Command, Ctx, Hears, Update } from 'nestjs-telegraf';
 import { DealsService, DealStatus } from '../deals/deals.service';
 
 @Update()
@@ -19,6 +19,11 @@ export class DealsUpdate {
   @Action('user_deals_panel')
   async onMyDealsAction(@Ctx() ctx: any) {
     await ctx.answerCbQuery();
+    return this.onMyDeals(ctx);
+  }
+
+  @Command('my_deals')
+  async onMyDealsCmd(@Ctx() ctx: any) {
     return this.onMyDeals(ctx);
   }
 

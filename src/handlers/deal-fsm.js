@@ -100,8 +100,6 @@ dealScene.on('text', async (ctx) => {
       }
     }
     
-    const isAdmin = ctx.from.id === 161693997;
-    const isOp = isOperator(ctx) || isAdmin;
     await sendMainMenu(ctx);
     return ctx.scene.leave();
   }
@@ -342,20 +340,18 @@ dealScene.action('deal_user_paid', async (ctx) => {
     
     await ctx.editMessageText?.(
       `✅ Оплата подтверждена!\n\n` +
-      `Ожидайте проверки от оператора.\n` +
-      `⏰ Время ожидания: 15 минут`
+      `Ожидайте проверки оператором. Время на проверку: 15 минут.`
     );
     
     ctx.scene.state.step = 'waiting_operator_check';
     
   } catch (err) {
     console.error('[deal-fsm] Ошибка подтверждения оплаты:', err);
-    analytics.trackError(userId, err, { step: 'deal_user_paid', deal_id: dealId });
     await ctx.reply('Ошибка подтверждения оплаты. Попробуйте позже.');
   }
 });
 
-// Обработка отмены от пользователя
+// Обработка отмены сделки пользователем
 dealScene.action('deal_user_cancel', async (ctx) => {
   const userId = ctx.from.id;
   const username = ctx.from.username;
@@ -375,43 +371,27 @@ dealScene.action('deal_user_cancel', async (ctx) => {
   
   try {
     // Отменяем сделку
-    await cancelDeal(dealId, 'user', 'Пользователь отменил сделку');
+    await cancelDeal(dealId, 'user', 'Отменено пользователем');
     
-    // Уведомляем оператора
-    const userDisplayName = username ? `@${username}` : (userId ? `tg://user?id=${userId}` : 'неизвестно');
+    // Уведомляем операторов
+    const { getOperatorIds } = await import('../utils/settings.pg.js');
+    const operatorIds = await getOperatorIds();
+    const cancelText = `❌ Сделка #${dealId} отменена пользователем.`;
     
-    // Уведомляем всех операторов об отмене сделки
-    const { getOperatorIds: getOperatorIdsCancel } = await import('../utils/settings.pg.js');
-    const operatorIdsCancel = await getOperatorIdsCancel();
-    const cancelText =
-      `❌ Сделка отменена пользователем!\n\n` +
-      `Сделка #${dealId}\n` +
-      `Пользователь: ${userDisplayName}`;
-    // Подробное логирование операторов
-    console.log('[deal-fsm] Операторы для рассылки (отмена):', operatorIdsCancel);
-    for (const opId of operatorIdsCancel) {
+    for (const opId of operatorIds) {
       try {
         await ctx.telegram.sendMessage(opId, cancelText);
-        console.log(`[deal-fsm] Уведомление об отмене сделки отправлено оператору ${opId}`);
       } catch (e) {
-        console.error(`[deal-fsm] Не удалось отправить уведомление оператору ${opId}:`, e.message);
+        console.error(`[deal-fsm] Не удалось уведомить оператора ${opId} об отмене:`, e.message);
       }
     }
     
     await ctx.editMessageText?.('❌ Сделка отменена.');
-    await ctx.reply('Выберите действие:', mainInlineMenu());
+    await ctx.reply('Сделка отменена. Выберите действие:', mainInlineMenu());
     ctx.scene.leave();
     
   } catch (err) {
     console.error('[deal-fsm] Ошибка отмены сделки:', err);
-    analytics.trackError(userId, err, { step: 'deal_user_cancel', deal_id: dealId });
     await ctx.reply('Ошибка отмены сделки. Попробуйте позже.');
   }
 });
-
-// Очистка сессии при выходе
-dealScene.leave(async (ctx) => {
-  if (ctx.scene.session) {
-    delete ctx.scene.session.deal;
-  }
-}); 

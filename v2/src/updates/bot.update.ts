@@ -1,4 +1,4 @@
-import { Update, Start, Ctx, Hears, On, Action, Command } from 'nestjs-telegraf';
+import { Update, Start, Ctx, Hears, Action, Command } from 'nestjs-telegraf';
 import { UsersService } from '../users/users.service';
 import { MenuService } from '../menu/menu.service';
 import { SettingsService } from '../settings/settings.service';
@@ -10,13 +10,6 @@ export class BotUpdate {
   async onStart(@Ctx() ctx: any) {
     await this.users.upsertFromContext(ctx);
     await this.menu.sendMainMenu(ctx);
-  }
-
-  // Убираем глобальный перехват всех сообщений, чтобы не блокировать другие @Hears
-
-  @Hears('💰 Мои сделки')
-  async onMyDeals(@Ctx() ctx: any) {
-    await ctx.reply('Раздел Мои сделки в разработке в v2.');
   }
 
   @Hears(['🏠 Главное меню', 'Главное меню'])
@@ -52,5 +45,26 @@ export class BotUpdate {
         ],
       },
     });
+  }
+
+  @Command('myid')
+  async onMyId(@Ctx() ctx: any) {
+    const userId = ctx.from.id;
+    const username = ctx.from.username || 'не задан';
+    const firstName = ctx.from.first_name || '';
+    const lastName = ctx.from.last_name || '';
+    const message =
+      `🆔 Ваши данные:\n\n` +
+      `📱 Chat ID: \`${userId}\`\n` +
+      `👤 Username: @${username}\n` +
+      `📝 Имя: ${firstName} ${lastName}\n\n` +
+      `💡 Для копирования Chat ID выделите число выше`;
+    await ctx.reply(message, { parse_mode: 'Markdown' });
+  }
+
+  // Вариант без слеша, чтобы не дублировать с @Command('myid')
+  @Hears(/^myid$/i)
+  async onMyIdHears(@Ctx() ctx: any) {
+    return this.onMyId(ctx);
   }
 }
