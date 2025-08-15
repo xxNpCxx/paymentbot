@@ -258,17 +258,7 @@ bot.hears(new RegExp(`^Купить (${Object.keys(CURRENCIES).join('|')})$`, 'i
   await ctx.scene.enter('buy', { pool });
 });
 
-// Вход в FSM оператора по команде
-bot.command('operator', async (ctx) => {
-  const { canAccess } = await import('./utils/auth-middleware.js');
-  
-  if (!canAccess(ctx, 'operator')) {
-    await ctx.reply('❌ У вас нет доступа к панели оператора');
-    return;
-  }
-  console.log('[FSM] Перед входом в сцену, pool:', !!pool, 'user:', ctx.from?.id, 'username:', ctx.from?.username);
-  await ctx.scene.enter('operator', { pool });
-});
+// Вход в FSM оператора по команде - теперь регистрируется автоматически через систему прав
 
 // Команда для получения chat_id
 bot.command('myid', async (ctx) => {
@@ -467,51 +457,11 @@ bot.hears('🏠 Главное меню', async (ctx) => {
   }
   await sendMainMenu(ctx);
 });
-// Глобальный обработчик перехода в панель управления из любой сцены
-bot.command('operator', async (ctx) => {
-  const { canAccess } = await import('./utils/auth-middleware.js');
-  
-  if (!canAccess(ctx, 'operator')) {
-    await ctx.reply('❌ У вас нет доступа к панели оператора');
-    return;
-  }
-  if (ctx.scene && ctx.scene.current) {
-    await ctx.scene.leave();
-  }
-  await ctx.scene.enter('operator', { pool });
-});
-bot.hears('👨‍💼 Панель управления', async (ctx) => {
-  const { canAccess } = await import('./utils/auth-middleware.js');
-  
-  if (!canAccess(ctx, 'operator_panel')) {
-    await ctx.reply('❌ У вас нет доступа к панели оператора');
-    return;
-  }
-  if (ctx.scene && ctx.scene.current) {
-    await ctx.scene.leave();
-  }
-  await ctx.scene.enter('operator', { pool });
-});
+// Глобальный обработчик перехода в панель управления из любой сцены - теперь регистрируется автоматически через систему прав
 
-// Обработчик кнопки "Настройки" для администраторов
-bot.hears('⚙️ Настройки', async (ctx) => {
-  const { canAccess } = await import('./utils/auth-middleware.js');
-  
-  if (!canAccess(ctx, 'admin_settings')) {
-    await ctx.reply('❌ У вас нет доступа к настройкам');
-    return;
-  }
-  
-  await ctx.reply('⚙️ Настройки\n\nВыберите действие:', {
-    reply_markup: {
-      inline_keyboard: [
-        [{ text: 'Управление операторами', callback_data: 'manage_operators' }],
-        [{ text: '⚡ Команды управления', callback_data: 'admin_commands' }],
-        [{ text: '⬅️ Назад', callback_data: 'admin_settings_back' }]
-      ]
-    }
-  });
-});
+// Обработчик кнопки "Панель управления" - теперь регистрируется автоматически через систему прав
+
+// Обработчик кнопки "Настройки" для администраторов - теперь регистрируется автоматически через систему прав
 
 const REVIEW_GROUP_URL = process.env.REVIEW_GROUP_URL || 'https://t.me/your_review_group';
 const NEWS_CHANNEL_URL = process.env.NEWS_CHANNEL_URL || 'https://t.me/your_news_channel';
@@ -836,43 +786,7 @@ bot.on('text', async (ctx, next) => {
   await next();
 });
 
-bot.command('adminmenu', async (ctx) => {
-  const { canAccess } = await import('./utils/auth-middleware.js');
-  
-  if (!canAccess(ctx, 'adminmenu')) {
-    await ctx.reply('❌ У вас нет доступа к админ меню');
-    return;
-  }
-  // Удаляем старую клавиатуру
-  await ctx.reply(' ', { reply_markup: { remove_keyboard: true } });
-  // Отправляем новую клавиатуру
-  await ctx.reply('Тестовая клавиатура:', {
-    reply_markup: {
-      keyboard: [['⚙️ Настройки']],
-      resize_keyboard: true,
-      one_time_keyboard: false,
-      persistent: true
-    }
-  });
-});
-
-bot.command('forcekeyboard', async (ctx) => {
-  const { canAccess } = await import('./utils/auth-middleware.js');
-  
-  if (!canAccess(ctx, 'forcekeyboard')) {
-    await ctx.reply('❌ У вас нет доступа к этой команде');
-    return;
-  }
-  await ctx.reply(' ', { reply_markup: { remove_keyboard: true } });
-  await ctx.reply('Тестовая клавиатура:', {
-    reply_markup: {
-      keyboard: [['⚙️ Настройки']],
-      resize_keyboard: true,
-      one_time_keyboard: false,
-      persistent: true
-    }
-  });
-});
+// Старые обработчики удалены - теперь регистрируются автоматически через систему прав
 
 // Инициализация сервиса прав доступа
 async function initializePermissions() {

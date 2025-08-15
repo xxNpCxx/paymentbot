@@ -17,6 +17,21 @@ const commandHandlers = {
   },
   
   // Команды для администраторов
+  admin: {
+    permission: 'admin_settings',
+    handler: async (ctx) => {
+      await ctx.reply('⚙️ Настройки\n\nВыберите действие:', {
+        reply_markup: {
+          inline_keyboard: [
+            [{ text: 'Управление операторами', callback_data: 'manage_operators' }],
+            [{ text: '⚡ Команды управления', callback_data: 'admin_commands' }],
+            [{ text: '⬅️ Назад', callback_data: 'admin_settings_back' }]
+          ]
+        }
+      });
+    }
+  },
+  
   adminmenu: {
     permission: 'adminmenu',
     handler: async (ctx) => {
@@ -26,7 +41,7 @@ const commandHandlers = {
       await ctx.reply('Тестовая клавиатура:', {
         reply_markup: {
           keyboard: [['⚙️ Настройки']],
-          resize_keyboard: true,
+          resize_keyboard: false,
           one_time_keyboard: false,
           persistent: true
         }
@@ -97,6 +112,47 @@ const commandHandlers = {
       } catch (error) {
         console.error('[ROLES] Ошибка получения статистики ролей:', error);
         await ctx.reply('❌ Ошибка получения статистики ролей');
+      }
+    }
+  },
+  
+  // Дополнительные команды
+  myid: {
+    permission: 'main_menu',
+    handler: async (ctx) => {
+      await ctx.reply(`🆔 Ваш Telegram ID: ${ctx.from.id}`);
+    }
+  },
+  
+  mainmenu: {
+    permission: 'main_menu',
+    handler: async (ctx) => {
+      if (ctx.scene && ctx.scene.current) {
+        await ctx.scene.leave();
+      }
+      const { sendMainMenu } = await import('../utils/send-main-menu.js');
+      await sendMainMenu(ctx);
+    }
+  },
+  
+  set_commission: {
+    permission: 'admin_settings',
+    handler: async (ctx) => {
+      ctx.session.awaitingCommissionInput = true;
+      await ctx.reply('Введите процент комиссии (например: 0.05 для 5%):');
+    }
+  },
+  
+  get_commission: {
+    permission: 'admin_settings',
+    handler: async (ctx) => {
+      try {
+        const { getCommissionPercent } = await import('../utils/settings.pg.js');
+        const commission = await getCommissionPercent();
+        await ctx.reply(`📊 Текущая комиссия: ${(commission * 100).toFixed(2)}%`);
+      } catch (error) {
+        console.error('[GET_COMMISSION] Ошибка:', error);
+        await ctx.reply('❌ Ошибка получения комиссии');
       }
     }
   }
