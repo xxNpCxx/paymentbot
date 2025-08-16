@@ -92,11 +92,6 @@ INSERT INTO permissions (name, display_name, description, category) VALUES
     ('admin_commands', 'Команды управления', 'Доступ к командам управления ролями', 'button'),
     ('manage_operators', 'Управление операторами', 'Доступ к управлению операторами', 'button'),
     
-    -- Команды
-    ('operator', 'Панель оператора', 'Доступ к команде /operator', 'command'),
-    ('adminmenu', 'Админ меню', 'Доступ к команде /adminmenu', 'command'),
-    ('forcekeyboard', 'Принудительная клавиатура', 'Доступ к команде /forcekeyboard', 'command'),
-    
     -- Меню
     ('buy_menu', 'Меню покупки', 'Доступ к меню покупки', 'menu'),
     ('deals_menu', 'Меню сделок', 'Доступ к меню сделок', 'menu'),
