@@ -1,4 +1,4 @@
-# 🤖 Правила разработки Telegram ботов - Cursor AI
+# 🤖 Улучшенные правила Cursor AI - Telegram Bot Development
 
 ## 🚨 КРИТИЧЕСКИ ВАЖНО
 **Telegram боты - это НЕ веб-приложения!** Не применяй стандартные веб-практики безопасности.
@@ -28,15 +28,46 @@ await bot.setWebhook(`${process.env.WEBHOOK_URL}/webhook`);
 bot.setWebhookInfo(); // НЕ СУЩЕСТВУЕТ
 ```
 
-### 2. Клавиатуры
+### 2. Клавиатуры - КРИТИЧЕСКИ ВАЖНО
 ```javascript
 // ❌ НЕ смешивай inline и reply клавиатуры
 // ✅ Отправляй отдельными сообщениями
-await bot.sendMessage(chatId, 'Действия:', { reply_markup: inlineKeyboard });
-await bot.sendMessage(chatId, 'Меню:', { reply_markup: replyKeyboard });
+
+// Сначала отправляем inline-клавиатуру
+await ctx.reply('Выберите действие:', {
+  reply_markup: inlineKeyboard
+});
+
+// Затем отдельно отправляем reply-клавиатуру
+await ctx.reply('Используйте кнопки ниже:', {
+  reply_markup: replyKeyboard
+});
 ```
 
-### 3. Безопасность
+### 3. Команда /start - КРИТИЧЕСКИ ВАЖНО
+```javascript
+// ✅ ОБЯЗАТЕЛЬНО: принудительный выход из FSM при /start
+bot.use(async (ctx, next) => {
+  if (ctx.message && typeof ctx.message.text === 'string' && ctx.message.text.startsWith('/start')) {
+    // Принудительно выходим из всех сцен
+    if (ctx.scene && ctx.scene.current) {
+      try {
+        await ctx.scene.leave();
+        console.log('[webhook] Пользователь вышел из сцены при команде /start');
+      } catch (error) {
+        console.log('[webhook] Ошибка при выходе из сцены:', error);
+      }
+    }
+    // Сбрасываем сессию
+    if (ctx.session) {
+      ctx.session = {};
+    }
+  }
+  return next();
+});
+```
+
+### 4. Безопасность
 ```javascript
 // Проверка администратора
 const isAdmin = msg.from.id.toString() === process.env.ADMIN_USER_ID;
@@ -53,12 +84,28 @@ try {
 }
 ```
 
-### 4. Переменные окружения
+### 5. Обработка ошибок - ОБЯЗАТЕЛЬНО
+```javascript
+// ✅ ВСЕГДА выводим детали ошибки в консоль
+try {
+    await riskyOperation();
+} catch (error) {
+    console.error('[ModuleName] Ошибка при выполнении операции:', error);
+    console.error('[ModuleName] Детали ошибки:', error instanceof Error ? error.stack : error);
+    // Fallback логика
+}
+```
+
+### 6. Переменные окружения
 ```env
 TELEGRAM_BOT_TOKEN=your_token
 ADMIN_USER_ID=your_telegram_id
 DATABASE_URL=postgresql://...
 WEBHOOK_URL=https://your-domain.com
+
+# НЕ НУЖНЫ для Telegram ботов:
+# JWT_SECRET - Telegram сам обеспечивает безопасность
+# SESSION_SECRET - не нужен
 ```
 
 ## 🚨 Частые ошибки:
@@ -66,138 +113,43 @@ WEBHOOK_URL=https://your-domain.com
 2. **Несуществующие методы** - проверяй документацию
 3. **Игнорирование ошибок** - всегда используй try-catch
 4. **Хардкод токенов** - используй переменные окружения
+5. **Дублирование команд** - одна команда = один обработчик
+6. **Отсутствие выхода из FSM при /start** - команда может не работать
 
 ## 📋 Чек-лист:
 - [ ] Webhook настроен в Telegram API
 - [ ] Клавиатуры отправляются отдельно
-- [ ] Все ошибки обрабатываются
+- [ ] Все ошибки обрабатываются с выводом в консоль
 - [ ] SQL запросы параметризованы
 - [ ] Токены в переменных окружения
+- [ ] Команда /start принудительно выходит из FSM
+- [ ] Нет дублирования команд
+- [ ] Подробное логирование входящих апдейтов
+
+## 🚫 ЗАПРЕЩЕНО БЕЗ РАЗРЕШЕНИЯ:
+- **Изменять UX/UI** - не добавлять новые сообщения, подсказки, кнопки
+- **Менять логику навигации** - не изменять существующие меню и переходы
+- **Добавлять функциональность** - не расширять возможности без запроса
+- **Менять тексты** - не изменять существующие сообщения и описания
+
+## ✅ Разрешено ТОЛЬКО:
+- Исправление багов и ошибок
+- Рефакторинг кода без изменения поведения
+- Добавление функционала по явному запросу пользователя
+- Миграция существующего функционала из v1 в v2
+
+## 🔍 ПРОВЕРКА ПЕРЕД КОММИТОМ:
+1. **Синтаксис корректен** - `npm run lint:check`
+2. **Безопасность соблюдена** - нет смешивания клавиатур
+3. **Производительность оптимальна** - клавиатуры разделены
+4. **Код читаем и поддерживаем** - нет дублирования
+5. **Стандарты соблюдены** - следуем правилам Telegram
+6. **Ошибки обработаны** - все catch блоки выводят детали
+7. **Команда /start работает** - принудительный выход из FSM
 
 ---
 
 **Помни: Telegram сам обеспечивает безопасность - не дублируй!**
-
-## 🔐 Централизация проверки прав
-
-### 1. Используй middleware для проверки прав
-```javascript
-// ✅ Правильно - создай middleware
-export async function authMiddleware(ctx, next) {
-  if (!ctx.from?.id) return next();
-  
-  if (!ctx.session?.userRights) {
-    // Проверяем права только один раз в сессии
-    const rights = await checkUserRights(ctx.from.id);
-    ctx.session.userRights = rights;
-  }
-  
-  return next();
-}
-
-// ❌ Неправильно - дублирование проверки
-bot.hears('menu', async (ctx) => {
-  const isAdmin = await checkRole(ctx.from.id, 'admin'); // Дублирование!
-  // ...
-});
-```
-
-### 2. Кешируй права в сессии
-```javascript
-// ✅ Правильно - используй права из сессии
-export function isAdmin(ctx) {
-  return ctx.session?.userRights?.isAdmin || false;
-}
-
-// ❌ Неправильно - каждый раз проверяй в базе
-export async function isAdmin(ctx) {
-  return await checkRole(ctx.from.id, 'admin'); // Медленно!
-}
-```
-
-### 3. Обновляй права при изменении ролей
-```javascript
-// ✅ Правильно - обновляй права при изменении
-export async function updateUserRole(userId, newRole) {
-  await setUserRole(userId, newRole);
-  // Сбрасываем кеш прав пользователя
-  await refreshUserRights(userId);
-}
-
-// ❌ Неправильно - не обновляй кеш
-export async function updateUserRole(userId, newRole) {
-  await setUserRole(userId, newRole);
-  // Права в кеше устарели!
-}
-```
-
-## 📊 Логирование и отладка
-
-### 1. Логируй все действия с правами
-```javascript
-console.log(`[AUTH] Права пользователя ${userId} закешированы:`, rights);
-console.log(`[AUTH] Права пользователя ${userId} обновлены:`, newRights);
-```
-
-### 2. Обрабатывай ошибки проверки прав
-```javascript
-try {
-  const rights = await checkUserRights(userId);
-  ctx.session.userRights = rights;
-} catch (error) {
-  console.error(`[AUTH] Ошибка проверки прав пользователя ${userId}:`, error);
-  // Устанавливаем базовые права (без привилегий)
-  ctx.session.userRights = { isAdmin: false, isOperator: false };
-}
-```
-
-## 🚀 Производительность
-
-### 1. Проверяй права только при необходимости
-```javascript
-// ✅ Правильно - проверяй только при входе в сессию
-if (!ctx.session?.userRights) {
-  // Проверяем права только один раз
-  ctx.session.userRights = await checkUserRights(ctx.from.id);
-}
-
-// ❌ Неправильно - проверяй каждый раз
-const isAdmin = await checkRole(ctx.from.id, 'admin'); // Медленно!
-```
-
-### 2. Используй кеширование
-```javascript
-// ✅ Правильно - кешируй в сессии
-const rights = ctx.session.userRights || await checkUserRights(ctx.from.id);
-
-// ❌ Неправильно - каждый раз в базу
-const rights = await checkUserRights(ctx.from.id);
-```
-
-## 🔄 Обновление прав
-
-### 1. Автоматическое обновление
-```javascript
-// ✅ Правильно - обновляй при изменении ролей
-export async function changeUserRole(userId, newRole) {
-  await updateRoleInDatabase(userId, newRole);
-  await refreshUserRights(userId); // Обновляем кеш
-}
-```
-
-### 2. Принудительное обновление
-```javascript
-// ✅ Правильно - команда для обновления прав
-bot.command('refresh_rights', async (ctx) => {
-  delete ctx.session.userRights; // Сбрасываем кеш
-  await ctx.reply('Права обновлены');
-});
-```
-
----
-
-**Централизация проверки прав = Производительность + Безопасность + Читаемость кода**
-description:
-globs:
-alwaysApply: false
----
+**Помни: UX/UI изменяется ТОЛЬКО по разрешению пользователя!**
+**Помни: Клавиатуры НИКОГДА не смешиваются!**
+**Помни: Команда /start ВСЕГДА должна работать!**
