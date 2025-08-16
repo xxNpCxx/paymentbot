@@ -35,27 +35,107 @@ export class BuyUpdate {
     // Отправляем картинку начала обмена
     await this.menu.sendExchangeStartImage(ctx, currency);
     
-    // Отправляем текстовое сообщение с инструкциями
-    await ctx.reply(`Укажите сумму в ${currency} или в RUB (например: 0.001 или 5000).`, this.kb.mainReply(false));
+    // Отправляем текстовое сообщение с инструкциями по новой логике
+    const instruction = `💡 **Умная система определения валюты:**
+
+💰 **Если введете ≥ 5000** → считаем как **рубли (RUB)**
+💎 **Если введете < 5000** → считаем как **${currency}**
+
+**Примеры:**
+• Введите **10000** → получите ${currency} на 10000 RUB
+• Введите **0.001** → получите 0.001 ${currency}
+
+Укажите сумму для продолжения:`;
+    
+    await ctx.reply(instruction, { 
+      parse_mode: 'Markdown',
+      reply_markup: this.kb.mainReply(false) 
+    });
   }
 
   @Hears(/^[0-9]+([\.,][0-9]+)?(\s*RUB)?$/)
   async amountInput(@Ctx() ctx: any) {
     console.log('[buy] amountInput text:', ctx.message?.text, 'user:', ctx.from?.id);
     if (!ctx.session?.buy || ctx.session.buy.step !== 'amount') return;
+    
     const currency = ctx.session.buy.currency;
     const raw = String(ctx.message.text).trim();
-    const isRub = /rub|руб/i.test(raw);
-    const num = Number(raw.replace(/[^0-9.,]/g, '').replace(',', '.'));
-    if (!isFinite(num) || num <= 0) return ctx.reply('Введите корректное число.');
-    const priceUsdt = await this.pricing.getCryptoToUsdt(currency);
-    const usdtRub = await this.pricing.getUsdtToRub();
-    const commission = await this.settings.getCommissionPercent();
-    const cryptoAmount = isRub ? Math.round((num / (priceUsdt * usdtRub)) * 1e8) / 1e8 : num;
-    const fiatAmount = this.pricing.calcTotalRub(cryptoAmount, priceUsdt, usdtRub, commission);
-    if (fiatAmount < 1500) return ctx.reply('Минимальная сумма покупки — 1500 RUB.', this.kb.mainReply(false));
-    ctx.session.buy = { ...ctx.session.buy, step: 'wallet', cryptoAmount, fiatAmount };
-    await ctx.reply(`Вы покупаете ${cryptoAmount} ${currency} на сумму ${fiatAmount} RUB.\nТеперь отправьте адрес кошелька ${currency}.`, this.kb.mainReply(false));
+    
+    // Убираем явное указание RUB из текста для анализа
+    const cleanText = raw.replace(/rub|руб/i, '').trim();
+    const num = Number(cleanText.replace(/[^0-9.,]/g, '').replace(',', '.'));
+    
+    if (!isFinite(num) || num <= 0) {
+      return ctx.reply('Введите корректное число.', this.kb.mainReply(false));
+    }
+
+    // Умная логика определения валюты
+    // ≥ 5000 = RUB (рубли для покупки), < 5000 = валюта (BTC/LTC для покупки)
+    const isRub = num >= 5000;
+    
+    console.log(`[buy] Сумма: ${num}, определена как: ${isRub ? 'RUB' : currency}`);
+    
+    try {
+      const priceUsdt = await this.pricing.getCryptoToUsdt(currency);
+      const usdtRub = await this.pricing.getUsdtToRub();
+      const commission = await this.settings.getCommissionPercent();
+      
+      let cryptoAmount: number;
+      let fiatAmount: number;
+      
+      if (isRub) {
+        // Пользователь ввел сумму в рублях
+        cryptoAmount = Math.round((num / (priceUsdt * usdtRub)) * 1e8) / 1e8;
+        fiatAmount = num;
+        
+        console.log(`[buy] Пользователь ввел ${num} RUB, получает ${cryptoAmount} ${currency}`);
+      } else {
+        // Пользователь ввел сумму в валюте
+        cryptoAmount = num;
+        fiatAmount = this.pricing.calcTotalRub(cryptoAmount, priceUsdt, usdtRub, commission);
+        
+        console.log(`[buy] Пользователь ввел ${num} ${currency}, стоимость ${fiatAmount} RUB`);
+      }
+      
+      // Проверяем минимальную сумму
+      if (fiatAmount < 1500) {
+        return ctx.reply(
+          `Минимальная сумма покупки — 1500 RUB.\n\n` +
+          `Вы ввели: ${isRub ? `${num} RUB` : `${num} ${currency}`}\n` +
+          `Получаете: ${cryptoAmount} ${currency}\n` +
+          `Стоимость: ${fiatAmount.toFixed(2)} RUB`, 
+          this.kb.mainReply(false)
+        );
+      }
+      
+      // Сохраняем данные в сессии
+      ctx.session.buy = { ...ctx.session.buy, step: 'wallet', cryptoAmount, fiatAmount };
+      
+      // Формируем понятное сообщение
+      const message = isRub 
+        ? `💰 Вы ввели сумму в рублях: **${num} RUB**\n\n` +
+          `💎 Получаете: **${cryptoAmount} ${currency}**\n` +
+          `📊 Курс: 1 ${currency} = ${(priceUsdt * usdtRub).toFixed(2)} RUB\n` +
+          `💸 Комиссия: ${(commission * 100).toFixed(1)}%\n\n` +
+          `📝 Теперь отправьте адрес кошелька ${currency}.`
+        : `💎 Вы ввели сумму в валюте: **${num} ${currency}**\n\n` +
+          `💰 Стоимость: **${fiatAmount.toFixed(2)} RUB**\n` +
+          `📊 Курс: 1 ${currency} = ${(priceUsdt * usdtRub).toFixed(2)} RUB\n` +
+          `💸 Комиссия: ${(commission * 100).toFixed(1)}%\n\n` +
+          `📝 Теперь отправьте адрес кошелька ${currency}.`;
+      
+      await ctx.reply(message, { 
+        parse_mode: 'Markdown',
+        reply_markup: this.kb.mainReply(false) 
+      });
+      
+    } catch (error) {
+      console.error('[buy] Ошибка при расчете курса:', error);
+      await ctx.reply(
+        '❌ Ошибка при получении курса валют. Попробуйте позже или обратитесь к оператору.',
+        this.kb.mainReply(false)
+      );
+    }
   }
 
   // Принимаем только "похожие на адрес" строки: без пробелов и длиной >=10
