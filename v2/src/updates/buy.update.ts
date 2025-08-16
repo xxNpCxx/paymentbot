@@ -113,10 +113,13 @@ export class BuyUpdate {
       `• Введите **0.001** → получите 0.001 ${currency}\n\n` +
       `📝 **Укажите сумму для продолжения:**`;
     
+    // Отправляем инструкции без reply-клавиатуры
     await ctx.reply(instruction, { 
-      parse_mode: 'Markdown',
-      reply_markup: this._kb.mainReply(false) 
+      parse_mode: 'Markdown'
     });
+    
+    // Отправляем reply-клавиатуру отдельным сообщением
+    await ctx.reply('', { reply_markup: this._kb.mainReply(false).reply_markup });
   }
 
   @Hears(/^[0-9]+([\.,][0-9]+)?(\s*RUB)?$/)
