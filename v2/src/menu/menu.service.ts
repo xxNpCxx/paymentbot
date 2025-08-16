@@ -24,18 +24,20 @@ export class MenuService {
     const isAdmin = await this._settings.checkRole(userId, 'admin');
     const isOperator = (await this._settings.checkRole(userId, 'operator')) || isAdmin || isOwner;
     
-    // Отправляем баннер главного меню
-    await this.sendMainMenuBanner(ctx);
+    // Отправляем баннер главного меню с inline-клавиатурой
+    await this.sendMainMenuBanner(ctx, isOperator, isAdmin);
     
-    await ctx.reply('🏠 Главное меню', this._kb.mainReply(isOperator, isAdmin));
-    await ctx.reply('Действия:', { reply_markup: this._kb.mainInline().reply_markup });
+    // Отправляем reply-клавиатуру отдельно
+    await ctx.reply('', this._kb.mainReply(isOperator, isAdmin));
   }
 
   /**
-   * Отправляет баннер главного меню
+   * Отправляет баннер главного меню с inline-клавиатурой
    * @param ctx Telegram контекст
+   * @param isOperator Является ли пользователь оператором
+   * @param isAdmin Является ли пользователь администратором
    */
-  async sendMainMenuBanner(ctx: TelegramContext): Promise<void> {
+  async sendMainMenuBanner(ctx: TelegramContext, isOperator: boolean, isAdmin: boolean): Promise<void> {
     try {
       console.log(`[MenuService] Попытка отправить баннер главного меню пользователю: ${ctx.from?.id}`);
       
@@ -46,6 +48,10 @@ export class MenuService {
       // Проверяем существование файла
       if (!fs.existsSync(imagePath)) {
         console.warn(`[MenuService] Баннер banner.jpg не найден по пути: ${imagePath}`);
+        // Fallback: отправляем текстовое сообщение с inline-клавиатурой
+        await ctx.reply('🏦 ОБМЕН ВАЛЮТ\n\nДобро пожаловать в надежный обменник криптовалют!\n\n💎 Покупайте BTC и LTC\n💰 Выгодные курсы\n🔒 Безопасные сделки\n👥 Реферальная программа', {
+          reply_markup: this._kb.mainInline().reply_markup
+        });
         return;
       }
 
@@ -53,23 +59,31 @@ export class MenuService {
       const stats = fs.statSync(imagePath);
       console.log(`[MenuService] Размер баннера: ${(stats.size / 1024 / 1024).toFixed(2)} MB`);
 
-      // Отправляем баннер с подписью
+      // Отправляем баннер с inline-клавиатурой
       const caption = `🏦 ОБМЕН ВАЛЮТ\n\nДобро пожаловать в надежный обменник криптовалют!\n\n💎 Покупайте BTC и LTC\n💰 Выгодные курсы\n🔒 Безопасные сделки\n👥 Реферальная программа`;
       
       if (ctx.telegram && ctx.from?.id) {
-        console.log(`[MenuService] Отправляю баннер пользователю ${ctx.from.id}`);
+        console.log(`[MenuService] Отправляю баннер с inline-клавиатурой пользователю ${ctx.from.id}`);
         await ctx.telegram.sendPhoto(ctx.from.id, { source: imagePath }, {
           caption,
-          parse_mode: 'HTML'
+          parse_mode: 'HTML',
+          reply_markup: this._kb.mainInline().reply_markup
         });
-        console.log(`[MenuService] Баннер главного меню успешно отправлен пользователю ${ctx.from.id}`);
+        console.log(`[MenuService] Баннер главного меню с inline-клавиатурой успешно отправлен пользователю ${ctx.from.id}`);
       } else {
         console.warn('[MenuService] Не удалось отправить баннер: отсутствует telegram API или chat ID');
+        // Fallback: отправляем текстовое сообщение с inline-клавиатурой
+        await ctx.reply(caption, {
+          reply_markup: this._kb.mainInline().reply_markup
+        });
       }
     } catch (error) {
       console.error('[MenuService] Ошибка при отправке баннера главного меню:', error);
-      // Fallback: отправляем текстовое сообщение вместо баннера
-      await ctx.reply(`🏦 ОБМЕН ВАЛЮТ\n\nДобро пожаловать в надежный обменник криптовалют!\n\n💎 Покупайте BTC и LTC\n💰 Выгодные курсы\n🔒 Безопасные сделки\n👥 Реферальная программа`);
+      // Fallback: отправляем текстовое сообщение с inline-клавиатурой
+      const caption = `🏦 ОБМЕН ВАЛЮТ\n\nДобро пожаловать в надежный обменник криптовалют!\n\n💎 Покупайте BTC и LTC\n💰 Выгодные курсы\n🔒 Безопасные сделки\n👥 Реферальная программа`;
+      await ctx.reply(caption, {
+        reply_markup: this._kb.mainInline().reply_markup
+      });
     }
   }
 
