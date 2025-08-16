@@ -1,22 +1,32 @@
-import { Injectable, OnModuleInit } from '@nestjs/common';
-import { DealsService, DealStatus } from '../deals/deals.service';
+import { Injectable, OnModuleInit, Logger } from '@nestjs/common';
+import { DealsService } from '../deals/deals.service';
 import { Telegraf } from 'telegraf';
 import { getBotToken } from 'nestjs-telegraf';
 import { Inject } from '@nestjs/common';
 
 @Injectable()
 export class AutoCancelService implements OnModuleInit {
+  private readonly logger = new Logger(AutoCancelService.name);
+
   constructor(
     private readonly deals: DealsService,
     @Inject(getBotToken()) private readonly bot: Telegraf,
   ) {}
 
-  onModuleInit() {
-    setTimeout(() => this.checkAndCancelExpiredDeals(), 60_000);
-    setInterval(() => this.checkAndCancelExpiredDeals(), 5 * 60_000);
+  onModuleInit(): void {
+    setTimeout(() => {
+      this.checkAndCancelExpiredDeals().catch((error) => {
+        this.logger.error('Error in setTimeout callback', error);
+      });
+    }, 60_000);
+    setInterval(() => {
+      this.checkAndCancelExpiredDeals().catch((error) => {
+        this.logger.error('Error in setInterval callback', error);
+      });
+    }, 5 * 60_000);
   }
 
-  private async checkAndCancelExpiredDeals() {
+  private async checkAndCancelExpiredDeals(): Promise<void> {
     const expired = await this.deals.getExpiredDeals();
     for (const deal of expired) {
       try {
@@ -32,7 +42,7 @@ export class AutoCancelService implements OnModuleInit {
           );
         }
       } catch (e) {
-        console.error('[auto-cancel] error', e);
+        this.logger.error('[auto-cancel] error', e);
       }
     }
   }

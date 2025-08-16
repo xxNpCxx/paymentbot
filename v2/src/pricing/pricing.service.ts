@@ -1,17 +1,18 @@
 import { Inject, Injectable } from '@nestjs/common';
 import axios from 'axios';
 import { REDIS_TOKEN } from '../redis/redis.module';
+import Redis from 'ioredis';
 
 @Injectable()
 export class PricingService {
-  constructor(@Inject(REDIS_TOKEN) private readonly redis: any) {}
+  constructor(@Inject(REDIS_TOKEN) private readonly redis: Redis) {}
   private coingeckoCache: Record<string, number> | null = null;
   private coingeckoTs = 0;
   private readonly COINGECKO_TTL = 30_000;
 
   async getCryptoToUsdt(symbol: string): Promise<number> {
     const all = await this.getAllCryptoToUsdt();
-    if (!all[symbol]) throw new Error('Нет курса для ' + symbol);
+    if (!all[symbol]) throw new Error(`Нет курса для ${symbol}`);
     return all[symbol];
   }
 
@@ -28,13 +29,15 @@ export class PricingService {
           this.coingeckoCache = parsed;
           this.coingeckoTs = now;
           return parsed;
-        } catch {}
+        } catch {
+          // Игнорируем ошибки парсинга
+        }
       }
     }
     const url = 'https://api.coingecko.com/api/v3/simple/price';
     // CoinGecko ожидает ids проектов, а не тикеры
     const ids = ['bitcoin', 'litecoin'];
-    const params = { vs_currencies: 'usd', ids: ids.join(',') } as any;
+    const params = { vs_currencies: 'usd', ids: ids.join(',') };
     const headers: Record<string, string> = {};
     try {
       const { data } = await axios.get(url, { params, headers, timeout: 10_000 });
@@ -55,6 +58,7 @@ export class PricingService {
   private rapiraCache: number | null = null;
   private rapiraTs = 0;
   private readonly RAPIRA_TTL = 30_000;
+  
   async getUsdtToRub(): Promise<number> {
     const now = Date.now();
     if (this.rapiraCache && now - this.rapiraTs < this.RAPIRA_TTL) return this.rapiraCache;
@@ -74,7 +78,7 @@ export class PricingService {
     try {
       const { data } = await axios.get(url, { timeout: 10_000 });
       const arr = data && data.data;
-      const usdt = Array.isArray(arr) ? arr.find((x: any) => x.symbol === 'USDT/RUB') : null;
+      const usdt = Array.isArray(arr) ? arr.find((x: { symbol: string; askPrice: number }) => x.symbol === 'USDT/RUB') : null;
       if (!usdt || typeof usdt.askPrice !== 'number') throw new Error('Некорректный ответ Rapira');
       this.rapiraCache = Number(usdt.askPrice);
       this.rapiraTs = Date.now();
@@ -86,7 +90,7 @@ export class PricingService {
     }
   }
 
-  calcTotalRub(amount: number, priceUsdt: number, usdtRub: number, percent: number) {
+  calcTotalRub(amount: number, priceUsdt: number, usdtRub: number, percent: number): number {
     return Math.round(amount * priceUsdt * usdtRub * (1 + percent) * 100) / 100;
   }
 }

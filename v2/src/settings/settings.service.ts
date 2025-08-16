@@ -1,9 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { PG_POOL } from '../database/database.module';
+import { Pool } from 'pg';
 
 @Injectable()
 export class SettingsService {
-  constructor(@Inject(PG_POOL) private readonly pool: any) {}
+  constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
 
   async getSetting(key: string): Promise<string | null> {
     const res = await this.pool.query('SELECT value FROM settings WHERE key = $1', [key]);
@@ -19,7 +20,7 @@ export class SettingsService {
 
   async getCommissionPercent(): Promise<number> {
     const value = await this.getSetting('commission_percent');
-    const percent = parseFloat(value as any);
+    const percent = parseFloat(value || '0');
     if (isNaN(percent) || percent < 0 || percent > 1) return 0.2;
     return percent;
   }
@@ -33,7 +34,7 @@ export class SettingsService {
 
   async getReferralCommissionPercent(): Promise<number> {
     const value = await this.getSetting('referral_commission_percent');
-    const percent = parseFloat(value as any);
+    const percent = parseFloat(value || '0');
     if (isNaN(percent) || percent < 0 || percent > 1) return 0.25;
     return percent;
   }

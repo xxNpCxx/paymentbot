@@ -73,7 +73,7 @@ export class AdminUpdate {
       await this.settings.setCommissionPercent(percent);
       await ctx.reply(`✅ Комиссия успешно обновлена: ${(percent * 100).toFixed(2)}%`);
     } catch (e: any) {
-      await ctx.reply('Ошибка при сохранении комиссии: ' + e.message);
+      await ctx.reply(`Ошибка при сохранении комиссии: ${  e.message}`);
     }
   }
 
@@ -107,7 +107,7 @@ export class AdminUpdate {
       await this.settings.setReferralCommissionPercent(percent);
       await ctx.reply(`✅ Реферальная комиссия успешно обновлена: ${(percent * 100).toFixed(2)}%`);
     } catch (e: any) {
-      await ctx.reply('Ошибка при сохранении реферальной комиссии: ' + e.message);
+      await ctx.reply(`Ошибка при сохранении реферальной комиссии: ${  e.message}`);
     }
   }
 

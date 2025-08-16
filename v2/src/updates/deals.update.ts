@@ -38,7 +38,7 @@ export class DealsUpdate {
       [DealStatus.USER_CANCEL_PAYMENT]: '❌ Отменена пользователем',
     } as any;
     return (
-      'Ваши последние сделки:\n\n' +
+      `Ваши последние сделки:\n\n${ 
       list
         .map(
           (d) =>
@@ -46,7 +46,7 @@ export class DealsUpdate {
               d.created_at,
             ).toLocaleString('ru-RU')}`,
         )
-        .join('\n')
+        .join('\n')}`
     );
   }
 }

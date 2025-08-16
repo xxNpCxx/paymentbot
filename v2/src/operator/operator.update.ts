@@ -1,36 +1,64 @@
 import { Action, Command, Ctx, Hears, On, Update } from 'nestjs-telegraf';
 import { SettingsService } from '../settings/settings.service';
 import { KeyboardsService } from '../keyboards/keyboards.service';
-import { Inject } from '@nestjs/common';
+import { Inject, Logger } from '@nestjs/common';
 import { PG_POOL } from '../database/database.module';
 import { DealsService, DealStatus } from '../deals/deals.service';
 import { ReferralEarningsService } from '../referral-earnings/referral-earnings.service';
+import { Pool } from 'pg';
+
+interface TelegramContext {
+  from?: {
+    id: number;
+    username?: string;
+  };
+  message?: {
+    text?: string;
+  };
+  callbackQuery?: {
+    data?: string;
+  };
+  reply: (text: string, options?: { reply_markup?: unknown }) => Promise<void>;
+  answerCbQuery: (text?: string) => Promise<void>;
+  session: {
+    blockingUser?: boolean;
+    unblockingUser?: boolean;
+    sendingInstructions?: boolean;
+    dealId?: number;
+  };
+  telegram: {
+    sendMessage: (chatId: number, text: string, options?: { reply_markup?: unknown }) => Promise<void>;
+  };
+  match?: string[];
+}
 
 @Update()
 export class OperatorUpdate {
+  private readonly logger = new Logger(OperatorUpdate.name);
+
   constructor(
-    private readonly settings: SettingsService,
-    private readonly kb: KeyboardsService,
-    @Inject(PG_POOL) private readonly pool: any,
-    private readonly deals: DealsService,
-    private readonly earnings: ReferralEarningsService,
+    private readonly _settings: SettingsService,
+    private readonly _kb: KeyboardsService,
+    @Inject(PG_POOL) private readonly _pool: Pool,
+    private readonly _deals: DealsService,
+    private readonly _earnings: ReferralEarningsService,
   ) {}
 
-  private async isOperator(ctx: any) {
+  private async isOperator(ctx: TelegramContext): Promise<boolean> {
     const userId = String(ctx.from?.id);
-    const isOwner = await this.settings.checkRole(userId, 'owner');
-    const isAdmin = await this.settings.checkRole(userId, 'admin');
-    return (await this.settings.checkRole(userId, 'operator')) || isAdmin || isOwner;
+    const isOwner = await this._settings.checkRole(userId, 'owner');
+    const isAdmin = await this._settings.checkRole(userId, 'admin');
+    return (await this._settings.checkRole(userId, 'operator')) || isAdmin || isOwner;
   }
 
   @Hears(/^(?:👨‍💼\s*)?Панель управления$/i)
-  async onPanel(@Ctx() ctx: any) {
-    console.log('[operator] onPanel hears text:', ctx.message?.text, 'from:', ctx.from?.id, ctx.from?.username);
+  async onPanel(@Ctx() ctx: TelegramContext): Promise<void> {
+    this.logger.log('[operator] onPanel hears text:', ctx.message?.text, 'from:', ctx.from?.id, ctx.from?.username);
     if (!(await this.isOperator(ctx))) {
       await ctx.reply('❌ У вас нет прав оператора');
       return;
     }
-    await ctx.reply('👨‍💼 Панель управления', this.kb.mainReply(true));
+    await ctx.reply('👨‍💼 Панель управления', this._kb.mainReply(true));
     await ctx.reply('Выберите действие:', {
       reply_markup: {
         inline_keyboard: [
@@ -47,27 +75,27 @@ export class OperatorUpdate {
 
   // Дополнительные триггеры открытия панели
   @Action('operator_panel')
-  async onPanelAction(@Ctx() ctx: any) {
-    console.log('[operator] onPanel action:', ctx.callbackQuery?.data, 'from:', ctx.from?.id);
+  async onPanelAction(@Ctx() ctx: TelegramContext): Promise<void> {
+    this.logger.log('[operator] onPanel action:', ctx.callbackQuery?.data, 'from:', ctx.from?.id);
     await ctx.answerCbQuery();
     return this.onPanel(ctx);
   }
 
   @Command('operator')
-  async onPanelCommand(@Ctx() ctx: any) {
-    console.log('[operator] onPanel command /operator from:', ctx.from?.id);
+  async onPanelCommand(@Ctx() ctx: TelegramContext): Promise<void> {
+    this.logger.log('[operator] onPanel command /operator from:', ctx.from?.id);
     return this.onPanel(ctx);
   }
 
   @Hears(/панель\s*управ/i)
-  async onPanelRegex(@Ctx() ctx: any) {
-    console.log('[operator] onPanel regex text:', ctx.message?.text);
+  async onPanelRegex(@Ctx() ctx: TelegramContext): Promise<void> {
+    this.logger.log('[operator] onPanel regex text:', ctx.message?.text);
     return this.onPanel(ctx);
   }
 
   // Последний барьер: если кто-то ещё обрабатывает, явно перехватим кнопку
   @On('text')
-  async onAnyText(@Ctx() ctx: any) {
+  async onAnyText(@Ctx() ctx: TelegramContext): Promise<void> {
     const txt = String(ctx.message?.text || '');
     if (/Панель управления/i.test(txt)) {
       return this.onPanel(ctx);
@@ -76,15 +104,15 @@ export class OperatorUpdate {
 
   // --- Статистика ---
   @Action('operator_stats')
-  async stats(@Ctx() ctx: any) {
+  async stats(@Ctx() ctx: TelegramContext): Promise<void> {
     if (!(await this.isOperator(ctx))) return ctx.answerCbQuery('Нет прав');
-    const client = await this.pool.connect();
+    const client = await this._pool.connect();
     try {
       const userCount = await client.query('SELECT COUNT(*) FROM users');
       const newUsersToday = await client.query('SELECT COUNT(*) FROM users WHERE first_seen >= CURRENT_DATE');
       const transactionCount = await client.query('SELECT COUNT(*) FROM transactions');
       const blockedUsers = await client.query('SELECT COUNT(*) FROM users WHERE is_blocked = true');
-      const dealsStats = await this.deals.getDealsStats();
+      const dealsStats = await this._deals.getDealsStats();
       await ctx.answerCbQuery();
       await ctx.reply(
         `📊 Статистика:\n\n` +
@@ -106,15 +134,15 @@ export class OperatorUpdate {
 
   // --- Пользователи (последние 10) ---
   @Action('operator_users')
-  async users(@Ctx() ctx: any) {
+  async users(@Ctx() ctx: TelegramContext): Promise<void> {
     if (!(await this.isOperator(ctx))) return ctx.answerCbQuery('Нет прав');
-    const client = await this.pool.connect();
+    const client = await this._pool.connect();
     try {
       const users = await client.query(
         'SELECT telegram_id, username, first_name, first_seen, is_blocked FROM users ORDER BY first_seen DESC LIMIT 10',
       );
       let text = '👥 Последние 10 пользователей:\n\n';
-      users.rows.forEach((u: any, i: number) => {
+      users.rows.forEach((u: { is_blocked: boolean; username?: string; telegram_id: number; first_name?: string; first_seen: string }, i: number) => {
         text += `${i + 1}. ${u.is_blocked ? '🚫' : '✅'} @${u.username || '-'} (ID: ${u.telegram_id})\n   ${
           u.first_name || ''
         } | ${new Date(u.first_seen).toLocaleDateString('ru-RU')}\n`;
@@ -128,7 +156,7 @@ export class OperatorUpdate {
 
   // --- Блокировка/разблокировка ---
   @Action('operator_block')
-  async askBlock(@Ctx() ctx: any) {
+  async askBlock(@Ctx() ctx: TelegramContext): Promise<void> {
     if (!(await this.isOperator(ctx))) return ctx.answerCbQuery('Нет прав');
     ctx.session.blockingUser = true;
     await ctx.answerCbQuery();
@@ -136,7 +164,7 @@ export class OperatorUpdate {
   }
 
   @Action('operator_unblock')
-  async askUnblock(@Ctx() ctx: any) {
+  async askUnblock(@Ctx() ctx: TelegramContext): Promise<void> {
     if (!(await this.isOperator(ctx))) return ctx.answerCbQuery('Нет прав');
     ctx.session.unblockingUser = true;
     await ctx.answerCbQuery();
@@ -144,14 +172,16 @@ export class OperatorUpdate {
   }
 
   @On('text')
-  async onText(@Ctx() ctx: any) {
+  async onText(@Ctx() ctx: TelegramContext): Promise<void> {
     if (!(await this.isOperator(ctx))) return; // не шумим обычным пользователям
-    const text = ctx.message.text?.trim();
+    const text = ctx.message?.text?.trim();
+    if (!text) return;
+    
     // Блокировка
     if (ctx.session.blockingUser) {
       const id = Number(text);
       if (Number.isNaN(id)) return ctx.reply('❌ Неверный ID, попробуйте снова.');
-      await this.pool.query('UPDATE users SET is_blocked = true WHERE telegram_id = $1', [id]);
+      await this._pool.query('UPDATE users SET is_blocked = true WHERE telegram_id = $1', [id]);
       ctx.session.blockingUser = false;
       return ctx.reply(`✅ Пользователь ${id} заблокирован`);
     }
@@ -159,7 +189,7 @@ export class OperatorUpdate {
     if (ctx.session.unblockingUser) {
       const id = Number(text);
       if (Number.isNaN(id)) return ctx.reply('❌ Неверный ID, попробуйте снова.');
-      await this.pool.query('UPDATE users SET is_blocked = false WHERE telegram_id = $1', [id]);
+      await this._pool.query('UPDATE users SET is_blocked = false WHERE telegram_id = $1', [id]);
       ctx.session.unblockingUser = false;
       return ctx.reply(`✅ Пользователь ${id} разблокирован`);
     }
@@ -167,200 +197,213 @@ export class OperatorUpdate {
     // Режим ввода инструкций
     if (ctx.session.sendingInstructions && ctx.session.dealId) {
       const dealId = Number(ctx.session.dealId);
-      await this.deals.updateDealStatus(dealId, DealStatus.OPEN, {
-        operator_id: Number(ctx.from.id),
+      await this._deals.updateDealStatus(dealId, DealStatus.OPEN, {
+        operator_id: Number(ctx.from?.id),
         payment_instructions: text,
       });
-      const deal = await this.deals.getDeal(dealId);
-      await ctx.telegram.sendMessage(
-        deal.user_id,
-        `📝 Инструкции по оплате для сделки #${dealId}:\n\n${text}\n\n` +
-          `💰 Сумма к оплате: ${deal.fiat_amount} RUB\n` +
-          `💎 Вы получите: ${deal.crypto_amount} ${deal.currency}`,
-        {
-          reply_markup: {
-            inline_keyboard: [
-              [{ text: '✅ Я оплатил', callback_data: 'deal_user_paid' }],
-              [{ text: '❌ Отменить сделку', callback_data: 'deal_user_cancel' }],
-            ],
+      const deal = await this._deals.getDeal(dealId);
+      if (deal) {
+        await ctx.telegram.sendMessage(
+          deal.user_id,
+          `📝 Инструкции по оплате для сделки #${dealId}:\n\n${text}\n\n` +
+            `💰 Сумма к оплате: ${deal.fiat_amount} RUB\n` +
+            `💎 Вы получите: ${deal.crypto_amount} ${deal.currency}`,
+          {
+            reply_markup: {
+              inline_keyboard: [
+                [{ text: '✅ Я оплатил', callback_data: `user_confirm_payment_${dealId}` }],
+                [{ text: '❌ Отменить', callback_data: `user_cancel_payment_${dealId}` }],
+              ],
+            },
           },
-        },
-      );
-      ctx.session.sendingInstructions = false;
-      ctx.session.dealId = undefined;
-      return ctx.reply(`✅ Инструкции отправлены клиенту для сделки #${dealId}`);
-    }
-
-    // Завершение сделки: ввод ссылки транзакции
-    if (ctx.session.completingDeal) {
-      const dealId = Number(ctx.session.completingDeal);
-      const deal = await this.deals.getDeal(dealId);
-      if (!deal) {
-        ctx.session.completingDeal = undefined;
-        return ctx.reply('Сделка не найдена.');
+        );
+        ctx.session.sendingInstructions = false;
+        ctx.session.dealId = undefined;
+        await ctx.reply('✅ Инструкции отправлены пользователю');
       }
-      await this.deals.completeDeal(dealId, text);
-      await ctx.telegram.sendMessage(
-        deal.user_id,
-        `✅ Сделка #${dealId} завершена!\n\n💰 Ваша криптовалюта отправлена.\n🔗 Транзакция: ${text}`,
-      );
-      ctx.session.completingDeal = undefined;
-      return ctx.reply(`✅ Сделка #${dealId} успешно завершена.`);
     }
   }
 
   // --- Сделки оператора ---
   @Action(/^operator_deals(_page_(\d+))?$/)
-  async operatorDeals(@Ctx() ctx: any) {
+  async operatorDeals(@Ctx() ctx: TelegramContext): Promise<void> {
     if (!(await this.isOperator(ctx))) return ctx.answerCbQuery('Нет прав');
-    const operatorId = Number(ctx.from.id);
-    const pageSize = 3;
-    const pageMatch = ctx.match && ctx.match[2];
-    const page = pageMatch ? parseInt(pageMatch) : 1;
-    const deals = await this.deals.getOperatorDeals(operatorId);
-    if (!deals.length) {
-      await ctx.answerCbQuery();
-      return ctx.reply('У вас пока нет сделок.');
+    const operatorId = Number(ctx.from?.id);
+    const page = ctx.match?.[2] ? Number(ctx.match[2]) : 1;
+    const limit = 5;
+    const offset = (page - 1) * limit;
+
+    const deals = await this._deals.getOperatorDeals(operatorId);
+    const paginatedDeals = deals.slice(offset, offset + limit);
+    const totalPages = Math.ceil(deals.length / limit);
+
+    let text = `💰 Ваши сделки (страница ${page}/${totalPages}):\n\n`;
+    if (paginatedDeals.length === 0) {
+      text += 'Нет сделок';
+    } else {
+      paginatedDeals.forEach((deal) => {
+        const statusEmoji = {
+          [DealStatus.NEW]: '🆕',
+          [DealStatus.OPEN]: '📝',
+          [DealStatus.USER_CONFIRM_PAYMENT]: '⏳',
+          [DealStatus.SUCCESS]: '✅',
+          [DealStatus.OPERATOR_CANCEL_PAYMENT]: '❌',
+          [DealStatus.USER_CANCEL_PAYMENT]: '❌',
+          [DealStatus.PENDING_CHECK]: '🔍',
+        }[deal.status] || '❓';
+        text += `${statusEmoji} #${deal.id} | ${deal.fiat_amount} RUB → ${deal.crypto_amount} ${deal.currency}\n`;
+      });
     }
-    deals.sort((a: any, b: any) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
-    const totalPages = Math.ceil(deals.length / pageSize);
-    const start = (page - 1) * pageSize;
-    const end = start + pageSize;
-    const pageDeals = deals.slice(start, end);
-    let text = `💰 Ваши сделки (стр. ${page}/${totalPages}):\n\n`;
-    const inline_keyboard: any[] = [];
-    for (const d of pageDeals) {
-      const statusEmoji: Record<string, string> = {
-        STATUS_NEW: '🆕',
-        STATUS_OPEN: '🔄',
-        STATUS_USER_CONFIRM_PAYMENT: '💰',
-        STATUS_SUCCESS: '✅',
-        STATUS_OPERATOR_CANCEL_PAYMENT: '❌',
-        STATUS_USER_CANCEL_PAYMENT: '❌',
-        STATUS_PENDING_CHECK: '⏰',
-      };
-      text += `${statusEmoji[d.status] || '❓'} Сделка #${d.id}\n   ${d.currency}: ${d.crypto_amount}\n   RUB: ${d.fiat_amount}\n   Статус: ${d.status}\n   Дата: ${new Date(
-        d.created_at,
-      ).toLocaleDateString('ru-RU')}\n`;
-      const dealButtons: any[] = [{ text: '✉️ Ответить', callback_data: `reply_deal_${d.id}` }];
-      switch (d.status) {
-        case DealStatus.NEW:
-          dealButtons.push({ text: '📝 Инструкции', callback_data: `deal_send_instructions_${d.id}` });
-          break;
-        case DealStatus.OPEN:
-          dealButtons.push({ text: '📝 Инструкции', callback_data: `deal_send_instructions_${d.id}` });
-          dealButtons.push({ text: '❌ Отменить', callback_data: `deal_operator_cancel_${d.id}` });
-          break;
-        case DealStatus.USER_CONFIRM_PAYMENT:
-        case DealStatus.PENDING_CHECK:
-          dealButtons.push({ text: '✅ Завершить', callback_data: `deal_complete_${d.id}` });
-          dealButtons.push({ text: '❌ Отменить', callback_data: `deal_operator_cancel_${d.id}` });
-          break;
-        case DealStatus.SUCCESS:
-          dealButtons.push({ text: '✅ Завершена', callback_data: `deal_view_${d.id}` });
-          break;
-        case DealStatus.OPERATOR_CANCEL_PAYMENT:
-        case DealStatus.USER_CANCEL_PAYMENT:
-          dealButtons.push({ text: '❌ Отменена', callback_data: `deal_view_${d.id}` });
-          break;
-      }
-      inline_keyboard.push(dealButtons);
+
+    const keyboard = [];
+    if (page > 1) {
+      keyboard.push([{ text: '⬅️ Назад', callback_data: `operator_deals_page_${page - 1}` }]);
     }
-    const navRow: any[] = [];
-    if (page > 1) navRow.push({ text: '⬅️ Назад', callback_data: `operator_deals_page_${page - 1}` });
-    if (page < totalPages) navRow.push({ text: 'Вперёд ➡️', callback_data: `operator_deals_page_${page + 1}` });
-    if (navRow.length) inline_keyboard.push(navRow);
+    if (page < totalPages) {
+      keyboard.push([{ text: 'Вперёд ➡️', callback_data: `operator_deals_page_${page + 1}` }]);
+    }
+
     await ctx.answerCbQuery();
-    return ctx.reply(text, { reply_markup: { inline_keyboard } });
+    await ctx.reply(text, {
+      reply_markup: {
+        inline_keyboard: keyboard,
+      },
+    });
   }
 
   @Action(/^reply_deal_(\d+)$/)
-  async replyDeal(@Ctx() ctx: any) {
+  async replyDeal(@Ctx() ctx: TelegramContext): Promise<void> {
     if (!(await this.isOperator(ctx))) return ctx.answerCbQuery('Нет прав');
-    const dealId = ctx.match[1];
-    ctx.session.replyDealId = dealId;
-    ctx.session.sendingMessage = true;
+    const dealId = ctx.match?.[1];
+    if (!dealId) return;
+    
+    ctx.session.sendingInstructions = true;
+    ctx.session.dealId = Number(dealId);
     await ctx.answerCbQuery();
-    await ctx.reply(`Введите сообщение для клиента по сделке #${dealId}:`);
+    await ctx.reply(`📝 Введите инструкции по оплате для сделки #${dealId}:`);
   }
 
   @Action(/^deal_send_instructions_(\d+)$/)
-  async sendInstructionsAsk(@Ctx() ctx: any) {
+  async sendInstructionsAsk(@Ctx() ctx: TelegramContext): Promise<void> {
     if (!(await this.isOperator(ctx))) return ctx.answerCbQuery('Нет прав');
-    const dealId = Number(ctx.match[1]);
+    const dealId = Number(ctx.match?.[1]);
+    if (!dealId) return;
+    
     ctx.session.sendingInstructions = true;
     ctx.session.dealId = dealId;
     await ctx.answerCbQuery();
-    await ctx.reply('Введите инструкции по оплате для клиента:');
+    await ctx.reply(`📝 Введите инструкции по оплате для сделки #${dealId}:`);
   }
 
   @Action(/^deal_complete_(\d+)$/)
-  async completeDealAsk(@Ctx() ctx: any) {
+  async completeDealAsk(@Ctx() ctx: TelegramContext): Promise<void> {
     if (!(await this.isOperator(ctx))) return ctx.answerCbQuery('Нет прав');
-    const dealId = Number(ctx.match[1]);
-    const deal = await this.deals.getDeal(dealId);
-    if (!deal) {
-      await ctx.answerCbQuery();
-      return ctx.reply('Сделка не найдена.');
-    }
-    ctx.session.completingDeal = dealId;
+    const dealId = Number(ctx.match?.[1]);
+    if (!dealId) return;
+    
     await ctx.answerCbQuery();
-    await ctx.reply(`Введите ссылку на транзакцию для завершения сделки #${dealId}:`);
+    await ctx.reply(`✅ Подтвердите завершение сделки #${dealId}`, {
+      reply_markup: {
+        inline_keyboard: [
+          [{ text: '✅ Да, завершить', callback_data: `deal_complete_confirm_${dealId}` }],
+          [{ text: '❌ Отмена', callback_data: 'operator_deals' }],
+        ],
+      },
+    });
+  }
+
+  @Action(/^deal_complete_confirm_(\d+)$/)
+  async completeDealConfirm(@Ctx() ctx: TelegramContext): Promise<void> {
+    if (!(await this.isOperator(ctx))) return ctx.answerCbQuery('Нет прав');
+    const dealId = Number(ctx.match?.[1]);
+    if (!dealId) return;
+    
+    try {
+      await this._deals.completeDeal(dealId);
+      await ctx.answerCbQuery('✅ Сделка завершена');
+      await ctx.reply(`✅ Сделка #${dealId} успешно завершена!`);
+    } catch (error) {
+      this.logger.error(`Error completing deal ${dealId}:`, error);
+      await ctx.answerCbQuery('❌ Ошибка при завершении сделки');
+    }
   }
 
   @Action(/^deal_view_(\d+)$/)
-  async viewDeal(@Ctx() ctx: any) {
+  async viewDeal(@Ctx() ctx: TelegramContext): Promise<void> {
     if (!(await this.isOperator(ctx))) return ctx.answerCbQuery('Нет прав');
-    const dealId = Number(ctx.match[1]);
-    const d = await this.deals.getDeal(dealId);
-    if (!d) {
-      await ctx.answerCbQuery();
-      return ctx.reply('Сделка не найдена.');
+    const dealId = Number(ctx.match?.[1]);
+    if (!dealId) return;
+    
+    const deal = await this._deals.getDeal(dealId);
+    if (!deal) {
+      await ctx.answerCbQuery('❌ Сделка не найдена');
+      return;
     }
+
+    const statusText = {
+      [DealStatus.NEW]: '🆕 Новая',
+      [DealStatus.OPEN]: '📝 Открыта',
+      [DealStatus.USER_CONFIRM_PAYMENT]: '⏳ Ожидает подтверждения',
+      [DealStatus.SUCCESS]: '✅ Завершена',
+      [DealStatus.OPERATOR_CANCEL_PAYMENT]: '❌ Отменена оператором',
+      [DealStatus.USER_CANCEL_PAYMENT]: '❌ Отменена пользователем',
+      [DealStatus.PENDING_CHECK]: '🔍 Проверяется',
+    }[deal.status] || '❓ Неизвестно';
+
+    const text = `📋 Сделка #${deal.id}\n\n` +
+      `👤 Пользователь: ${deal.user_id}\n` +
+      `💰 Сумма: ${deal.fiat_amount} RUB\n` +
+      `💎 Криптовалюта: ${deal.crypto_amount} ${deal.currency}\n` +
+      `📝 Статус: ${statusText}\n` +
+      `📅 Создана: ${new Date(deal.created_at).toLocaleDateString('ru-RU')}`;
+
+    const keyboard = [];
+    if (deal.status === DealStatus.NEW) {
+      keyboard.push([{ text: '📝 Отправить инструкции', callback_data: `deal_send_instructions_${dealId}` }]);
+    }
+    if (deal.status === DealStatus.USER_CONFIRM_PAYMENT) {
+      keyboard.push([{ text: '✅ Завершить', callback_data: `deal_complete_${dealId}` }]);
+    }
+    keyboard.push([{ text: '❌ Отменить', callback_data: `deal_operator_cancel_${dealId}` }]);
+    keyboard.push([{ text: '⬅️ Назад', callback_data: 'operator_deals' }]);
+
     await ctx.answerCbQuery();
-    await ctx.reply(
-      `📋 Детали сделки #${dealId}\n\n` +
-        `💰 Валюта: ${d.currency}\n` +
-        `💎 Сумма: ${d.crypto_amount} ${d.currency}\n` +
-        `💵 RUB: ${d.fiat_amount}\n` +
-        `👛 Кошелек: ${d.wallet_address}\n` +
-        `📊 Статус: ${d.status}\n` +
-        `📅 Создана: ${new Date(d.created_at).toLocaleString('ru-RU')}`,
-    );
+    await ctx.reply(text, {
+      reply_markup: {
+        inline_keyboard: keyboard,
+      },
+    });
   }
 
   @Action(/^deal_operator_cancel_(\d+)$/)
-  async cancelDeal(@Ctx() ctx: any) {
+  async cancelDeal(@Ctx() ctx: TelegramContext): Promise<void> {
     if (!(await this.isOperator(ctx))) return ctx.answerCbQuery('Нет прав');
-    const dealId = Number(ctx.match[1]);
-    const d = await this.deals.getDeal(dealId);
-    if (!d) {
-      await ctx.answerCbQuery();
-      return ctx.reply('Сделка не найдена.');
+    const dealId = Number(ctx.match?.[1]);
+    if (!dealId) return;
+    
+    try {
+      await this._deals.cancelDeal(dealId, 'operator', 'Отменено оператором');
+      await ctx.answerCbQuery('✅ Сделка отменена');
+      await ctx.reply(`✅ Сделка #${dealId} отменена`);
+    } catch (error) {
+      this.logger.error(`Error cancelling deal ${dealId}:`, error);
+      await ctx.answerCbQuery('❌ Ошибка при отмене сделки');
     }
-    await this.deals.cancelDeal(dealId, 'operator', 'Отменено оператором');
-    await ctx.telegram.sendMessage(d.user_id, `❌ Сделка #${dealId} отменена оператором.`);
-    await ctx.answerCbQuery();
-    await ctx.reply(`❌ Сделка #${dealId} отменена.`);
   }
 
   // Реферальные выплаты список
   @Action('operator_earnings')
-  async operatorEarnings(@Ctx() ctx: any) {
+  async operatorEarnings(@Ctx() ctx: TelegramContext): Promise<void> {
     if (!(await this.isOperator(ctx))) return ctx.answerCbQuery('Нет прав');
-    const list = await this.earnings.getPendingEarnings(20);
-    if (!list.length) {
-      await ctx.answerCbQuery();
-      return ctx.reply('💸 Нет ожидающих выплат реферальных начислений.');
+    const list = await this._earnings.getPendingEarnings(20);
+    let text = '💸 Реферальные выплаты (ожидающие):\n\n';
+    if (list.length === 0) {
+      text += 'Нет ожидающих выплат';
+    } else {
+      list.forEach((earning: { amount: number; id: number; referrer_id: number }) => {
+        text += `💰 ${earning.amount} RUB | ID: ${earning.id} | Реферер: ${earning.referrer_id}\n`;
+      });
     }
-    let text = '💸 Ожидающие реферальные выплаты:\n\n';
-    let total = 0;
-    for (const e of list) {
-      total += Number(e.commission_amount);
-      text += `@${e.username || 'unknown'} (ID: ${e.referrer_id}) — ${e.commission_amount} RUB за сделку #${e.deal_id}\n`;
-      text += `🔗 /pay_earning_${e.id}\n\n`;
-    }
-    text += `Итого к выплате: ${total.toFixed(2)} RUB`;
     await ctx.answerCbQuery();
     await ctx.reply(text);
   }

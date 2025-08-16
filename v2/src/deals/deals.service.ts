@@ -1,6 +1,7 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { PG_POOL } from '../database/database.module';
 import { ReferralEarningsService } from '../referral-earnings/referral-earnings.service';
+import { Pool } from 'pg';
 
 export enum DealStatus {
   NEW = 'STATUS_NEW',
@@ -12,14 +13,38 @@ export enum DealStatus {
   PENDING_CHECK = 'STATUS_PENDING_CHECK',
 }
 
+interface Deal {
+  id: number;
+  user_id: number;
+  operator_id?: number;
+  currency: string;
+  crypto_amount: number;
+  fiat_amount: number;
+  wallet_address: string;
+  status: DealStatus;
+  created_at: Date;
+  expires_at?: Date;
+  transaction_url?: string;
+}
+
+interface DealStats {
+  total_deals: string;
+  completed_deals: string;
+  cancelled_deals: string;
+  active_deals: string;
+  total_volume: string;
+}
+
 @Injectable()
 export class DealsService {
+  private readonly logger = new Logger(DealsService.name);
+
   constructor(
-    @Inject(PG_POOL) private readonly pool: any,
+    @Inject(PG_POOL) private readonly pool: Pool,
     private readonly referralEarnings: ReferralEarningsService,
   ) {}
 
-  async createDeal(userId: number, currency: string, cryptoAmount: number, fiatAmount: number, walletAddress: string) {
+  async createDeal(userId: number, currency: string, cryptoAmount: number, fiatAmount: number, walletAddress: string): Promise<Deal> {
     const result = await this.pool.query(
       `INSERT INTO deals (user_id, currency, crypto_amount, fiat_amount, wallet_address, status)
        VALUES ($1, $2, $3, $4, $5, $6)
@@ -29,12 +54,12 @@ export class DealsService {
     return result.rows[0];
   }
 
-  async getDeal(dealId: number) {
+  async getDeal(dealId: number): Promise<Deal | null> {
     const result = await this.pool.query('SELECT * FROM deals WHERE id = $1', [dealId]);
     return result.rows[0] || null;
   }
 
-  async getActiveDeal(userId: number) {
+  async getActiveDeal(userId: number): Promise<Deal | null> {
     const result = await this.pool.query(
       `SELECT * FROM deals 
        WHERE user_id = $1 
@@ -50,9 +75,9 @@ export class DealsService {
     dealId: number,
     status: DealStatus,
     additionalData: Partial<{ operator_id: number; payment_instructions: string; payment_url: string; transaction_url: string; expires_at: Date }> = {},
-  ) {
+  ): Promise<Deal> {
     const updateFields = ['status = $2'];
-    const values: any[] = [dealId, status];
+    const values: (string | number | Date)[] = [dealId, status];
     let paramIndex = 3;
 
     if (additionalData.operator_id !== undefined) {
@@ -80,7 +105,7 @@ export class DealsService {
     return result.rows[0];
   }
 
-  async cancelDeal(dealId: number, cancelledBy: 'user' | 'operator' | 'system', reason: string | null = null) {
+  async cancelDeal(dealId: number, cancelledBy: 'user' | 'operator' | 'system', reason: string | null = null): Promise<Deal> {
     const status = cancelledBy === 'user' ? DealStatus.USER_CANCEL_PAYMENT : DealStatus.OPERATOR_CANCEL_PAYMENT;
     const result = await this.pool.query(
       `UPDATE deals 
@@ -100,14 +125,13 @@ export class DealsService {
         }
       } catch (e) {
         // лог, но не прерываем отмену
-        // eslint-disable-next-line no-console
-        console.error('[deals] cancelDeal: referral cancel error', e);
+        this.logger.error('[deals] cancelDeal: referral cancel error', e);
       }
     }
     return updated;
   }
 
-  async completeDeal(dealId: number, transactionUrl: string | null = null) {
+  async completeDeal(dealId: number, transactionUrl: string | null = null): Promise<Deal> {
     const result = await this.pool.query(
       `UPDATE deals 
        SET status = $2, transaction_url = $3
@@ -121,15 +145,15 @@ export class DealsService {
       try {
         await this.referralEarnings.createOnDealSuccess(dealId, updated.fiat_amount, updated.currency);
       } catch (e) {
-        console.error('[deals] completeDeal: referral create error', e);
+        this.logger.error('[deals] completeDeal: referral create error', e);
       }
     }
     return updated;
   }
 
-  async getOperatorDeals(operatorId: number, status?: DealStatus) {
+  async getOperatorDeals(operatorId: number, status?: DealStatus): Promise<Deal[]> {
     let query = 'SELECT * FROM deals WHERE operator_id = $1';
-    const values: any[] = [operatorId];
+    const values: (number | DealStatus)[] = [operatorId];
     if (status) {
       query += ' AND status = $2';
       values.push(status);
@@ -139,12 +163,12 @@ export class DealsService {
     return res.rows;
   }
 
-  async getUserDeals(userId: number, limit = 10) {
+  async getUserDeals(userId: number, limit = 10): Promise<Deal[]> {
     const res = await this.pool.query('SELECT * FROM deals WHERE user_id = $1 ORDER BY created_at DESC LIMIT $2', [userId, limit]);
     return res.rows;
   }
 
-  async getExpiredDeals() {
+  async getExpiredDeals(): Promise<Deal[]> {
     const res = await this.pool.query(
       `SELECT * FROM deals 
        WHERE status IN ($1, $2) 
@@ -154,7 +178,7 @@ export class DealsService {
     return res.rows;
   }
 
-  async getDealsStats() {
+  async getDealsStats(): Promise<DealStats> {
     const res = await this.pool.query(`
       SELECT 
         COUNT(*) as total_deals,
@@ -166,7 +190,7 @@ export class DealsService {
     return res.rows[0];
   }
 
-  async setDealExpiration(dealId: number, minutes = 15) {
+  async setDealExpiration(dealId: number, minutes = 15): Promise<Deal> {
     const expiresAt = new Date(Date.now() + minutes * 60 * 1000);
     const res = await this.pool.query('UPDATE deals SET expires_at = $2 WHERE id = $1 RETURNING *', [dealId, expiresAt]);
     return res.rows[0];

@@ -1,9 +1,12 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { PG_POOL } from '../database/database.module';
+import { Pool } from 'pg';
 
 @Injectable()
 export class ReferralsService {
-  constructor(@Inject(PG_POOL) private readonly pool: any) {}
+  private readonly logger = new Logger(ReferralsService.name);
+
+  constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
 
   async addReferral(referrerId: number, referredId: number): Promise<boolean> {
     if (referrerId === referredId) return false;
@@ -14,7 +17,7 @@ export class ReferralsService {
       );
       return true;
     } catch (err) {
-      console.error('[referrals] addReferral error:', err);
+      this.logger.error('[referrals] addReferral error:', err);
       return false;
     }
   }

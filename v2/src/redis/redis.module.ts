@@ -8,7 +8,7 @@ export const REDIS_TOKEN = 'REDIS_CLIENT';
   providers: [
     {
       provide: REDIS_TOKEN,
-      useFactory: () => {
+      useFactory: (): Redis | null => {
         const url = process.env.REDIS_URL;
         if (!url) return null;
         const tls = url.startsWith('rediss://') ? { rejectUnauthorized: false } : undefined;

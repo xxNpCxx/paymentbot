@@ -1,11 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { Markup } from 'telegraf';
-import { SettingsService } from '../settings/settings.service';
 
 @Injectable()
 export class KeyboardsService {
-  constructor(private readonly settings: SettingsService) {}
-
   mainReply(isOperator: boolean, isAdmin = false) {
     if (isOperator || isAdmin) {
       return Markup.keyboard([["🏠 Главное меню", "👨‍💼 Панель управления"]]).resize().persistent();
@@ -13,7 +10,7 @@ export class KeyboardsService {
     return Markup.keyboard([["🏠 Главное меню"]]).resize().persistent();
   }
 
-  mainInline(newsChannel = process.env.NEWS_CHANNEL) {
+  mainInline(newsChannel?: string) {
     const currencies = { BTC: 'bitcoin', LTC: 'litecoin' } as const;
     const buyRows = Object.keys(currencies).map((cur) => [Markup.button.callback(`💸 Купить ${cur}`, `buy_${cur}`)]);
     const rows = [

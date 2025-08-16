@@ -1,6 +1,7 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { PG_POOL } from '../database/database.module';
 import { SettingsService } from '../settings/settings.service';
+import { Pool } from 'pg';
 
 export enum EarningStatus {
   PENDING = 'PENDING',
@@ -8,14 +9,44 @@ export enum EarningStatus {
   CANCELLED = 'CANCELLED',
 }
 
+interface ReferralEarning {
+  id: number;
+  referrer_id: number;
+  deal_id: number;
+  deal_amount: number;
+  commission_rate: number;
+  commission_amount: number;
+  currency: string;
+  status: EarningStatus;
+  created_at: Date;
+  paid_at?: Date;
+}
+
+interface EarningStats {
+  total_earnings: string;
+  pending_earnings: string;
+  paid_earnings: string;
+  pending_amount: string;
+  paid_amount: string;
+  total_amount: string;
+}
+
+interface PendingEarning {
+  id: number;
+  amount: number;
+  referrer_id: number;
+}
+
 @Injectable()
 export class ReferralEarningsService {
+  private readonly logger = new Logger(ReferralEarningsService.name);
+
   constructor(
-    @Inject(PG_POOL) private readonly pool: any,
+    @Inject(PG_POOL) private readonly pool: Pool,
     private readonly settings: SettingsService,
   ) {}
 
-  async createOnDealSuccess(dealId: number, dealAmount: number, currency: string) {
+  async createOnDealSuccess(dealId: number, dealAmount: number, currency: string): Promise<ReferralEarning | null> {
     const dealResult = await this.pool.query('SELECT user_id FROM deals WHERE id = $1', [dealId]);
     if (dealResult.rows.length === 0) throw new Error('Сделка не найдена');
     const userId = dealResult.rows[0].user_id;
@@ -37,12 +68,12 @@ export class ReferralEarningsService {
     return result.rows[0];
   }
 
-  async getEarningByDealId(dealId: number) {
+  async getEarningByDealId(dealId: number): Promise<ReferralEarning | null> {
     const res = await this.pool.query('SELECT * FROM referral_earnings WHERE deal_id = $1', [dealId]);
     return res.rows[0] || null;
   }
 
-  async cancelEarning(earningId: number, referrerId: number) {
+  async cancelEarning(earningId: number, referrerId: number): Promise<ReferralEarning> {
     const res = await this.pool.query(
       `UPDATE referral_earnings 
        SET status = $3
@@ -59,14 +90,14 @@ export class ReferralEarningsService {
         [earningId, 'CANCELLED', null, JSON.stringify({ referrerId })],
       );
     } catch (e) {
-      console.warn('[referral-earnings] failed to log earning cancel:', (e as any)?.message);
+      this.logger.warn('[referral-earnings] failed to log earning cancel:', (e as Error)?.message);
     }
     return row;
   }
 
-  async getReferralEarnings(referrerId: number, status?: EarningStatus, limit = 50) {
+  async getReferralEarnings(referrerId: number, status?: EarningStatus, limit = 50): Promise<ReferralEarning[]> {
     let query = 'SELECT * FROM referral_earnings WHERE referrer_id = $1';
-    const values: any[] = [referrerId];
+    const values: (number | EarningStatus)[] = [referrerId];
     let idx = 2;
     if (status) {
       query += ` AND status = $${idx++}`;
@@ -78,7 +109,7 @@ export class ReferralEarningsService {
     return res.rows;
   }
 
-  async getReferralEarningsStats(referrerId: number) {
+  async getReferralEarningsStats(referrerId: number): Promise<EarningStats> {
     const res = await this.pool.query(
       `SELECT 
          COUNT(*) as total_earnings,
@@ -94,7 +125,7 @@ export class ReferralEarningsService {
     return res.rows[0];
   }
 
-  async markEarningAsPaid(earningId: number, referrerId: number) {
+  async markEarningAsPaid(earningId: number, referrerId: number): Promise<ReferralEarning> {
     const res = await this.pool.query(
       `UPDATE referral_earnings 
          SET status = $3, paid_at = NOW()
@@ -111,12 +142,12 @@ export class ReferralEarningsService {
         [earningId, 'PAID', null, JSON.stringify({ referrerId })],
       );
     } catch (e) {
-      console.warn('[referral-earnings] failed to log earning paid:', (e as any)?.message);
+      this.logger.warn('[referral-earnings] failed to log earning paid:', (e as Error)?.message);
     }
     return row;
   }
 
-  async getPendingEarnings(limit = 100) {
+  async getPendingEarnings(limit = 100): Promise<PendingEarning[]> {
     const res = await this.pool.query(
       `SELECT re.*, u.username, u.first_name
          FROM referral_earnings re
@@ -129,7 +160,7 @@ export class ReferralEarningsService {
     return res.rows;
   }
 
-  async getPendingForReferrer(referrerId: number) {
+  async getPendingForReferrer(referrerId: number): Promise<ReferralEarning[]> {
     const res = await this.pool.query(
       `SELECT * FROM referral_earnings WHERE referrer_id = $1 AND status = 'PENDING' ORDER BY created_at ASC`,
       [referrerId],
@@ -137,7 +168,7 @@ export class ReferralEarningsService {
     return res.rows;
   }
 
-  async payAllPendingForReferrer(referrerId: number) {
+  async payAllPendingForReferrer(referrerId: number): Promise<{ paidCount: number; totalAmount: number }> {
     const pending = await this.getPendingForReferrer(referrerId);
     let paidCount = 0;
     let totalAmount = 0;
@@ -146,7 +177,9 @@ export class ReferralEarningsService {
         const updated = await this.markEarningAsPaid(earning.id, referrerId);
         paidCount++;
         totalAmount += Number(updated.commission_amount);
-      } catch {}
+      } catch {
+        // Игнорируем ошибки при выплате
+      }
     }
     return { paidCount, totalAmount };
   }

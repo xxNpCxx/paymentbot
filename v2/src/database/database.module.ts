@@ -7,10 +7,10 @@ export const PG_POOL = 'PG_POOL';
   providers: [
     {
       provide: PG_POOL,
-      useFactory: () => {
+      useFactory: (): Pool => {
         const connectionString = process.env.DATABASE_URL;
         const ssl = process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : false;
-        return new Pool({ connectionString, ssl: ssl as any });
+        return new Pool({ connectionString, ssl: ssl as { rejectUnauthorized: false } | false });
       },
     },
   ],

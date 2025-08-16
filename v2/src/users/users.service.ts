@@ -1,11 +1,27 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { PG_POOL } from '../database/database.module';
+import { Pool } from 'pg';
+
+interface TelegramUser {
+  id: number;
+  username?: string;
+  first_name?: string;
+  last_name?: string;
+  language_code?: string;
+  is_bot?: boolean;
+}
+
+interface TelegramContext {
+  from?: TelegramUser;
+}
 
 @Injectable()
 export class UsersService {
-  constructor(@Inject(PG_POOL) private readonly pool: any) {}
+  private readonly logger = new Logger(UsersService.name);
 
-  async upsertFromContext(ctx: any): Promise<boolean> {
+  constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
+
+  async upsertFromContext(ctx: TelegramContext): Promise<boolean> {
     const u = ctx.from;
     if (!u) return false;
     try {
@@ -33,7 +49,7 @@ export class UsersService {
       );
       return isNewUser;
     } catch (err) {
-      console.error('[users][pg] Ошибка upsert:', err);
+      this.logger.error('[users][pg] Ошибка upsert:', err);
       return false;
     }
   }
