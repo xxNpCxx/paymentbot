@@ -143,7 +143,7 @@ BEGIN
     NEW.updated_at = NOW();
     RETURN NEW;
 END;
-$$ language 'plpgsql';
+$$ LANGUAGE plpgsql;
 
 -- Триггеры для автоматического обновления времени
 CREATE TRIGGER update_roles_updated_at BEFORE UPDATE ON roles
