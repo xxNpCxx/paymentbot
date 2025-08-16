@@ -82,7 +82,7 @@ export class BuyUpdate {
         });
         
         // Отправляем reply-клавиатуру отдельным сообщением
-        await ctx.reply('', { reply_markup: this._kb.mainReply(false).reply_markup });
+        await ctx.reply('⌨️', { reply_markup: this._kb.mainReply(false).reply_markup });
         console.log(`[BuyUpdate] Картинка начала обмена с инструкциями ${currency} успешно отправлена пользователю ${ctx.from.id}`);
       } else {
         console.warn('[BuyUpdate] Не удалось отправить картинку: отсутствует telegram API или chat ID');
@@ -119,7 +119,7 @@ export class BuyUpdate {
     });
     
     // Отправляем reply-клавиатуру отдельным сообщением
-    await ctx.reply('', { reply_markup: this._kb.mainReply(false).reply_markup });
+    await ctx.reply('⌨️', { reply_markup: this._kb.mainReply(false).reply_markup });
   }
 
   @Hears(/^[0-9]+([\.,][0-9]+)?(\s*RUB)?$/)
