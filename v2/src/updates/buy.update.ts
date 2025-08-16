@@ -4,6 +4,8 @@ import { PricingService } from '../pricing/pricing.service';
 import { SettingsService } from '../settings/settings.service';
 import { KeyboardsService } from '../keyboards/keyboards.service';
 import { MenuService } from '../menu/menu.service';
+import * as fs from 'fs';
+import * as path from 'path';
 
 @Update()
 export class BuyUpdate {
@@ -32,20 +34,81 @@ export class BuyUpdate {
     const userId = Number(ctx.from.id);
     ctx.session.buy = { step: 'amount', currency };
     
-    // Отправляем картинку начала обмена
-    await this.menu.sendExchangeStartImage(ctx, currency);
-    
-    // Отправляем текстовое сообщение с инструкциями по новой логике
-    const instruction = `💡 **Умная система определения валюты:**
+    // Отправляем картинку начала обмена с полными инструкциями в подписи
+    await this.sendExchangeStartWithInstructions(ctx, currency);
+  }
 
-💰 **Если введете ≥ 5000** → считаем как **рубли (RUB)**
-💎 **Если введете < 5000** → считаем как **${currency}**
+  /**
+   * Отправляет картинку начала обмена с инструкциями по умной системе определения валюты
+   * @param ctx Telegram контекст
+   * @param currency Валюта (BTC/LTC)
+   */
+  private async sendExchangeStartWithInstructions(ctx: any, currency: string): Promise<void> {
+    try {
+      console.log(`[BuyUpdate] Попытка отправить картинку начала обмена с инструкциями для валюты: ${currency}`);
+      
+      // Путь к картинке - исправляем для Render.com
+      const imagePath = path.join(process.cwd(), 'images', 'exchange_start.jpg');
+      console.log(`[BuyUpdate] Путь к картинке: ${imagePath}`);
+      
+      // Проверяем существование файла
+      if (!fs.existsSync(imagePath)) {
+        console.warn(`[BuyUpdate] Картинка exchange_start.jpg не найдена по пути: ${imagePath}`);
+        // Fallback: отправляем текстовое сообщение с инструкциями
+        await this.sendTextInstructions(ctx, currency);
+        return;
+      }
 
-**Примеры:**
-• Введите **10000** → получите ${currency} на 10000 RUB
-• Введите **0.001** → получите 0.001 ${currency}
+      // Получаем размер файла для логирования
+      const stats = fs.statSync(imagePath);
+      console.log(`[BuyUpdate] Размер файла: ${(stats.size / 1024 / 1024).toFixed(2)} MB`);
 
-Укажите сумму для продолжения:`;
+      // Формируем полную подпись с инструкциями
+      const caption = `🚀 НАЧАЛО ОБМЕНА ${currency}\n\n` +
+        `Вы выбрали покупку ${currency}. Укажите сумму для продолжения.\n\n` +
+        `💡 **Умная система определения валюты:**\n\n` +
+        `💰 **Если введете ≥ 5000** → считаем как **рубли (RUB)**\n` +
+        `💎 **Если введете < 5000** → считаем как **${currency}**\n\n` +
+        `**Примеры:**\n` +
+        `• Введите **10000** → получите ${currency} на 10000 RUB\n` +
+        `• Введите **0.001** → получите 0.001 ${currency}\n\n` +
+        `📝 **Укажите сумму для продолжения:**`;
+      
+      if (ctx.telegram && ctx.from?.id) {
+        console.log(`[BuyUpdate] Отправляю картинку с инструкциями пользователю ${ctx.from.id}`);
+        await ctx.telegram.sendPhoto(ctx.from.id, { source: imagePath }, {
+          caption,
+          parse_mode: 'Markdown',
+          reply_markup: this.kb.mainReply(false).reply_markup
+        });
+        console.log(`[BuyUpdate] Картинка начала обмена с инструкциями ${currency} успешно отправлена пользователю ${ctx.from.id}`);
+      } else {
+        console.warn('[BuyUpdate] Не удалось отправить картинку: отсутствует telegram API или chat ID');
+        // Fallback: отправляем текстовое сообщение с инструкциями
+        await this.sendTextInstructions(ctx, currency);
+      }
+    } catch (error) {
+      console.error('[BuyUpdate] Ошибка при отправке картинки начала обмена с инструкциями:', error);
+      // Fallback: отправляем текстовое сообщение с инструкциями
+      await this.sendTextInstructions(ctx, currency);
+    }
+  }
+
+  /**
+   * Отправляет текстовые инструкции как fallback
+   * @param ctx Telegram контекст
+   * @param currency Валюта (BTC/LTC)
+   */
+  private async sendTextInstructions(ctx: any, currency: string): Promise<void> {
+    const instruction = `🚀 НАЧАЛО ОБМЕНА ${currency}\n\n` +
+      `Вы выбрали покупку ${currency}. Укажите сумму для продолжения.\n\n` +
+      `💡 **Умная система определения валюты:**\n\n` +
+      `💰 **Если введете ≥ 5000** → считаем как **рубли (RUB)**\n` +
+      `💎 **Если введете < 5000** → считаем как **${currency}**\n\n` +
+      `**Примеры:**\n` +
+      `• Введите **10000** → получите ${currency} на 10000 RUB\n` +
+      `• Введите **0.001** → получите 0.001 ${currency}\n\n` +
+      `📝 **Укажите сумму для продолжения:**`;
     
     await ctx.reply(instruction, { 
       parse_mode: 'Markdown',
