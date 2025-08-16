@@ -39,8 +39,8 @@ export class MenuService {
     try {
       console.log(`[MenuService] Попытка отправить баннер главного меню пользователю: ${ctx.from?.id}`);
       
-      // Путь к баннеру относительно корня проекта
-      const imagePath = path.join(process.cwd(), 'v2', 'images', 'banner.jpg');
+      // Путь к баннеру - исправляем для Render.com
+      const imagePath = path.join(process.cwd(), 'images', 'banner.jpg');
       console.log(`[MenuService] Путь к баннеру: ${imagePath}`);
       
       // Проверяем существование файла
@@ -82,8 +82,8 @@ export class MenuService {
     try {
       console.log(`[MenuService] Попытка отправить картинку начала обмена для валюты: ${currency}`);
       
-      // Путь к картинке относительно корня проекта
-      const imagePath = path.join(process.cwd(), 'v2', 'images', 'exchange_start.jpg');
+      // Путь к картинке - исправляем для Render.com
+      const imagePath = path.join(process.cwd(), 'images', 'exchange_start.jpg');
       console.log(`[MenuService] Путь к картинке: ${imagePath}`);
       
       // Проверяем существование файла
@@ -128,8 +128,8 @@ export class MenuService {
     try {
       console.log(`[MenuService] Попытка отправить картинку завершения обмена для сделки #${dealId}, валюта: ${currency}, сумма: ${amount}`);
       
-      // Путь к картинке относительно корня проекта
-      const imagePath = path.join(process.cwd(), 'v2', 'images', 'complete-exchange.jpg');
+      // Путь к картинке - исправляем для Render.com
+      const imagePath = path.join(process.cwd(), 'images', 'complete-exchange.jpg');
       console.log(`[MenuService] Путь к картинке завершения: ${imagePath}`);
       
       // Проверяем существование файла

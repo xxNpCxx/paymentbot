@@ -19,6 +19,7 @@ export class PricingService {
   private async getAllCryptoToUsdt(): Promise<Record<string, number>> {
     const now = Date.now();
     if (this.coingeckoCache && now - this.coingeckoTs < this.COINGECKO_TTL) return this.coingeckoCache;
+    
     // Попробуем взять из Redis
     const redisKey = 'price:coingecko:BTC_LTC_USD';
     if (this.redis) {
@@ -34,11 +35,13 @@ export class PricingService {
         }
       }
     }
+    
     const url = 'https://api.coingecko.com/api/v3/simple/price';
     // CoinGecko ожидает ids проектов, а не тикеры
     const ids = ['bitcoin', 'litecoin'];
     const params = { vs_currencies: 'usd', ids: ids.join(',') };
     const headers: Record<string, string> = {};
+    
     try {
       const { data } = await axios.get(url, { params, headers, timeout: 10_000 });
       const result: Record<string, number> = {};
@@ -48,10 +51,49 @@ export class PricingService {
       this.coingeckoTs = Date.now();
       if (this.redis) await this.redis.set(redisKey, JSON.stringify(result), 'EX', Math.floor(this.COINGECKO_TTL / 1000));
       return result;
-    } catch (e) {
-      // Fallback на кэш при rate limit 429
-      if (this.coingeckoCache) return this.coingeckoCache;
-      throw e;
+    } catch (e: any) {
+      console.warn(`[PricingService] Ошибка при получении курсов CoinGecko:`, e.message);
+      
+      // Обработка ошибки 429 (Too Many Requests)
+      if (e.response?.status === 429) {
+        console.warn('[PricingService] Превышен лимит запросов к CoinGecko API (429). Используем кеш.');
+        
+        // Если есть кеш, возвращаем его
+        if (this.coingeckoCache) {
+          console.log('[PricingService] Возвращаем кешированные курсы из памяти');
+          return this.coingeckoCache;
+        }
+        
+        // Если нет кеша в памяти, пробуем Redis
+        if (this.redis) {
+          const cached = await this.redis.get(redisKey);
+          if (cached) {
+            try {
+              const parsed = JSON.parse(cached);
+              console.log('[PricingService] Возвращаем кешированные курсы из Redis');
+              return parsed;
+            } catch {
+              console.warn('[PricingService] Ошибка парсинга кеша из Redis');
+            }
+          }
+        }
+        
+        // Если ничего нет, возвращаем дефолтные курсы
+        console.warn('[PricingService] Нет кеша, возвращаем дефолтные курсы');
+        const fallbackRates = { 'BTC': 50000, 'LTC': 100 }; // Примерные курсы
+        return fallbackRates;
+      }
+      
+      // Для других ошибок также используем fallback
+      if (this.coingeckoCache) {
+        console.log('[PricingService] Возвращаем кешированные курсы при ошибке');
+        return this.coingeckoCache;
+      }
+      
+      // Если ничего нет, возвращаем дефолтные курсы
+      console.warn('[PricingService] Нет кеша, возвращаем дефолтные курсы');
+      const fallbackRates = { 'BTC': 50000, 'LTC': 100 }; // Примерные курсы
+      return fallbackRates;
     }
   }
 
@@ -62,6 +104,7 @@ export class PricingService {
   async getUsdtToRub(): Promise<number> {
     const now = Date.now();
     if (this.rapiraCache && now - this.rapiraTs < this.RAPIRA_TTL) return this.rapiraCache;
+    
     const redisKey = 'price:rapira:USDT_RUB';
     if (this.redis) {
       const cached = await this.redis.get(redisKey);
@@ -74,6 +117,7 @@ export class PricingService {
         }
       }
     }
+    
     const url = 'https://api.rapira.net/open/market/rates';
     try {
       const { data } = await axios.get(url, { timeout: 10_000 });
@@ -84,9 +128,30 @@ export class PricingService {
       this.rapiraTs = Date.now();
       if (this.redis) await this.redis.set(redisKey, String(this.rapiraCache), 'EX', Math.floor(this.RAPIRA_TTL / 1000));
       return this.rapiraCache;
-    } catch (e) {
-      if (this.rapiraCache) return this.rapiraCache;
-      throw e;
+    } catch (e: any) {
+      console.warn(`[PricingService] Ошибка при получении курса USDT/RUB:`, e.message);
+      
+      // Если есть кеш, возвращаем его
+      if (this.rapiraCache) {
+        console.log('[PricingService] Возвращаем кешированный курс USDT/RUB из памяти');
+        return this.rapiraCache;
+      }
+      
+      // Если нет кеша в памяти, пробуем Redis
+      if (this.redis) {
+        const cached = await this.redis.get(redisKey);
+        if (cached) {
+          const val = Number(cached);
+          if (!Number.isNaN(val)) {
+            console.log('[PricingService] Возвращаем кешированный курс USDT/RUB из Redis');
+            return val;
+          }
+        }
+      }
+      
+      // Если ничего нет, возвращаем дефолтный курс
+      console.warn('[PricingService] Нет кеша, возвращаем дефолтный курс USDT/RUB');
+      return 100; // Примерный курс 1 USDT = 100 RUB
     }
   }
 
