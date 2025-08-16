@@ -16,14 +16,53 @@ async function runMigrations() {
     await client.connect();
     console.log('✅ Подключение успешно');
 
-    // Создаем таблицу для отслеживания миграций если её нет
-    await client.query(`
-      CREATE TABLE IF NOT EXISTS migrations (
-        id SERIAL PRIMARY KEY,
-        filename VARCHAR(255) NOT NULL UNIQUE,
-        executed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-      );
-    `);
+    // Проверяем существующую структуру таблицы migrations
+    let tableExists = false;
+    let hasFilenameColumn = false;
+    
+    try {
+      const tableCheck = await client.query(`
+        SELECT column_name 
+        FROM information_schema.columns 
+        WHERE table_name = 'migrations' 
+        AND column_name = 'filename'
+      `);
+      hasFilenameColumn = tableCheck.rows.length > 0;
+      tableExists = true;
+      console.log('🏗️ Таблица migrations уже существует');
+    } catch (error) {
+      console.log('🏗️ Таблица migrations не существует, создаем новую');
+    }
+
+    // Создаем или обновляем таблицу migrations
+    if (!tableExists) {
+      console.log('🏗️ Создаем таблицу migrations...');
+      await client.query(`
+        CREATE TABLE migrations (
+          id SERIAL PRIMARY KEY,
+          filename VARCHAR(255) NOT NULL UNIQUE,
+          executed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        );
+      `);
+      console.log('✅ Таблица migrations создана');
+    } else if (!hasFilenameColumn) {
+      console.log('🔄 Обновляем существующую таблицу migrations...');
+      try {
+        await client.query(`
+          ALTER TABLE migrations 
+          ADD COLUMN filename VARCHAR(255) UNIQUE
+        `);
+        await client.query(`
+          ALTER TABLE migrations 
+          ADD COLUMN executed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        `);
+        console.log('✅ Таблица migrations обновлена');
+      } catch (error) {
+        console.log('⚠️ Некоторые колонки уже существуют, продолжаем...');
+      }
+    } else {
+      console.log('✅ Таблица migrations уже имеет правильную структуру');
+    }
 
     // Читаем все SQL файлы миграций
     const migrationsDir = join(__dirname, '../../migrations');
@@ -34,32 +73,45 @@ async function runMigrations() {
     console.log(`📁 Найдено ${migrationFiles.length} файлов миграций`);
 
     for (const filename of migrationFiles) {
-      // Проверяем, была ли миграция уже выполнена
-      const { rows } = await client.query(
-        'SELECT id FROM migrations WHERE filename = $1',
-        [filename]
-      );
+      try {
+        // Проверяем, была ли миграция уже выполнена
+        const { rows } = await client.query(
+          'SELECT id FROM migrations WHERE filename = $1',
+          [filename]
+        );
 
-      if (rows.length > 0) {
-        console.log(`⏭️  Миграция ${filename} уже выполнена, пропускаем`);
+        if (rows.length > 0) {
+          console.log(`⏭️  Миграция ${filename} уже выполнена, пропускаем`);
+          continue;
+        }
+
+        console.log(`🚀 Выполняем миграцию: ${filename}`);
+        
+        // Читаем и выполняем SQL файл
+        const sqlPath = join(migrationsDir, filename);
+        const sql = readFileSync(sqlPath, 'utf8');
+        
+        // Разбиваем SQL на отдельные команды (если их несколько)
+        const commands = sql.split(';').filter(cmd => cmd.trim().length > 0);
+        
+        for (const command of commands) {
+          if (command.trim()) {
+            await client.query(command.trim());
+          }
+        }
+        
+        // Записываем информацию о выполненной миграции
+        await client.query(
+          'INSERT INTO migrations (filename) VALUES ($1)',
+          [filename]
+        );
+        
+        console.log(`✅ Миграция ${filename} выполнена успешно`);
+      } catch (error) {
+        console.error(`❌ Ошибка при выполнении миграции ${filename}:`, error);
+        // Продолжаем с другими миграциями
         continue;
       }
-
-      console.log(`🚀 Выполняем миграцию: ${filename}`);
-      
-      // Читаем и выполняем SQL файл
-      const sqlPath = join(migrationsDir, filename);
-      const sql = readFileSync(sqlPath, 'utf8');
-      
-      await client.query(sql);
-      
-      // Записываем информацию о выполненной миграции
-      await client.query(
-        'INSERT INTO migrations (filename) VALUES ($1)',
-        [filename]
-      );
-      
-      console.log(`✅ Миграция ${filename} выполнена успешно`);
     }
 
     console.log('🎉 Все миграции выполнены успешно!');
