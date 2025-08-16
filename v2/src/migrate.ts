@@ -18,16 +18,26 @@ async function runMigrations() {
 
     // Проверяем существующую структуру таблицы migrations
     let tableExists = false;
+    let hasNameColumn = false;
     let hasFilenameColumn = false;
-    
+
     try {
       const tableCheck = await client.query(`
         SELECT column_name 
         FROM information_schema.columns 
         WHERE table_name = 'migrations' 
+        AND column_name = 'name'
+      `);
+      hasNameColumn = tableCheck.rows.length > 0;
+      
+      const filenameCheck = await client.query(`
+        SELECT column_name 
+        FROM information_schema.columns 
+        WHERE table_name = 'migrations' 
         AND column_name = 'filename'
       `);
-      hasFilenameColumn = tableCheck.rows.length > 0;
+      hasFilenameColumn = filenameCheck.rows.length > 0;
+      
       tableExists = true;
       console.log('🏗️ Таблица migrations уже существует');
     } catch (error) {
@@ -40,17 +50,17 @@ async function runMigrations() {
       await client.query(`
         CREATE TABLE migrations (
           id SERIAL PRIMARY KEY,
-          filename VARCHAR(255) NOT NULL UNIQUE,
+          name VARCHAR(255) NOT NULL UNIQUE,
           executed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         );
       `);
       console.log('✅ Таблица migrations создана');
-    } else if (!hasFilenameColumn) {
+    } else if (!hasNameColumn && !hasFilenameColumn) {
       console.log('🔄 Обновляем существующую таблицу migrations...');
       try {
         await client.query(`
           ALTER TABLE migrations 
-          ADD COLUMN filename VARCHAR(255) UNIQUE
+          ADD COLUMN name VARCHAR(255) UNIQUE
         `);
         await client.query(`
           ALTER TABLE migrations 
@@ -59,6 +69,18 @@ async function runMigrations() {
         console.log('✅ Таблица migrations обновлена');
       } catch (error) {
         console.log('⚠️ Некоторые колонки уже существуют, продолжаем...');
+      }
+    } else if (hasFilenameColumn && !hasNameColumn) {
+      // Если есть filename, но нет name, переименовываем
+      console.log('🔄 Переименовываем filename в name...');
+      try {
+        await client.query(`
+          ALTER TABLE migrations 
+          RENAME COLUMN filename TO name
+        `);
+        console.log('✅ Колонка filename переименована в name');
+      } catch (error) {
+        console.log('⚠️ Ошибка при переименовании колонки:', error);
       }
     } else {
       console.log('✅ Таблица migrations уже имеет правильную структуру');
@@ -76,7 +98,7 @@ async function runMigrations() {
       try {
         // Проверяем, была ли миграция уже выполнена
         const { rows } = await client.query(
-          'SELECT id FROM migrations WHERE filename = $1',
+          'SELECT id FROM migrations WHERE name = $1',
           [filename]
         );
 
@@ -102,7 +124,7 @@ async function runMigrations() {
         
         // Записываем информацию о выполненной миграции
         await client.query(
-          'INSERT INTO migrations (filename) VALUES ($1)',
+          'INSERT INTO migrations (name) VALUES ($1)',
           [filename]
         );
         
