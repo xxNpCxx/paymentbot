@@ -25,7 +25,7 @@ export class MenuService {
     const isOperator = (await this._settings.checkRole(userId, 'operator')) || isAdmin || isOwner;
     
     // Отправляем баннер главного меню с inline-клавиатурой
-    await this.sendMainMenuBanner(ctx, isOperator, isAdmin);
+    //await this.sendMainMenuBanner(ctx, isOperator, isAdmin);
     
     // Отправляем reply-клавиатуру с картинкой вместо пустого текста
     await this.sendReplyKeyboardWithImage(ctx, isOperator, isAdmin);
