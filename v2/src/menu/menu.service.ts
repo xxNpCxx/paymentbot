@@ -24,11 +24,11 @@ export class MenuService {
     const isAdmin = await this._settings.checkRole(userId, 'admin');
     const isOperator = (await this._settings.checkRole(userId, 'operator')) || isAdmin || isOwner;
     
-    // Отправляем баннер главного меню с inline-клавиатурой
-    //await this.sendMainMenuBanner(ctx, isOperator, isAdmin);
+    // Сначала отправляем баннер с inline-клавиатурой
+    await this.sendMainMenuBanner(ctx, isOperator, isAdmin);
     
-    // Отправляем reply-клавиатуру с картинкой вместо пустого текста
-    await this.sendReplyKeyboardWithImage(ctx, isOperator, isAdmin);
+    // Затем отдельно отправляем reply-клавиатуру (разделяем клавиатуры)
+    await this.sendReplyKeyboard(ctx, isOperator, isAdmin);
   }
 
   /**
@@ -79,6 +79,7 @@ export class MenuService {
       }
     } catch (error) {
       console.error('[MenuService] Ошибка при отправке баннера главного меню:', error);
+      console.error('[MenuService] Детали ошибки:', error instanceof Error ? error.stack : error);
       // Fallback: отправляем текстовое сообщение с inline-клавиатурой
       const caption = `🏦 ОБМЕН ВАЛЮТ\n\nДобро пожаловать в надежный обменник криптовалют!\n\n💎 Покупайте BTC и LTC\n💰 Выгодные курсы\n🔒 Безопасные сделки\n👥 Реферальная программа`;
       await ctx.reply(caption, {
@@ -125,6 +126,7 @@ export class MenuService {
       }
     } catch (error) {
       console.error('[MenuService] Ошибка при отправке картинки начала обмена:', error);
+      console.error('[MenuService] Детали ошибки:', error instanceof Error ? error.stack : error);
       // Fallback: отправляем текстовое сообщение вместо картинки
       await ctx.reply(`🚀 НАЧАЛО ОБМЕНА ${currency}\n\nВы выбрали покупку ${currency}. Укажите сумму для продолжения.`);
     }
@@ -177,6 +179,7 @@ export class MenuService {
       }
     } catch (error) {
       console.error('[MenuService] Ошибка при отправке картинки завершения обмена:', error);
+      console.error('[MenuService] Детали ошибки:', error instanceof Error ? error.stack : error);
       // Fallback: отправляем текстовое сообщение вместо картинки
       let message = `✅ ОБМЕН ЗАВЕРШЕН\n\nСделка #${dealId} успешно завершена!\n\n💎 Валюта: ${currency}\n💰 Сумма: ${amount} ${currency}`;
       
@@ -191,39 +194,20 @@ export class MenuService {
   }
 
   /**
-   * Отправляет reply-клавиатуру с картинкой для навигации
+   * Отправляет reply-клавиатуру для навигации (отдельно от inline-клавиатуры)
    * @param ctx Telegram контекст
    * @param isOperator Является ли пользователь оператором
    * @param isAdmin Является ли пользователь администратором
    */
-  private async sendReplyKeyboardWithImage(ctx: TelegramContext, isOperator: boolean, isAdmin: boolean): Promise<void> {
+  private async sendReplyKeyboard(ctx: TelegramContext, isOperator: boolean, isAdmin: boolean): Promise<void> {
     try {
-      // Путь к картинке - используем banner.jpg для навигации
-      const imagePath = path.join(process.cwd(), 'images', 'banner.jpg');
-      
-      if (fs.existsSync(imagePath)) {
-        // Отправляем картинку с reply-клавиатурой
-        const caption = `⌨️ **Клавиатура навигации**\n\nИспользуйте кнопки ниже для удобной навигации по боту`;
-        
-        if (ctx.telegram && ctx.from?.id) {
-          await ctx.telegram.sendPhoto(ctx.from.id, { source: imagePath }, {
-            caption,
-            parse_mode: 'Markdown',
-            reply_markup: this._kb.mainReply(isOperator, isAdmin).reply_markup
-          });
-          console.log(`[MenuService] Reply-клавиатура с картинкой отправлена пользователю ${ctx.from.id}`);
-        } else {
-          // Fallback: отправляем текстовое сообщение с reply-клавиатурой
-          await ctx.reply('⌨️ Клавиатура навигации\n\nИспользуйте кнопки ниже для удобной навигации по боту', 
-            this._kb.mainReply(isOperator, isAdmin));
-        }
-      } else {
-        // Fallback: отправляем текстовое сообщение с reply-клавиатурой
-        await ctx.reply('⌨️ Клавиатура навигации\n\nИспользуйте кнопки ниже для удобной навигации по боту', 
-          this._kb.mainReply(isOperator, isAdmin));
-      }
+      // Отправляем только reply-клавиатуру без картинки
+      await ctx.reply('⌨️ Клавиатура навигации\n\nИспользуйте кнопки ниже для удобной навигации по боту', 
+        this._kb.mainReply(isOperator, isAdmin));
+      console.log(`[MenuService] Reply-клавиатура отправлена пользователю ${ctx.from?.id}`);
     } catch (error) {
-      console.error('[MenuService] Ошибка при отправке reply-клавиатуры с картинкой:', error);
+      console.error('[MenuService] Ошибка при отправке reply-клавиатуры:', error);
+      console.error('[MenuService] Детали ошибки:', error instanceof Error ? error.stack : error);
       // Fallback: отправляем текстовое сообщение с reply-клавиатурой
       await ctx.reply('⌨️ Клавиатура навигации\n\nИспользуйте кнопки ниже для удобной навигации по боту', 
         this._kb.mainReply(isOperator, isAdmin));

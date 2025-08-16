@@ -13,6 +13,27 @@ async function bootstrap() {
   // Явно прокидываем обработчик вебхука, чтобы избежать 404 от Telegram
   const hookPath = '/webhook';
   const bot = app.get<Telegraf>(getBotToken());
+  
+  // Middleware для принудительного выхода из FSM при команде /start
+  bot.use(async (ctx: any, next) => {
+    if (ctx.message && typeof ctx.message.text === 'string' && ctx.message.text.startsWith('/start')) {
+      // Принудительно выходим из всех сцен при команде /start
+      if (ctx.scene && ctx.scene.current) {
+        try {
+          await ctx.scene.leave();
+          console.log('[webhook] Пользователь вышел из сцены при команде /start');
+        } catch (error) {
+          console.log('[webhook] Ошибка при выходе из сцены:', error);
+        }
+      }
+      // Сбрасываем сессию
+      if (ctx.session) {
+        ctx.session = {};
+      }
+    }
+    return next();
+  });
+  
   // Явно парсим JSON и гарантируем 200 OK даже при ошибке, чтобы Telegram не видел 502/404
   app.use(hookPath, express.json({ limit: '1mb' }), async (req: any, res: any) => {
     try {

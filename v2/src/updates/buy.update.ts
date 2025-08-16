@@ -10,11 +10,11 @@ import * as path from 'path';
 @Update()
 export class BuyUpdate {
   constructor(
-    private readonly deals: DealsService,
-    private readonly pricing: PricingService,
-    private readonly settings: SettingsService,
-    private readonly kb: KeyboardsService,
-    private readonly menu: MenuService,
+    private readonly _deals: DealsService,
+    private readonly _pricing: PricingService,
+    private readonly _settings: SettingsService,
+    private readonly _kb: KeyboardsService,
+    private readonly _menu: MenuService,
   ) {}
 
   @Action(/^buy_(BTC|LTC)$/)
@@ -78,9 +78,12 @@ export class BuyUpdate {
         console.log(`[BuyUpdate] Отправляю картинку с инструкциями пользователю ${ctx.from.id}`);
         await ctx.telegram.sendPhoto(ctx.from.id, { source: imagePath }, {
           caption,
-          parse_mode: 'Markdown',
-          reply_markup: this.kb.mainReply(false).reply_markup
+          parse_mode: 'Markdown'
         });
+        
+        // Отправляем reply-клавиатуру отдельным сообщением
+        await ctx.reply('⌨️ Используйте клавиатуру ниже для ввода:', 
+          this._kb.mainReply(false));
         console.log(`[BuyUpdate] Картинка начала обмена с инструкциями ${currency} успешно отправлена пользователю ${ctx.from.id}`);
       } else {
         console.warn('[BuyUpdate] Не удалось отправить картинку: отсутствует telegram API или chat ID');
@@ -89,6 +92,7 @@ export class BuyUpdate {
       }
     } catch (error) {
       console.error('[BuyUpdate] Ошибка при отправке картинки начала обмена с инструкциями:', error);
+      console.error('[BuyUpdate] Детали ошибки:', error instanceof Error ? error.stack : error);
       // Fallback: отправляем текстовое сообщение с инструкциями
       await this.sendTextInstructions(ctx, currency);
     }
@@ -112,7 +116,7 @@ export class BuyUpdate {
     
     await ctx.reply(instruction, { 
       parse_mode: 'Markdown',
-      reply_markup: this.kb.mainReply(false) 
+      reply_markup: this._kb.mainReply(false) 
     });
   }
 
@@ -129,7 +133,7 @@ export class BuyUpdate {
     const num = Number(cleanText.replace(/[^0-9.,]/g, '').replace(',', '.'));
     
     if (!isFinite(num) || num <= 0) {
-      return ctx.reply('Введите корректное число.', this.kb.mainReply(false));
+      return ctx.reply('Введите корректное число.', this._kb.mainReply(false));
     }
 
     // Умная логика определения валюты
@@ -139,9 +143,9 @@ export class BuyUpdate {
     console.log(`[buy] Сумма: ${num}, определена как: ${isRub ? 'RUB' : currency}`);
     
     try {
-      const priceUsdt = await this.pricing.getCryptoToUsdt(currency);
-      const usdtRub = await this.pricing.getUsdtToRub();
-      const commission = await this.settings.getCommissionPercent();
+      const priceUsdt = await this._pricing.getCryptoToUsdt(currency);
+      const usdtRub = await this._pricing.getUsdtToRub();
+      const commission = await this._settings.getCommissionPercent();
       
       let cryptoAmount: number;
       let fiatAmount: number;
@@ -155,7 +159,7 @@ export class BuyUpdate {
       } else {
         // Пользователь ввел сумму в валюте
         cryptoAmount = num;
-        fiatAmount = this.pricing.calcTotalRub(cryptoAmount, priceUsdt, usdtRub, commission);
+        fiatAmount = this._pricing.calcTotalRub(cryptoAmount, priceUsdt, usdtRub, commission);
         
         console.log(`[buy] Пользователь ввел ${num} ${currency}, стоимость ${fiatAmount} RUB`);
       }
@@ -167,7 +171,7 @@ export class BuyUpdate {
           `Вы ввели: ${isRub ? `${num} RUB` : `${num} ${currency}`}\n` +
           `Получаете: ${cryptoAmount} ${currency}\n` +
           `Стоимость: ${fiatAmount.toFixed(2)} RUB`, 
-          this.kb.mainReply(false)
+          this._kb.mainReply(false)
         );
       }
       
@@ -179,24 +183,23 @@ export class BuyUpdate {
         ? `💰 Вы ввели сумму в рублях: **${num} RUB**\n\n` +
           `💎 Получаете: **${cryptoAmount} ${currency}**\n` +
           `📊 Курс: 1 ${currency} = ${(priceUsdt * usdtRub).toFixed(2)} RUB\n` +
-          `💸 Комиссия: ${(commission * 100).toFixed(1)}%\n\n` +
           `📝 Теперь отправьте адрес кошелька ${currency}.`
         : `💎 Вы ввели сумму в валюте: **${num} ${currency}**\n\n` +
           `💰 Стоимость: **${fiatAmount.toFixed(2)} RUB**\n` +
           `📊 Курс: 1 ${currency} = ${(priceUsdt * usdtRub).toFixed(2)} RUB\n` +
-          `💸 Комиссия: ${(commission * 100).toFixed(1)}%\n\n` +
           `📝 Теперь отправьте адрес кошелька ${currency}.`;
       
       await ctx.reply(message, { 
         parse_mode: 'Markdown',
-        reply_markup: this.kb.mainReply(false) 
+        reply_markup: this._kb.mainReply(false) 
       });
       
     } catch (error) {
       console.error('[buy] Ошибка при расчете курса:', error);
+      console.error('[buy] Детали ошибки:', error instanceof Error ? error.stack : error);
       await ctx.reply(
         '❌ Ошибка при получении курса валют. Попробуйте позже или обратитесь к оператору.',
-        this.kb.mainReply(false)
+        this._kb.mainReply(false)
       );
     }
   }
@@ -216,14 +219,14 @@ export class BuyUpdate {
     if (!ok) return ctx.reply('Некорректный адрес кошелька. Введите ещё раз.');
     const userId = Number(ctx.from.id);
     const { cryptoAmount, fiatAmount } = ctx.session.buy;
-    const deal = await this.deals.createDeal(userId, currency, cryptoAmount, fiatAmount, address);
-    await this.deals.setDealExpiration(deal.id, 15);
+    const deal = await this._deals.createDeal(userId, currency, cryptoAmount, fiatAmount, address);
+    await this._deals.setDealExpiration(deal.id, 15);
     // Назначаем первого доступного оператора и оповещаем его
     try {
-      const operatorIds = await this.settings.getOperatorIds();
+      const operatorIds = await this._settings.getOperatorIds();
       const operatorId = operatorIds.length ? Number(operatorIds[0]) : null;
       if (operatorId) {
-        await this.deals.updateDealStatus(deal.id, DealStatus.NEW, { operator_id: operatorId });
+        await this._deals.updateDealStatus(deal.id, DealStatus.NEW, { operator_id: operatorId });
         try {
           await ctx.telegram.sendMessage(
             operatorId,
@@ -272,9 +275,9 @@ export class BuyUpdate {
   async onUserPaid(@Ctx() ctx: any) {
     await ctx.answerCbQuery();
     const userId = Number(ctx.from.id);
-    const deal = await this.deals.getActiveDeal(userId);
+    const deal = await this._deals.getActiveDeal(userId);
     if (!deal) return ctx.reply('Активная сделка не найдена.');
-    await this.deals.updateDealStatus(deal.id, DealStatus.USER_CONFIRM_PAYMENT);
+    await this._deals.updateDealStatus(deal.id, DealStatus.USER_CONFIRM_PAYMENT);
     await ctx.reply(`✅ Вы подтвердили оплату по сделке #${deal.id}. Ожидайте проверки оператором.`);
     if (deal.operator_id) {
       try {
@@ -291,9 +294,9 @@ export class BuyUpdate {
   async onUserCancel(@Ctx() ctx: any) {
     await ctx.answerCbQuery();
     const userId = Number(ctx.from.id);
-    const deal = await this.deals.getActiveDeal(userId);
+    const deal = await this._deals.getActiveDeal(userId);
     if (!deal) return ctx.reply('Активная сделка не найдена.');
-    await this.deals.cancelDeal(deal.id, 'user', 'Отмена пользователем');
+    await this._deals.cancelDeal(deal.id, 'user', 'Отмена пользователем');
     await ctx.reply(`❌ Вы отменили сделку #${deal.id}.`);
     if (deal.operator_id) {
       try {
