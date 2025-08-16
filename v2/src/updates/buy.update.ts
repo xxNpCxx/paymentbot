@@ -3,6 +3,7 @@ import { DealsService, DealStatus } from '../deals/deals.service';
 import { PricingService } from '../pricing/pricing.service';
 import { SettingsService } from '../settings/settings.service';
 import { KeyboardsService } from '../keyboards/keyboards.service';
+import { MenuService } from '../menu/menu.service';
 
 @Update()
 export class BuyUpdate {
@@ -11,6 +12,7 @@ export class BuyUpdate {
     private readonly pricing: PricingService,
     private readonly settings: SettingsService,
     private readonly kb: KeyboardsService,
+    private readonly menu: MenuService,
   ) {}
 
   @Action(/^buy_(BTC|LTC)$/)
@@ -29,6 +31,11 @@ export class BuyUpdate {
   private async startBuyWithCurrency(ctx: any, currency: string) {
     const userId = Number(ctx.from.id);
     ctx.session.buy = { step: 'amount', currency };
+    
+    // Отправляем картинку начала обмена
+    await this.menu.sendExchangeStartImage(ctx, currency);
+    
+    // Отправляем текстовое сообщение с инструкциями
     await ctx.reply(`Укажите сумму в ${currency} или в RUB (например: 0.001 или 5000).`, this.kb.mainReply(false));
   }
 

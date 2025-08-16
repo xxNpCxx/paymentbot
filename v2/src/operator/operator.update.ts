@@ -6,6 +6,7 @@ import { PG_POOL } from '../database/database.module';
 import { DealsService, DealStatus } from '../deals/deals.service';
 import { ReferralEarningsService } from '../referral-earnings/referral-earnings.service';
 import { Pool } from 'pg';
+import { MenuService } from '../menu/menu.service';
 
 interface TelegramContext {
   from?: {
@@ -42,6 +43,7 @@ export class OperatorUpdate {
     @Inject(PG_POOL) private readonly _pool: Pool,
     private readonly _deals: DealsService,
     private readonly _earnings: ReferralEarningsService,
+    private readonly _menu: MenuService,
   ) {}
 
   private async isOperator(ctx: TelegramContext): Promise<boolean> {
@@ -319,9 +321,40 @@ export class OperatorUpdate {
     if (!dealId) return;
     
     try {
+      // Получаем информацию о сделке перед завершением
+      const deal = await this._deals.getDeal(dealId);
+      if (!deal) {
+        await ctx.answerCbQuery('❌ Сделка не найдена');
+        return;
+      }
+
+      // Завершаем сделку
       await this._deals.completeDeal(dealId);
       await ctx.answerCbQuery('✅ Сделка завершена');
       await ctx.reply(`✅ Сделка #${dealId} успешно завершена!`);
+
+      // Отправляем картинку завершения обмена пользователю
+      try {
+        await this._menu.sendExchangeCompleteImage(
+          { from: { id: deal.user_id }, telegram: ctx.telegram } as any,
+          deal.id,
+          deal.currency,
+          deal.crypto_amount,
+          deal.transaction_url
+        );
+        console.log(`[Operator] Картинка завершения обмена отправлена пользователю ${deal.user_id} для сделки #${dealId}`);
+      } catch (imageError) {
+        console.error(`[Operator] Ошибка при отправке картинки завершения обмена пользователю ${deal.user_id}:`, imageError);
+        // Отправляем текстовое сообщение как fallback
+        try {
+          await ctx.telegram.sendMessage(
+            deal.user_id,
+            `✅ ОБМЕН ЗАВЕРШЕН\n\nСделка #${deal.id} успешно завершена!\n\n💎 Валюта: ${deal.currency}\n💰 Сумма: ${deal.crypto_amount} ${deal.currency}\n\n🎉 Спасибо за использование нашего сервиса!`
+          );
+        } catch (messageError) {
+          console.error(`[Operator] Не удалось отправить сообщение о завершении сделки пользователю ${deal.user_id}:`, messageError);
+        }
+      }
     } catch (error) {
       this.logger.error(`Error completing deal ${dealId}:`, error);
       await ctx.answerCbQuery('❌ Ошибка при завершении сделки');

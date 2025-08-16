@@ -1,12 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import { KeyboardsService } from '../keyboards/keyboards.service';
 import { SettingsService } from '../settings/settings.service';
+import * as fs from 'fs';
+import * as path from 'path';
 
 interface TelegramContext {
   from?: {
     id: number;
   };
   reply: (text: string, options?: { reply_markup?: unknown }) => Promise<void>;
+  telegram?: {
+    sendPhoto: (chatId: number, photo: any, options?: any) => Promise<any>;
+  };
 }
 
 @Injectable()
@@ -18,8 +23,157 @@ export class MenuService {
     const isOwner = await this._settings.checkRole(userId, 'owner');
     const isAdmin = await this._settings.checkRole(userId, 'admin');
     const isOperator = (await this._settings.checkRole(userId, 'operator')) || isAdmin || isOwner;
+    
+    // Отправляем баннер главного меню
+    await this.sendMainMenuBanner(ctx);
+    
     await ctx.reply('🏠 Главное меню', this._kb.mainReply(isOperator, isAdmin));
     await ctx.reply('Действия:', { reply_markup: this._kb.mainInline().reply_markup });
+  }
+
+  /**
+   * Отправляет баннер главного меню
+   * @param ctx Telegram контекст
+   */
+  async sendMainMenuBanner(ctx: TelegramContext): Promise<void> {
+    try {
+      console.log(`[MenuService] Попытка отправить баннер главного меню пользователю: ${ctx.from?.id}`);
+      
+      // Путь к баннеру относительно корня проекта
+      const imagePath = path.join(process.cwd(), 'v2', 'images', 'banner.jpg');
+      console.log(`[MenuService] Путь к баннеру: ${imagePath}`);
+      
+      // Проверяем существование файла
+      if (!fs.existsSync(imagePath)) {
+        console.warn(`[MenuService] Баннер banner.jpg не найден по пути: ${imagePath}`);
+        return;
+      }
+
+      // Получаем размер файла для логирования
+      const stats = fs.statSync(imagePath);
+      console.log(`[MenuService] Размер баннера: ${(stats.size / 1024 / 1024).toFixed(2)} MB`);
+
+      // Отправляем баннер с подписью
+      const caption = `🏦 ОБМЕН ВАЛЮТ\n\nДобро пожаловать в надежный обменник криптовалют!\n\n💎 Покупайте BTC и LTC\n💰 Выгодные курсы\n🔒 Безопасные сделки\n👥 Реферальная программа`;
+      
+      if (ctx.telegram && ctx.from?.id) {
+        console.log(`[MenuService] Отправляю баннер пользователю ${ctx.from.id}`);
+        await ctx.telegram.sendPhoto(ctx.from.id, { source: imagePath }, {
+          caption,
+          parse_mode: 'HTML'
+        });
+        console.log(`[MenuService] Баннер главного меню успешно отправлен пользователю ${ctx.from.id}`);
+      } else {
+        console.warn('[MenuService] Не удалось отправить баннер: отсутствует telegram API или chat ID');
+      }
+    } catch (error) {
+      console.error('[MenuService] Ошибка при отправке баннера главного меню:', error);
+      // Fallback: отправляем текстовое сообщение вместо баннера
+      await ctx.reply(`🏦 ОБМЕН ВАЛЮТ\n\nДобро пожаловать в надежный обменник криптовалют!\n\n💎 Покупайте BTC и LTC\n💰 Выгодные курсы\n🔒 Безопасные сделки\n👥 Реферальная программа`);
+    }
+  }
+
+  /**
+   * Отправляет картинку начала обмена
+   * @param ctx Telegram контекст
+   * @param currency Валюта (BTC/LTC)
+   */
+  async sendExchangeStartImage(ctx: TelegramContext, currency: string): Promise<void> {
+    try {
+      console.log(`[MenuService] Попытка отправить картинку начала обмена для валюты: ${currency}`);
+      
+      // Путь к картинке относительно корня проекта
+      const imagePath = path.join(process.cwd(), 'v2', 'images', 'exchange_start.jpg');
+      console.log(`[MenuService] Путь к картинке: ${imagePath}`);
+      
+      // Проверяем существование файла
+      if (!fs.existsSync(imagePath)) {
+        console.warn(`[MenuService] Картинка exchange_start.jpg не найдена по пути: ${imagePath}`);
+        return;
+      }
+
+      // Получаем размер файла для логирования
+      const stats = fs.statSync(imagePath);
+      console.log(`[MenuService] Размер файла: ${(stats.size / 1024 / 1024).toFixed(2)} MB`);
+
+      // Отправляем картинку с подписью
+      const caption = `🚀 НАЧАЛО ОБМЕНА ${currency}\n\nВы выбрали покупку ${currency}. Укажите сумму для продолжения.`;
+      
+      if (ctx.telegram && ctx.from?.id) {
+        console.log(`[MenuService] Отправляю картинку пользователю ${ctx.from.id}`);
+        await ctx.telegram.sendPhoto(ctx.from.id, { source: imagePath }, {
+          caption,
+          parse_mode: 'HTML'
+        });
+        console.log(`[MenuService] Картинка начала обмена ${currency} успешно отправлена пользователю ${ctx.from.id}`);
+      } else {
+        console.warn('[MenuService] Не удалось отправить картинку: отсутствует telegram API или chat ID');
+      }
+    } catch (error) {
+      console.error('[MenuService] Ошибка при отправке картинки начала обмена:', error);
+      // Fallback: отправляем текстовое сообщение вместо картинки
+      await ctx.reply(`🚀 НАЧАЛО ОБМЕНА ${currency}\n\nВы выбрали покупку ${currency}. Укажите сумму для продолжения.`);
+    }
+  }
+
+  /**
+   * Отправляет картинку завершения обмена
+   * @param ctx Telegram контекст
+   * @param dealId ID сделки
+   * @param currency Валюта
+   * @param amount Сумма
+   * @param transactionUrl URL транзакции (опционально)
+   */
+  async sendExchangeCompleteImage(ctx: TelegramContext, dealId: number, currency: string, amount: number, transactionUrl?: string): Promise<void> {
+    try {
+      console.log(`[MenuService] Попытка отправить картинку завершения обмена для сделки #${dealId}, валюта: ${currency}, сумма: ${amount}`);
+      
+      // Путь к картинке относительно корня проекта
+      const imagePath = path.join(process.cwd(), 'v2', 'images', 'complete-exchange.jpg');
+      console.log(`[MenuService] Путь к картинке завершения: ${imagePath}`);
+      
+      // Проверяем существование файла
+      if (!fs.existsSync(imagePath)) {
+        console.warn(`[MenuService] Картинка complete-exchange.jpg не найдена по пути: ${imagePath}`);
+        return;
+      }
+
+      // Получаем размер файла для логирования
+      const stats = fs.statSync(imagePath);
+      console.log(`[MenuService] Размер картинки завершения: ${(stats.size / 1024 / 1024).toFixed(2)} MB`);
+
+      // Формируем подпись
+      let caption = `✅ ОБМЕН ЗАВЕРШЕН\n\nСделка #${dealId} успешно завершена!\n\n💎 Валюта: ${currency}\n💰 Сумма: ${amount} ${currency}`;
+      
+      if (transactionUrl) {
+        caption += `\n🔗 Транзакция: ${transactionUrl}`;
+      }
+      
+      caption += `\n\n🎉 Спасибо за использование нашего сервиса!`;
+      
+      if (ctx.telegram && ctx.from?.id) {
+        console.log(`[MenuService] Отправляю картинку завершения обмена пользователю ${ctx.from.id}`);
+        await ctx.telegram.sendPhoto(ctx.from.id, { source: imagePath }, {
+          caption,
+          parse_mode: 'HTML'
+        });
+        console.log(`[MenuService] Картинка завершения обмена ${currency} успешно отправлена пользователю ${ctx.from.id}`);
+      } else {
+        console.warn('[MenuService] Не удалось отправить картинку: отсутствует telegram API или chat ID');
+      }
+    } catch (error) {
+      console.error('[MenuService] Ошибка при отправке картинки завершения обмена:', error);
+      // Fallback: отправляем текстовое сообщение вместо картинки
+      let message = `✅ ОБМЕН ЗАВЕРШЕН\n\nСделка #${dealId} успешно завершена!\n\n💎 Валюта: ${currency}\n💰 Сумма: ${amount} ${currency}`;
+      
+      if (transactionUrl) {
+        message += `\n🔗 Транзакция: ${transactionUrl}`;
+      }
+      
+      message += `\n\n🎉 Спасибо за использование нашего сервиса!`;
+      
+      await ctx.reply(message);
+    }
   }
 }
 
