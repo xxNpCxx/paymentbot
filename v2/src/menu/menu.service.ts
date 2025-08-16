@@ -201,16 +201,14 @@ export class MenuService {
    */
   private async sendReplyKeyboard(ctx: TelegramContext, isOperator: boolean, isAdmin: boolean): Promise<void> {
     try {
-      // Отправляем только reply-клавиатуру без картинки
-      await ctx.reply('⌨️ Клавиатура навигации\n\nИспользуйте кнопки ниже для удобной навигации по боту', 
-        this._kb.mainReply(isOperator, isAdmin));
+      // Отправляем только reply-клавиатуру без текста
+      await ctx.reply('', { reply_markup: this._kb.mainReply(isOperator, isAdmin).reply_markup });
       console.log(`[MenuService] Reply-клавиатура отправлена пользователю ${ctx.from?.id}`);
     } catch (error) {
       console.error('[MenuService] Ошибка при отправке reply-клавиатуры:', error);
       console.error('[MenuService] Детали ошибки:', error instanceof Error ? error.stack : error);
-      // Fallback: отправляем текстовое сообщение с reply-клавиатурой
-      await ctx.reply('⌨️ Клавиатура навигации\n\nИспользуйте кнопки ниже для удобной навигации по боту', 
-        this._kb.mainReply(isOperator, isAdmin));
+      // Fallback: отправляем пустое сообщение с reply-клавиатурой
+      await ctx.reply('', { reply_markup: this._kb.mainReply(isOperator, isAdmin).reply_markup });
     }
   }
 }
