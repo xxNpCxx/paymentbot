@@ -1,4 +1,6 @@
 -- Миграция: создание трехуровневой реферальной системы
+BEGIN;
+
 -- Создаем таблицу для многоуровневых реферальных связей
 CREATE TABLE IF NOT EXISTS referral_levels (
     id SERIAL PRIMARY KEY,
@@ -247,3 +249,5 @@ WHERE r.name = 'user' AND p.name IN (
     'referral_withdrawal_request'
 )
 ON CONFLICT (role_id, permission_id) DO NOTHING;
+
+COMMIT;
