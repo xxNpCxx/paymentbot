@@ -21,6 +21,8 @@ import { DealsUpdate } from './updates/deals.update';
 import { BuyUpdate } from './updates/buy.update';
 import { MenuUpdate } from './updates/menu.update';
 import { AdminUpdate } from './updates/admin.update';
+import { WithdrawalRequestScene } from './referrals/withdrawal-request.scene';
+import { AdminReferralSettingsScene } from './referrals/admin-referral-settings.scene';
 
 @Module({
   imports: [

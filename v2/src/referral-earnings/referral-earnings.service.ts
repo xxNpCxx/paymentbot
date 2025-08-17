@@ -46,26 +46,30 @@ export class ReferralEarningsService {
     private readonly settings: SettingsService,
   ) {}
 
-  async createOnDealSuccess(dealId: number, dealAmount: number, currency: string): Promise<ReferralEarning | null> {
+  async createOnDealSuccess(dealId: number, dealAmount: number, currency: string): Promise<ReferralEarning[]> {
     const dealResult = await this.pool.query('SELECT user_id FROM deals WHERE id = $1', [dealId]);
     if (dealResult.rows.length === 0) throw new Error('Сделка не найдена');
     const userId = dealResult.rows[0].user_id;
 
-    const refResult = await this.pool.query('SELECT referrer_id FROM referrals WHERE referred_id = $1', [userId]);
-    if (refResult.rows.length === 0) return null;
-    const referrerId = refResult.rows[0].referrer_id;
-
-    const commissionRate = await this.settings.getReferralCommissionPercent();
-    const commissionAmount = Math.round(dealAmount * commissionRate * 100) / 100;
-
-    const result = await this.pool.query(
-      `INSERT INTO referral_earnings (referrer_id, deal_id, deal_amount, commission_rate, commission_amount, currency, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
-       ON CONFLICT (referrer_id, deal_id) DO NOTHING
-       RETURNING *`,
-      [referrerId, dealId, dealAmount, commissionRate, commissionAmount, currency, EarningStatus.PENDING],
-    );
-    return result.rows[0];
+    // Используем функцию для создания многоуровневых начислений
+    try {
+      await this.pool.query(
+        'SELECT calculate_multi_level_commission($1, $2, $3)',
+        [dealId, dealAmount, currency]
+      );
+      
+      // Получаем созданные начисления
+      const result = await this.pool.query(
+        'SELECT * FROM referral_earnings WHERE deal_id = $1 ORDER BY commission_amount DESC',
+        [dealId]
+      );
+      
+      this.logger.log(`[referral-earnings] Created multi-level commissions for deal ${dealId}: ${result.rows.length} earnings`);
+      return result.rows;
+    } catch (err) {
+      this.logger.error('[referral-earnings] createOnDealSuccess error:', err);
+      return [];
+    }
   }
 
   async getEarningByDealId(dealId: number): Promise<ReferralEarning | null> {
@@ -123,6 +127,69 @@ export class ReferralEarningsService {
       [referrerId],
     );
     return res.rows[0];
+  }
+
+  /**
+   * Получает статистику заработков по уровням рефералов
+   */
+  async getReferralEarningsByLevel(referrerId: number): Promise<{
+    level1: { count: number; amount: number; pending: number };
+    level2: { count: number; amount: number; pending: number };
+    level3: { count: number; amount: number; pending: number };
+  }> {
+    try {
+      const result = await this.pool.query(
+        `SELECT 
+           rl.level,
+           COUNT(re.id) as earning_count,
+           COALESCE(SUM(re.commission_amount), 0) as total_amount,
+           COALESCE(SUM(CASE WHEN re.status = 'PENDING' THEN re.commission_amount ELSE 0 END), 0) as pending_amount
+         FROM referral_levels rl
+         LEFT JOIN referral_earnings re ON rl.referred_id = re.user_id AND re.referrer_id = rl.referrer_id
+         WHERE rl.referrer_id = $1
+         GROUP BY rl.level
+         ORDER BY rl.level`,
+        [referrerId]
+      );
+
+      const stats = {
+        level1: { count: 0, amount: 0, pending: 0 },
+        level2: { count: 0, amount: 0, pending: 0 },
+        level3: { count: 0, amount: 0, pending: 0 }
+      };
+
+      result.rows.forEach(row => {
+        const level = row.level;
+        if (level === 1) {
+          stats.level1 = {
+            count: Number(row.earning_count),
+            amount: Number(row.total_amount),
+            pending: Number(row.pending_amount)
+          };
+        } else if (level === 2) {
+          stats.level2 = {
+            count: Number(row.earning_count),
+            amount: Number(row.total_amount),
+            pending: Number(row.pending_amount)
+          };
+        } else if (level === 3) {
+          stats.level3 = {
+            count: Number(row.earning_count),
+            amount: Number(row.total_amount),
+            pending: Number(row.pending_amount)
+          };
+        }
+      });
+
+      return stats;
+    } catch (err) {
+      this.logger.error('[referral-earnings] getReferralEarningsByLevel error:', err);
+      return {
+        level1: { count: 0, amount: 0, pending: 0 },
+        level2: { count: 0, amount: 0, pending: 0 },
+        level3: { count: 0, amount: 0, pending: 0 }
+      };
+    }
   }
 
   async markEarningAsPaid(earningId: number, referrerId: number): Promise<ReferralEarning> {

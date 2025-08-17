@@ -17,6 +17,7 @@ export class AdminUpdate {
           [{ text: '⚙️ Настройки', callback_data: 'admin_settings' }],
           [{ text: '📊 Статистика', callback_data: 'admin_stats' }],
           [{ text: '👥 Управление операторами', callback_data: 'admin_operators' }],
+          [{ text: '👥 Настройки реферальной системы', callback_data: 'admin_referral_settings' }],
         ],
       },
     });
