@@ -94,6 +94,8 @@ async function runMigrations() {
 
     console.log(`📁 Найдено ${migrationFiles.length} файлов миграций`);
 
+    let failuresCount = 0;
+
     for (const filename of migrationFiles) {
       try {
         // Проверяем, была ли миграция уже выполнена
@@ -108,35 +110,35 @@ async function runMigrations() {
         }
 
         console.log(`🚀 Выполняем миграцию: ${filename}`);
-        
-        // Читаем и выполняем SQL файл
         const sqlPath = join(migrationsDir, filename);
         const sql = readFileSync(sqlPath, 'utf8');
-        
-        // Разбиваем SQL на отдельные команды (если их несколько)
-        const commands = sql.split(';').filter(cmd => cmd.trim().length > 0);
-        
-        for (const command of commands) {
-          if (command.trim()) {
-            await client.query(command.trim());
-          }
-        }
-        
-        // Записываем информацию о выполненной миграции
+
+        // Выполняем весь файл одной транзакцией, без разбиения по ';'
+        await client.query('BEGIN');
+        await client.query(sql);
         await client.query(
           'INSERT INTO migrations (name) VALUES ($1)',
           [filename]
         );
-        
+        await client.query('COMMIT');
+
         console.log(`✅ Миграция ${filename} выполнена успешно`);
       } catch (error) {
+        failuresCount += 1;
+        try {
+          await client.query('ROLLBACK');
+        } catch {}
         console.error(`❌ Ошибка при выполнении миграции ${filename}:`, error);
         // Продолжаем с другими миграциями
         continue;
       }
     }
 
-    console.log('🎉 Все миграции выполнены успешно!');
+    if (failuresCount === 0) {
+      console.log('🎉 Все миграции выполнены успешно!');
+    } else {
+      console.log(`🏁 Миграции завершены с ошибками. Неуспешных: ${failuresCount}`);
+    }
   } catch (error) {
     console.error('❌ Ошибка при выполнении миграций:', error);
     throw error;
