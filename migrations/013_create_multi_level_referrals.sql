@@ -83,15 +83,15 @@ ORDER BY rl.referrer_id, rl.level, rl.created_at;
 -- Создаем представление для статистики реферальных уровней
 CREATE OR REPLACE VIEW referral_level_stats_view AS
 SELECT 
-    referrer_id,
-    level,
+    rl.referrer_id,
+    rl.level,
     COUNT(*) as referral_count,
     rcs.commission_percent
 FROM referral_levels rl
 JOIN referral_commission_settings rcs ON rl.level = rcs.level
 WHERE rcs.is_active = true
-GROUP BY referrer_id, level, rcs.commission_percent
-ORDER BY referrer_id, level;
+GROUP BY rl.referrer_id, rl.level, rcs.commission_percent
+ORDER BY rl.referrer_id, rl.level;
 
 -- Триггер для автоматического обновления updated_at
 CREATE TRIGGER update_referral_commission_settings_updated_at 
@@ -124,9 +124,9 @@ BEGIN
     ON CONFLICT (referrer_id, referred_id, level) DO NOTHING;
     
     -- Находим реферера второго уровня (реферер реферера)
-    SELECT referrer_id INTO v_level1_referrer
-    FROM referral_levels 
-    WHERE referred_id = p_referrer_id AND level = 1
+    SELECT rl.referrer_id INTO v_level1_referrer
+    FROM referral_levels rl
+    WHERE rl.referred_id = p_referrer_id AND rl.level = 1
     LIMIT 1;
     
     IF v_level1_referrer IS NOT NULL THEN
@@ -136,9 +136,9 @@ BEGIN
         ON CONFLICT (referrer_id, referred_id, level) DO NOTHING;
         
         -- Находим реферера третьего уровня
-        SELECT referrer_id INTO v_level2_referrer
-        FROM referral_levels 
-        WHERE referred_id = v_level1_referrer AND level = 1
+        SELECT rl.referrer_id INTO v_level2_referrer
+        FROM referral_levels rl
+        WHERE rl.referred_id = v_level1_referrer AND rl.level = 1
         LIMIT 1;
         
         IF v_level2_referrer IS NOT NULL THEN
@@ -213,7 +213,7 @@ BEGIN
             actor_user_id,
             meta
         ) VALUES (
-            currval('referral_earnings_id_seq'),
+            (SELECT id FROM referral_earnings WHERE referrer_id = v_referrer_id AND deal_id = p_deal_id LIMIT 1),
             'MULTI_LEVEL_CREATED',
             NULL,
             jsonb_build_object(
