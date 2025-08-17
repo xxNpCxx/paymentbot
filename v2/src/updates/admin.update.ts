@@ -1,9 +1,17 @@
-import { Command, Ctx, Update } from 'nestjs-telegraf';
+import { Command, Ctx, Update, Action } from 'nestjs-telegraf';
 import { SettingsService } from '../settings/settings.service';
+import { MultiLevelReferralsService } from '../referrals/multi-level-referrals.service';
+import { WithdrawalRequestsService } from '../referrals/withdrawal-requests.service';
+import { WithdrawalRequestStatus } from '../referrals/withdrawal-requests.service';
+import { ReferralsModule } from '../referrals/referrals.module';
 
 @Update()
 export class AdminUpdate {
-  constructor(private readonly settings: SettingsService) {}
+  constructor(
+    private readonly settings: SettingsService,
+    private readonly multiLevelReferrals: MultiLevelReferralsService,
+    private readonly withdrawalRequests: WithdrawalRequestsService,
+  ) {}
 
   @Command('admin')
   async onAdmin(@Ctx() ctx: any) {
@@ -143,4 +151,156 @@ export class AdminUpdate {
       },
     });
   }
+
+  @Action('admin_referral_settings')
+  async onAdminReferralSettings(@Ctx() ctx: any) {
+    await ctx.answerCbQuery();
+    
+    if (ctx.from.id !== 161693997) {
+      await ctx.reply('❌ Нет доступа');
+      return;
+    }
+
+    try {
+      // Получаем текущие настройки комиссий
+      const commissionSettings = await this.multiLevelReferrals.getCommissionSettings();
+      const withdrawalStats = await this.withdrawalRequests.getWithdrawalRequestsStats();
+      
+      let message = `👥 Настройки реферальной системы\n\n`;
+      message += `📊 Текущие проценты комиссий:\n`;
+      
+      commissionSettings.forEach(setting => {
+        const status = setting.is_active ? '✅' : '❌';
+        message += `${status} Уровень ${setting.level}: ${(setting.commission_percent * 100).toFixed(2)}%\n`;
+      });
+      
+      message += `\n💰 Статистика заявок на вывод:\n`;
+      message += `• Всего: ${withdrawalStats.total}\n`;
+      message += `• Ожидают: ${withdrawalStats.pending}\n`;
+      message += `• Одобрены: ${withdrawalStats.approved}\n`;
+      message += `• Отклонены: ${withdrawalStats.rejected}\n`;
+      message += `• Выплачены: ${withdrawalStats.paid}\n\n`;
+      
+      message += `💡 Выберите действие:`;
+
+      await ctx.reply(message, {
+        reply_markup: {
+          inline_keyboard: [
+            [
+              { text: '⚙️ Настройки комиссий', callback_data: 'commission_settings' },
+              { text: '📋 Заявки на вывод', callback_data: 'withdrawal_requests' }
+            ],
+            [
+              { text: '🔄 Обновить', callback_data: 'refresh_stats' },
+              { text: '❌ Закрыть', callback_data: 'exit_settings' }
+            ]
+          ]
+        }
+      });
+          } catch (error) {
+        console.error('[AdminUpdate] Ошибка при получении настроек реферальной системы:', error);
+        await ctx.reply('❌ Ошибка при получении настроек реферальной системы');
+      }
+    }
+
+    @Action('commission_settings')
+    async onCommissionSettings(@Ctx() ctx: any) {
+      await ctx.answerCbQuery();
+      
+      if (ctx.from.id !== 161693997) {
+        await ctx.reply('❌ Нет доступа');
+        return;
+      }
+
+      try {
+        const commissionSettings = await this.multiLevelReferrals.getCommissionSettings();
+        
+        let message = `⚙️ Настройки комиссий реферальной системы\n\n`;
+        message += `📊 Текущие проценты:\n`;
+        
+        commissionSettings.forEach(setting => {
+          const status = setting.is_active ? '✅' : '❌';
+          message += `${status} Уровень ${setting.level}: ${(setting.commission_percent * 100).toFixed(2)}%\n`;
+        });
+        
+        message += `\n💡 Выберите действие:`;
+
+        await ctx.reply(message, {
+          reply_markup: {
+            inline_keyboard: [
+              [
+                { text: '✏️ Уровень 1', callback_data: 'edit_level_1' },
+                { text: '✏️ Уровень 2', callback_data: 'edit_level_2' }
+              ],
+              [
+                { text: '✏️ Уровень 3', callback_data: 'edit_level_3' },
+                { text: '🔄 Обновить', callback_data: 'refresh_stats' }
+              ],
+              [
+                { text: '❌ Закрыть', callback_data: 'exit_settings' }
+              ]
+            ]
+          }
+        });
+      } catch (error) {
+        console.error('[AdminUpdate] Ошибка при получении настроек комиссий:', error);
+        await ctx.reply('❌ Ошибка при получении настроек комиссий');
+      }
+    }
+
+    @Action('withdrawal_requests')
+    async onWithdrawalRequests(@Ctx() ctx: any) {
+      await ctx.answerCbQuery();
+      
+      if (ctx.from.id !== 161693997) {
+        await ctx.reply('❌ Нет доступа');
+        return;
+      }
+
+      try {
+        const requests = await this.withdrawalRequests.getAllWithdrawalRequests(WithdrawalRequestStatus.PENDING, 10, 0);
+        
+        if (requests.length === 0) {
+          await ctx.reply('📋 Нет заявок на вывод в ожидании');
+          return;
+        }
+
+        let message = `📋 Заявки на вывод (последние 10):\n\n`;
+        
+        requests.forEach((request, index) => {
+          message += `${index + 1}. ID: ${request.id}\n`;
+          message += `   Сумма: ${request.amount} ${request.currency}\n`;
+          message += `   Пользователь: ${request.user_id}\n`;
+          message += `   Дата: ${new Date(request.created_at).toLocaleDateString()}\n\n`;
+        });
+        
+        message += `💡 Выберите действие:`;
+
+        await ctx.reply(message, {
+          reply_markup: {
+            inline_keyboard: [
+              [
+                { text: '🔄 Обновить', callback_data: 'refresh_stats' },
+                { text: '❌ Закрыть', callback_data: 'exit_settings' }
+              ]
+            ]
+          }
+        });
+      } catch (error) {
+        console.error('[AdminUpdate] Ошибка при получении заявок на вывод:', error);
+        await ctx.reply('❌ Ошибка при получении заявок на вывод');
+      }
+    }
+
+    @Action('refresh_stats')
+    async onRefreshStats(@Ctx() ctx: any) {
+      await ctx.answerCbQuery();
+      return this.onAdminReferralSettings(ctx);
+    }
+
+    @Action('exit_settings')
+    async onExitSettings(@Ctx() ctx: any) {
+      await ctx.answerCbQuery();
+      await ctx.reply('❌ Настройки закрыты');
+    }
 }
