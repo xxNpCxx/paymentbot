@@ -93,17 +93,6 @@ WHERE rcs.is_active = true
 GROUP BY rl.referrer_id, rl.level, rcs.commission_percent
 ORDER BY rl.referrer_id, rl.level;
 
--- Триггер для автоматического обновления updated_at
-CREATE TRIGGER update_referral_commission_settings_updated_at 
-    BEFORE UPDATE ON referral_commission_settings 
-    FOR EACH ROW 
-    EXECUTE FUNCTION update_updated_at_column();
-
-CREATE TRIGGER update_withdrawal_requests_updated_at 
-    BEFORE UPDATE ON referral_withdrawal_requests 
-    FOR EACH ROW 
-    EXECUTE FUNCTION update_updated_at_column();
-
 -- Функция для создания многоуровневых реферальных связей
 CREATE OR REPLACE FUNCTION create_multi_level_referrals(
     p_referrer_id BIGINT,
