@@ -42,12 +42,12 @@ export class ReferralUpdate {
       reply_markup: {
         inline_keyboard: [
           [
-            { text: '📊 Детальная статистика', callback_data: 'referral_detailed_stats' },
+            { text: '📊 Статистика', callback_data: 'referral_detailed_stats' },
             { text: '💰 Заявка на вывод', callback_data: 'withdrawal_request' }
           ],
           [
             { text: '👥 Мои рефералы', callback_data: 'my_referrals_list' },
-            { text: '📈 Заработки по уровням', callback_data: 'earnings_by_level' }
+            { text: '📈 По уровням', callback_data: 'earnings_by_level' }
           ]
         ]
       }
