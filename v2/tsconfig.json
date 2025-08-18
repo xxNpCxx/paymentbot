@@ -14,7 +14,7 @@
     "sourceMap": false,
     "removeComments": true,
     "noEmitOnError": true,
-    "types": ["node", "pg"]
+    "types": ["node", "pg", "express"]
   },
   "include": ["src/**/*"],
   "exclude": ["node_modules", "dist", "tests", "**/*.test.ts", "**/*.spec.ts"]

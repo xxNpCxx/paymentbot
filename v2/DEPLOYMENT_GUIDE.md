@@ -39,7 +39,7 @@ DEBUG=false          # или true, или verbose
 
 ### Build Command:
 ```bash
-npm install && npm run build:prod
+npm ci --include=dev && npm run build:prod
 ```
 
 ### Start Command:

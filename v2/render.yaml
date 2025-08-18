@@ -3,7 +3,7 @@ services:
     name: tgpaybot-v2
     env: node
     plan: starter
-    buildCommand: npm install && npm run build:prod
+    buildCommand: npm ci --include=dev && npm run build:prod
     startCommand: npm run start:prod
     envVars:
       - key: NODE_ENV

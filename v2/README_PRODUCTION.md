@@ -33,7 +33,7 @@ npm run build
 ```
 
 ### На Render.com:
-- **Build Command**: `npm install && npm run build:prod`
+- **Build Command**: `npm ci --include=dev && npm run build:prod`
 - **Start Command**: `npm run start:prod`
 
 ## 📊 Управление логированием
