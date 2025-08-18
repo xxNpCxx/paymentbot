@@ -306,6 +306,27 @@ export class BuyUpdate {
       } catch {}
     }
   }
+
+  @Action(/^deal_send_instructions_(\d+)$/)
+  async onDealSendInstructions(@Ctx() ctx: any) {
+    await ctx.answerCbQuery();
+    const dealId = ctx.match[1];
+    await ctx.reply(`📝 Отправка инструкций для сделки ${dealId}`);
+  }
+
+  @Action(/^reply_deal_(\d+)$/)
+  async onReplyDeal(@Ctx() ctx: any) {
+    await ctx.answerCbQuery();
+    const dealId = ctx.match[1];
+    await ctx.reply(`✉️ Ответ на сделку ${dealId}`);
+  }
+
+  @Action(/^deal_operator_cancel_(\d+)$/)
+  async onDealOperatorCancel(@Ctx() ctx: any) {
+    await ctx.answerCbQuery();
+    const dealId = ctx.match[1];
+    await ctx.reply(`❌ Оператор отменил сделку ${dealId}`);
+  }
 }
 
 

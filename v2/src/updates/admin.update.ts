@@ -416,9 +416,69 @@ export class AdminUpdate {
       return this.onAdminReferralSettings(ctx);
     }
 
-    @Action('exit_settings')
-    async onExitSettings(@Ctx() ctx: any) {
-      await ctx.answerCbQuery();
-      await ctx.reply('❌ Настройки закрыты');
-    }
+      @Action('edit_commission')
+  async onEditCommission(@Ctx() ctx: any) {
+    await ctx.answerCbQuery();
+    await ctx.reply('💸 Введите новую комиссию в формате: /set_commission 0.15 (15%)');
+  }
+
+  @Action('edit_referral_commission')
+  async onEditReferralCommission(@Ctx() ctx: any) {
+    await ctx.answerCbQuery();
+    await ctx.reply('👥 Введите новую реферальную комиссию в формате: /set_referral_commission 0.25 (25%)');
+  }
+
+  @Action('refresh_settings')
+  async onRefreshSettings(@Ctx() ctx: any) {
+    await ctx.answerCbQuery();
+    await this.onAdminSettings(ctx);
+  }
+
+  @Action('user_stats')
+  async onUserStats(@Ctx() ctx: any) {
+    await ctx.answerCbQuery();
+    await ctx.reply('📊 Статистика пользователей\n\nФункция в разработке...');
+  }
+
+  @Action('deal_stats')
+  async onDealStats(@Ctx() ctx: any) {
+    await ctx.answerCbQuery();
+    await ctx.reply('💰 Статистика сделок\n\nФункция в разработке...');
+  }
+
+  @Action('add_operator')
+  async onAddOperator(@Ctx() ctx: any) {
+    await ctx.answerCbQuery();
+    await ctx.reply('➕ Добавление оператора\n\nФункция в разработке...');
+  }
+
+  @Action('remove_operator')
+  async onRemoveOperator(@Ctx() ctx: any) {
+    await ctx.answerCbQuery();
+    await ctx.reply('➖ Удаление оператора\n\nФункция в разработке...');
+  }
+
+  @Action('list_operators')
+  async onListOperators(@Ctx() ctx: any) {
+    await ctx.answerCbQuery();
+    await ctx.reply('📋 Список операторов\n\nФункция в разработке...');
+  }
+
+  @Action('operator_permissions')
+  async onOperatorPermissions(@Ctx() ctx: any) {
+    await ctx.answerCbQuery();
+    await ctx.reply('🔐 Права доступа операторов\n\nФункция в разработке...');
+  }
+
+  @Action('refresh_operators')
+  async onRefreshOperators(@Ctx() ctx: any) {
+    await ctx.answerCbQuery();
+    await this.onAdminOperators(ctx);
+  }
+
+  @Action('exit_settings')
+  async onExitSettings(@Ctx() ctx: any) {
+    await ctx.answerCbQuery();
+    await ctx.reply('❌ Настройки закрыты');
+  }
 }

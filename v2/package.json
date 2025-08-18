@@ -18,7 +18,8 @@
     "prebuild": "npm run clean",
     "migrate": "ts-node src/migrate.ts",
     "migrate:prod": "node dist/migrate.js",
-    "postinstall": "npm run build:prod"
+    "postinstall": "npm run build:prod",
+    "check-callbacks": "node check-callbacks.js"
   },
   "dependencies": {
     "@nestjs/common": "^10.4.20",

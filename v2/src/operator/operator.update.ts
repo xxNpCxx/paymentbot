@@ -440,6 +440,55 @@ export class OperatorUpdate {
     await ctx.answerCbQuery();
     await ctx.reply(text);
   }
+
+  @Action(/^user_confirm_payment_(\d+)$/)
+  async onUserConfirmPayment(@Ctx() ctx: any) {
+    await ctx.answerCbQuery();
+    const dealId = ctx.match[1];
+    await ctx.reply(`✅ Пользователь подтвердил оплату сделки ${dealId}`);
+  }
+
+  @Action(/^user_cancel_payment_(\d+)$/)
+  async onUserCancelPayment(@Ctx() ctx: any) {
+    await ctx.answerCbQuery();
+    const dealId = ctx.match[1];
+    await ctx.reply(`❌ Пользователь отменил оплату сделки ${dealId}`);
+  }
+
+  @Action(/^deal_complete_confirm_(\d+)$/)
+  async onDealCompleteConfirm(@Ctx() ctx: any) {
+    await ctx.answerCbQuery();
+    const dealId = ctx.match[1];
+    await ctx.reply(`✅ Подтверждение завершения сделки ${dealId}`);
+  }
+
+  @Action(/^deal_send_instructions_(\d+)$/)
+  async onDealSendInstructions(@Ctx() ctx: any) {
+    await ctx.answerCbQuery();
+    const dealId = ctx.match[1];
+    await ctx.reply(`📝 Отправка инструкций для сделки ${dealId}`);
+  }
+
+  @Action(/^deal_complete_(\d+)$/)
+  async onDealComplete(@Ctx() ctx: any) {
+    await ctx.answerCbQuery();
+    const dealId = ctx.match[1];
+    await ctx.reply(`✅ Завершение сделки ${dealId}`);
+  }
+
+  @Action(/^deal_operator_cancel_(\d+)$/)
+  async onDealOperatorCancel(@Ctx() ctx: any) {
+    await ctx.answerCbQuery();
+    const dealId = ctx.match[1];
+    await ctx.reply(`❌ Оператор отменил сделку ${dealId}`);
+  }
+
+  @Action(/^view_request_(\d+)$/)
+  async onViewRequest(@Ctx() ctx: any) {
+    await ctx.answerCbQuery();
+    const requestId = ctx.match[1];
+    await ctx.reply(`📋 Просмотр заявки ${requestId}`);
+  }
 }
 
 
