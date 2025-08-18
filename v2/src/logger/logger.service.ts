@@ -76,6 +76,9 @@ export class CustomLoggerService implements LoggerService {
       
       this.debug(`Telegram Update: type=${type}, userId=${userId}, username=${username}, text="${text}", callback="${callback}"`, context);
       
+      // Всегда логируем полный webhook в DEBUG режиме
+      this.debug(`Full webhook data: ${JSON.stringify(update, null, 2)}`, context);
+      
       if (this.isVerboseMode) {
         this.verbose(`Full update: ${JSON.stringify(update, null, 2)}`, context);
       }

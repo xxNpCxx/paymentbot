@@ -152,6 +152,124 @@ export class AdminUpdate {
     });
   }
 
+  @Action('admin_settings')
+  async onAdminSettings(@Ctx() ctx: any) {
+    await ctx.answerCbQuery();
+    
+    if (ctx.from.id !== 161693997) {
+      await ctx.reply('❌ Нет доступа');
+      return;
+    }
+
+    try {
+      const commission = await this.settings.getCommissionPercent();
+      const referralCommission = await this.settings.getReferralCommissionPercent();
+      
+      let message = `⚙️ Настройки системы\n\n`;
+      message += `💸 Комиссия обменника: ${(commission * 100).toFixed(2)}%\n`;
+      message += `👥 Реферальная комиссия: ${(referralCommission * 100).toFixed(2)}%\n\n`;
+      message += `💡 Выберите действие:`;
+
+      await ctx.reply(message, {
+        reply_markup: {
+          inline_keyboard: [
+            [
+              { text: '💸 Изменить комиссию', callback_data: 'edit_commission' },
+              { text: '👥 Изменить реф. комиссию', callback_data: 'edit_referral_commission' }
+            ],
+            [
+              { text: '🔄 Обновить', callback_data: 'refresh_settings' },
+              { text: '❌ Закрыть', callback_data: 'exit_settings' }
+            ]
+          ]
+        }
+      });
+    } catch (error) {
+      console.error('[AdminUpdate] Ошибка при получении настроек:', error);
+      await ctx.reply('❌ Ошибка при получении настроек');
+    }
+  }
+
+  @Action('admin_stats')
+  async onAdminStats(@Ctx() ctx: any) {
+    await ctx.answerCbQuery();
+    
+    if (ctx.from.id !== 161693997) {
+      await ctx.reply('❌ Нет доступа');
+      return;
+    }
+
+    try {
+      // Здесь можно добавить получение статистики из других сервисов
+      let message = `📊 Статистика системы\n\n`;
+      message += `📈 Общая статистика:\n`;
+      message += `• Пользователей: загрузка...\n`;
+      message += `• Сделок: загрузка...\n`;
+      message += `• Объем: загрузка...\n\n`;
+      message += `💡 Выберите действие:`;
+
+      await ctx.reply(message, {
+        reply_markup: {
+          inline_keyboard: [
+            [
+              { text: '👥 Статистика пользователей', callback_data: 'user_stats' },
+              { text: '💰 Статистика сделок', callback_data: 'deal_stats' }
+            ],
+            [
+              { text: '🔄 Обновить', callback_data: 'refresh_stats' },
+              { text: '❌ Закрыть', callback_data: 'exit_settings' }
+            ]
+          ]
+        }
+      });
+    } catch (error) {
+      console.error('[AdminUpdate] Ошибка при получении статистики:', error);
+      await ctx.reply('❌ Ошибка при получении статистики');
+    }
+  }
+
+  @Action('admin_operators')
+  async onAdminOperators(@Ctx() ctx: any) {
+    await ctx.answerCbQuery();
+    
+    if (ctx.from.id !== 161693997) {
+      await ctx.reply('❌ Нет доступа');
+      return;
+    }
+
+    try {
+      let message = `👥 Управление операторами\n\n`;
+      message += `🔧 Функции управления:\n`;
+      message += `• Добавить оператора\n`;
+      message += `• Удалить оператора\n`;
+      message += `• Просмотр списка операторов\n`;
+      message += `• Настройка прав доступа\n\n`;
+      message += `💡 Выберите действие:`;
+
+      await ctx.reply(message, {
+        reply_markup: {
+          inline_keyboard: [
+            [
+              { text: '➕ Добавить оператора', callback_data: 'add_operator' },
+              { text: '➖ Удалить оператора', callback_data: 'remove_operator' }
+            ],
+            [
+              { text: '📋 Список операторов', callback_data: 'list_operators' },
+              { text: '🔐 Права доступа', callback_data: 'operator_permissions' }
+            ],
+            [
+              { text: '🔄 Обновить', callback_data: 'refresh_operators' },
+              { text: '❌ Закрыть', callback_data: 'exit_settings' }
+            ]
+          ]
+        }
+      });
+    } catch (error) {
+      console.error('[AdminUpdate] Ошибка при управлении операторами:', error);
+      await ctx.reply('❌ Ошибка при управлении операторами');
+    }
+  }
+
   @Action('admin_referral_settings')
   async onAdminReferralSettings(@Ctx() ctx: any) {
     await ctx.answerCbQuery();
