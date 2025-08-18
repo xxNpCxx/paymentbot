@@ -11,10 +11,7 @@ async function bootstrap() {
     logger: ['error', 'warn', 'log'],
   });
 
-  // Ждем полной инициализации приложения
-  await app.init();
-
-  // Получаем экземпляр логгера после инициализации
+  // Получаем экземпляр логгера
   let logger: CustomLoggerService;
   try {
     logger = app.get(CustomLoggerService);
@@ -65,6 +62,12 @@ async function bootstrap() {
         ctx.session = {};
       }
     }
+    
+    // Логируем все входящие сообщения для отладки
+    if (ctx.message && ctx.message.text) {
+      logger.debug(`Получено сообщение: "${ctx.message.text}" от пользователя ${ctx.from?.id}`, 'MessageHandler');
+    }
+    
     return next();
   });
   
