@@ -145,7 +145,7 @@ export class ReferralEarningsService {
            COALESCE(SUM(re.commission_amount), 0) as total_amount,
            COALESCE(SUM(CASE WHEN re.status = 'PENDING' THEN re.commission_amount ELSE 0 END), 0) as pending_amount
          FROM referral_levels rl
-         LEFT JOIN referral_earnings re ON rl.referred_id = re.user_id AND re.referrer_id = rl.referrer_id
+         LEFT JOIN referral_earnings re ON re.referrer_id = rl.referrer_id
          WHERE rl.referrer_id = $1
          GROUP BY rl.level
          ORDER BY rl.level`,
