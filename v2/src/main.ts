@@ -11,8 +11,32 @@ async function bootstrap() {
     logger: ['error', 'warn', 'log'],
   });
 
-  // Получаем экземпляр логгера
-  const logger = app.get(CustomLoggerService);
+  // Ждем полной инициализации приложения
+  await app.init();
+
+  // Получаем экземпляр логгера после инициализации
+  let logger: CustomLoggerService;
+  try {
+    logger = app.get(CustomLoggerService);
+  } catch (error) {
+    // Fallback логирование если логгер недоступен
+    console.log('⚠️ CustomLoggerService недоступен, используется console.log');
+    logger = {
+      log: (message: string, context?: string) => console.log(`[LOG] [${context || 'App'}] ${message}`),
+      error: (message: string, trace?: string, context?: string) => console.error(`[ERROR] [${context || 'App'}] ${message}`, trace || ''),
+      warn: (message: string, context?: string) => console.warn(`[WARN] [${context || 'App'}] ${message}`),
+      debug: (message: string, context?: string) => console.log(`[DEBUG] [${context || 'App'}] ${message}`),
+      verbose: (message: string, context?: string) => console.log(`[VERBOSE] [${context || 'App'}] ${message}`),
+      telegramUpdate: (update: any, context?: string) => {
+        const type = update.message ? 'message' : (update.callback_query ? 'callback_query' : 'other');
+        const userId = update.message?.from?.id || update.callback_query?.from?.id;
+        const username = update.message?.from?.username || update.callback_query?.from?.username;
+        const text = update.message?.text;
+        const callback = update.callback_query?.data;
+        console.log(`[DEBUG] [${context || 'Webhook'}] Telegram Update: type=${type}, userId=${userId}, username=${username}, text="${text}", callback="${callback}"`);
+      }
+    } as CustomLoggerService;
+  }
   
   // Логируем информацию о запуске
   logger.log('🚀 Запуск Telegram бота...', 'Bootstrap');

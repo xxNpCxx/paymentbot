@@ -23,9 +23,11 @@ import { MenuUpdate } from './updates/menu.update';
 import { AdminUpdate } from './updates/admin.update';
 import { WithdrawalRequestScene } from './referrals/withdrawal-request.scene';
 import { AdminReferralSettingsScene } from './referrals/admin-referral-settings.scene';
+import { LoggerModule } from './logger/logger.module';
 
 @Module({
   imports: [
+    LoggerModule,
     DatabaseModule,
     SettingsModule,
     UsersModule,
