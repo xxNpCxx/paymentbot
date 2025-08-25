@@ -37,7 +37,8 @@ export class ReferralsService {
   }
 
   getReferralLink(botUsername: string, userId: number): string {
-    return `https://t.me/${botUsername}?start=${userId}`;
+    const username = (botUsername || 'paymeeasy_bot').replace('@', '');
+    return `https://t.me/${username}?start=${userId}`;
   }
 }
 

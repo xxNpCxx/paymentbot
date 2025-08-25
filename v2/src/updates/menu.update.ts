@@ -16,7 +16,7 @@ export class MenuUpdate {
   @Hears('🆘 Поддержка оператора')
   async support(@Ctx() ctx: any) {
     const username = (process.env.OPERATOR_USERNAME || '').replace('@', '');
-    const url = username ? `https://t.me/${username}` : 'https://t.me/';
+    const url = username ? `https://t.me/${username}` : 'https://t.me/paymeeasy_bot';
     await ctx.reply('Связь с оператором:', Markup.inlineKeyboard([Markup.button.url('Написать оператору', url)]));
   }
 

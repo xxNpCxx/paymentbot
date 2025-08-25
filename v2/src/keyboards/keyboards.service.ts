@@ -20,7 +20,7 @@ export class KeyboardsService {
       [Markup.button.callback('🆘 Поддержка оператора', 'support')],
       [Markup.button.callback('📜 Правила', 'rules')],
       [Markup.button.callback('💰 Продать биткойн', 'sell_btc')],
-      [Markup.button.url('📰 Новостной канал', newsChannel || 'https://t.me/')],
+      [Markup.button.url('📰 Новостной канал', newsChannel || 'https://t.me/paymeeasy_bot')],
       [Markup.button.url('⭐️ Отзывы', 'https://t.me/review413n_obmen')],
     ];
     return Markup.inlineKeyboard(rows);
